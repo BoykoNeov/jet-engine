@@ -618,6 +618,11 @@ fn the_engine_view_draws_no_computed_number_as_a_constant() {
                       "r.ab_throat_scale", "st[\"7\"].Tt", "G.ab.scale"] {
         assert!(e.contains(read_from), "the Engine script no longer reads {read_from:?}");
     }
+    // ...and the two fan sentences (showEngine, beside the drawing script) are THIS design's: its shaft by its own two
+    // speeds, its hub by the reply's second sizing.
+    for read_from in ["fn.rpm < c.compressor.rpm", "c.fan.typical_hub", "hub.r_tip / c.fan.r_tip", "hub.rpm / c.fan.rpm"] {
+        assert!(t.contains(read_from), "the Engine view no longer reads {read_from:?}");
+    }
 }
 
 /// The view says what it draws without the model: each item of the plan's "stays drawn" list is on it.

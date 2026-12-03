@@ -217,16 +217,35 @@ fn every_fan_number_is_the_models_own() {
         // The core compressor is the turbojet core's.
         let jet = ask(req("cutaway", &Settings { alpha: 0.0, ..s }));
         assert_eq!(r.get("compressor").unwrap().dump_compact(), jet.get("compressor").unwrap().dump_compact());
-        // The fan turns slower than the core: a second shaft (the page says so).
-        assert!(num(&r, &["fan", "rpm"]) < num(&r, &["compressor", "rpm"]), "{:?}", s.to_json().dump_compact());
+        // The same fan at a real fan's hub, sized again the same way: the page's sentence for THIS design reads these.
+        let kt = BladeKnobs { h: cut::FAN_HUB_TYPICAL, ..kn };
+        let zt = size(duty, kt).unwrap();
+        let rt = tip_radius((1.0 + s.alpha) * s.mdot, st2.tt, st2.pt, zt.m_abs, gamma, cp * (gamma - 1.0) / gamma, kt.h);
+        assert_eq!(num(&r, &["fan", "typical_hub", "h"]), cut::FAN_HUB_TYPICAL);
+        assert_eq!(num(&r, &["fan", "typical_hub", "r_tip"]), rt);
+        assert_eq!(num(&r, &["fan", "typical_hub", "rpm"]), rpm(zt.u_tip, rt));
     }
 }
 
+/// The page words the fan's shaft by THIS design's two speeds ("slower" / "faster than the compressor's"): a fan over a
+/// low-pressure-ratio core at a small bypass ratio turns FASTER (measured 2026-12-03: 215 of 3 040 survey designs), so
+/// no fixed word holds. Both cases must exist among the designs the page can be given, or the branch is untested.
+#[test]
+fn the_fan_shaft_is_slower_on_most_designs_and_faster_on_some() {
+    let (mut slower, mut faster) = (0, 0);
+    for s in [Settings { pi_c: 2.0, tt4: 1200.0, m0: 0.0, alpha: 0.1, pi_f: 1.5, gas: GasModel::Perfect, ..Settings::defaults() },
+              Settings { alpha: 1.0, ..Settings::defaults() }] {
+        let o = cutaway(&s).unwrap();
+        if o.fan.unwrap().rpm < o.compressor.rpm { slower += 1 } else { faster += 1 }
+    }
+    assert_eq!((slower, faster), (1, 1));
+}
+
 /// The fan is sized at the core compressor's default blade settings (rung 85's), including its hub-to-tip ratio 0.5.
-/// Real fans run about 0.3–0.4. MEASURED here, for the page's sentence: at hub-to-tip 0.35 the fan is always narrower
-/// (2.1–7.5 % over these designs), but its speed moves EITHER way (−1.7 % to +20.2 %): rung 85 re-picks the blade speed
-/// with the hub (its tip-to-mean ratio and airflow wall both move). The page quotes "2–8 % narrower" and "from 2 %
-/// slower to 20 % faster"; the bounds below hold those words.
+/// Real fans run about 0.3–0.4. The page states, for the design on screen, what 0.35 would change (the reply's
+/// `typical_hub`). MEASURED here as a record: the fan is always narrower (2.1–7.5 %, the same over 3 040 survey designs
+/// on 2026-12-03), but its speed moves EITHER way (−1.7 % to +20.2 %): rung 85 re-picks the blade speed with the hub
+/// (its tip-to-mean ratio and airflow wall both move). So the page words the speed by its sign.
 #[test]
 fn a_fan_hub_would_make_the_fan_narrower_and_faster_by_a_measured_amount() {
     let mut lo = (f64::MAX, f64::MAX);
@@ -252,8 +271,8 @@ fn a_fan_hub_would_make_the_fan_narrower_and_faster_by_a_measured_amount() {
     }
     println!("hub-to-tip 0.35 instead of 0.5: tip radius {:.1}–{:.1} % smaller, shaft {:.1}–{:.1} % faster",
              100.0 * lo.0, 100.0 * hi.0, 100.0 * lo.1, 100.0 * hi.1);
-    assert!(lo.0 > 0.02 && hi.0 < 0.08, "the page says 2–8 % narrower: {lo:?} {hi:?}");
-    assert!(lo.1 > -0.02 && hi.1 < 0.205 && lo.1 < 0.0 && hi.1 > 0.0, "the page says from 2 % slower to 20 % faster: {lo:?} {hi:?}");
+    assert!(lo.0 > 0.0, "a smaller hub at the same airflow must make the fan narrower: {lo:?} {hi:?}");
+    assert!(lo.1 < 0.0 && hi.1 > 0.0, "the speed moves both ways (the page's sentence words it by its sign): {lo:?} {hi:?}");
 }
 
 /// "Ideal" is the same design with every efficiency and pressure recovery at 1 — with a fan, its efficiencies and duct
@@ -363,10 +382,11 @@ fn survey_designs() -> Vec<Settings> {
             designs.push(Settings { gas: g, nozzle: n, ..Settings::defaults() });
         }
         // Roadmap A11: turbofans and lit afterburners across their knobs, on every gas.
-        for &pi_c in &[4.0, 10.0, 25.0, 40.0] {
+        for &pi_c in &[2.0, 4.0, 10.0, 25.0, 40.0] {
             for &tt4 in &[1200.0, 1500.0, 1800.0] {
                 for &m0 in &[0.0, 0.85, 2.0] {
-                    for &(alpha, pi_f) in &[(0.5, 1.3), (2.0, 1.8), (6.0, 1.6), (12.0, 1.4), (1.0, 3.5)] {
+                    for &(alpha, pi_f) in &[(0.1, 1.5), (0.5, 1.3), (2.0, 1.8), (6.0, 1.6), (12.0, 1.4), (15.0, 1.1),
+                                            (1.0, 3.5), (0.5, 4.0)] {
                         designs.push(Settings { gas: g, pi_c, tt4, m0, alpha, pi_f, ..Settings::defaults() });
                     }
                     for &tt7 in &[1400.0, 2000.0, 2400.0] {

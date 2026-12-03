@@ -3,8 +3,10 @@
 **Status: DONE 2026-12-03.** All of § 4 landed. Two things found on the way, beyond § 1: the equilibrium gas's
 `Clone` is a FRESH gas (no frozen mixture), so the run's gas is MOVED out of the run, never cloned — a clone panicked
 on 207 survey designs; and a fan's hub at the compressor's 0.5 (§ 2) makes it 2–8 % wider than at a fan's 0.35, but
-moves its speed EITHER way (−2 % to +20 %: rung 85 re-picks the blade speed with the hub) — measured, quoted on the page,
-held by a test. The screenshots found the front's station names colliding (0, 2, 13 within a short length): with a fan,
+moves its speed EITHER way (−2 % to +20 %: rung 85 re-picks the blade speed with the hub). The page states THIS design's
+two numbers (the reply sizes the fan again at hub 0.35), and words the fan's shaft "slower" or "faster" than the
+compressor's by this design's own speeds — the final review caught both sentences quoting a range measured on other
+designs. The screenshots found the front's station names colliding (0, 2, 13 within a short length): with a fan,
 0, 13 and 19 are named below the engine, and the engine sits on the canvas's middle.
 
 Roadmap A11 (`docs/plans/roadmap.md`), under the rule at its top (user, 2026-11-25): every engine hardware change
@@ -32,7 +34,8 @@ afterburner (rung 102) in words. This task draws both from the model's numbers.
 1. **The fan is computed, on its own shaft.** Its stage count, blade speed and front-row axial speed are rung 85's
    sizing on the fan's duty; its tip radius is continuity at its face for `(1+α)·ṁ` (the core air passes the fan
    root too) at the fan's own design Mach and rung 85's hub-to-tip ratio; its speed is tip speed over tip radius.
-   That is a second, slower shaft — how real turbofans are built and how rung 110 flies one. The model lumps one
+   That is a second shaft, usually slower — how real turbofans are built and how rung 110 flies one (on 215 of 3 040
+   survey designs, small bypass ratios over low-pressure-ratio cores, it comes out FASTER: the page words it per design). The model lumps one
    turbine, so which turbine stage drives which shaft is DRAWN and listed.
 2. **The fan at its true proportion.** The fan's tip radius over the compressor's is the model's; the whole engine
    shrinks radially to fit (at α = 15 the core is about a quarter of the fan).

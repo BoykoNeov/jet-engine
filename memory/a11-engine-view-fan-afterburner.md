@@ -21,8 +21,17 @@ size over the core (the engine shrinks radially to fit). Fan with afterburner st
   speed half was not even one-signed (−2 % to +20 %). Measure the claim before writing it on the page.
 - Screenshots again found what 577 green checks missed: the station names 0/2/13 and 3/19 collided with a fan. With a
   fan, 0, 13, 19 are named BELOW the engine. Same as [[a9-engine-view]] and [[sandbox-slice1]].
-- **Launch the gate as `powershell -File rust\test-all.ps1` (Windows PowerShell), never under `pwsh`:** test-all starts
-  check.ps1 with `powershell`, which inherits pwsh 7's module path and loses `Get-FileHash`, so the browser check
-  fails before testing anything. The same from Git Bash. Run check.ps1 alone through `pwsh` when needed.
+- **A second `const th` in `showEngine` (already holding the throat) was a SyntaxError that blanked the WHOLE page**;
+  the Rust template test passed (it greps text), only the browser check's first step failed ("state/mode:
+  false/null"). Before adding a short name to a long page function, grep the function for it; `new Function(script)`
+  in Node finds such a fault in a second.
+- The final review caught two page sentences quoting a range measured on ~20 designs as if true of the design on
+  screen ("this fan would be 2–8 % narrower", "a slower shaft"); "slower" was false on 215 of 3 040 designs. A page
+  sentence about THIS design must read THIS design's numbers.
+- **The gate's browser program fails before testing anything if Windows PowerShell inherits pwsh 7's `PSModulePath`**
+  ("Get-FileHash is not recognized"). test-all starts it with `Start-Process powershell`; under pwsh (and from Git
+  Bash, whose env came from pwsh) the child gets pwsh's module folders. Verified 2026-12-03: pwsh → Start-Process
+  powershell = MISSING; `$env:PSModulePath = $null` first, then `cmd … start /belownormal … powershell -NoProfile -File
+  rust\test-all.ps1` = found (5.1 rebuilds its own path). Use that route from the PowerShell tool.
 
 Related: [[engine-changes-reach-cutaway]], [[roadmap-and-standing-engine]].

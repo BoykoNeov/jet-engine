@@ -1279,9 +1279,8 @@ footer h2.sec { margin: 8px 0 4px; }
         <li data-drawn="blade-choices">The compressor's blade choices: rung 85's defaults (front-row hub-to-tip 0.5, front-row
           tip Mach 1.4, titanium, the <b>Fly it</b> view's opening map). <b>Blades</b> changes them on its own engine.</li>
         <li data-drawn="fan-blades">With a fan: the fan is sized with the same compressor blade settings, hub-to-tip 0.5
-          included. Real fans have a smaller hub, about 0.3 to 0.4; at 0.35 this fan would be 2 to 8 % narrower, and its
-          shaft from 2 % slower to 20 % faster, depending on the design (the blade sizing re-picks the blade speed with the
-          hub).</li>
+          included. Real fans have a smaller hub, about 0.3 to 0.4<span id="eng-fan-hub"></span>. A smaller hub always makes
+          the fan narrower, but its speed can go either way: the blade sizing re-picks the blade speed with the hub.</li>
         <li data-drawn="fan-shaft">With a fan: which turbine stage turns it. The model has one turbine paying for the fan and
           the compressor together; the drawing gives the last stage to the fan's shaft.</li>
         <li data-drawn="fan-duct">With a fan: the nacelle, the bypass duct, the splitter (placed so each stream gets its share
@@ -1464,8 +1463,8 @@ footer h2.sec { margin: 8px 0 4px; }
   front-zone flame (the Burner view's, at its opening, stoichiometric front zone); and the nozzle throat's temperature (the
   model's sonic throat, where the jet reaches the speed of sound inside the nozzle). The card lists what is drawn, not
   computed. With a fan, the fan is sized the same way on its own work: its stage count, its size (its face must pass all the
-  air, so the whole engine is drawn at that proportion), and its speed, which comes out slower than the compressor's, as on a
-  real turbofan's second shaft; the share of air around the core, the bypass temperatures and the fan's jet are the Design
+  air, so the whole engine is drawn at that proportion), and its speed, on a second shaft (usually slower than the
+  compressor's, as on a real turbofan; the table says which for your design); the share of air around the core, the bypass temperatures and the fan's jet are the Design
   view's run. With the afterburner lit, its exit temperature and the nozzle throat it needs (opened by the model's ratio;
   the dry throat is marked) are the Design view's run. "Every loss at ideal" sets every efficiency and pressure-loss knob to
   1 on the same gas, the fan's and the afterburner's included; the inlet's shock loss above Mach 1 and the afterburner's
@@ -4751,7 +4750,7 @@ function showEngine() {
       ["Air around the core", `${fmt(100 * fn.bypass_share, 3)} % of the parcels`, `bypass ratio ${fmt(rf.alpha, 3)}: ${fmt(rf.alpha, 3)} kg around the core for each kg through it`],
       ["Fan stages", String(fn.stages), `rung 85's blade sizing on the fan's own work: ${fmt(fn.k_star, 3)} stages' worth at the ${fn.binding} limit, rounded up`],
       ["Fan size", `${fmt(fn.radius_ratio, 3)} × the compressor's`, `the fan's face passes all the air (core and bypass): tip radius ${fmt(fn.r_tip * 100, 3)} cm at hub-to-tip ${fn.h}; the whole engine is drawn at that proportion`],
-      ["Fan shaft speed", `${fmt(fn.rpm)} rpm`, `fan tip speed ${fmt(fn.u_tip)} m/s over its radius: a second, slower shaft than the compressor's ${fmt(c.compressor.rpm)} rpm`],
+      ["Fan shaft speed", `${fmt(fn.rpm)} rpm`, `fan tip speed ${fmt(fn.u_tip)} m/s over its radius: a second shaft, ${fn.rpm < c.compressor.rpm ? "slower" : "here faster"} than the compressor's ${fmt(c.compressor.rpm)} rpm`],
       ["Air speed into the fan", `${fmt(fn.vx)} m/s`, `rung 85's design flow coefficient times the fan's mean blade speed (${fmt(fn.u_m)} m/s)`],
       ["Fan jet speed", `${fmt(rf.V19)} m/s`, "the Design view's run (station 19)"],
       ["Fan nozzle throat", fth.choked ? `${fmt(fth.t)} K, at the speed of sound` : `${fmt(fth.t)} K, at the exit`,
@@ -4764,6 +4763,11 @@ function showEngine() {
       ["Nozzle throat, lit", `${fmt(c.run.afterburner.a8_ratio, 3)} × the dry area (${fmt(c.ab_throat_scale, 3)} × its radius)`,
        "the Design view's run: the hotter gas needs a bigger hole to leave at the same flow; the dashed marks show the dry throat"]);
   }
+  // The fan's hub: what a real fan's smaller one would change, for THIS design (the reply sizes the fan again at it).
+  const hub = c.fan && c.fan.typical_hub;
+  $("eng-fan-hub").textContent = !c.fan ? "" : !hub ? "; at that hub this fan cannot be sized at these blade settings"
+    : `; at ${hub.h} this fan would be ${fmt(100 * (1 - hub.r_tip / c.fan.r_tip), 2)} % narrower and its shaft `
+      + `${fmt(100 * Math.abs(hub.rpm / c.fan.rpm - 1), 2)} % ${hub.rpm >= c.fan.rpm ? "faster" : "slower"} (sized again the same way)`;
   $("eng-computed").querySelector("tbody").innerHTML = rows.map(([a, b, w]) =>
     `<tr><td>${a}</td><td>${b}</td><td style="text-align:left;white-space:normal">${w}</td></tr>`).join("");
 }

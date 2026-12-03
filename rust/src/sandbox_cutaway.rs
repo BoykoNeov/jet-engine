@@ -49,6 +49,10 @@ use crate::visuals::Json;
 /// The turbine's stage count as DRAWN: no rung sizes a turbine stage.
 pub const TURBINE_STAGES_DRAWN: usize = 2;
 
+/// A real fan's front-row hub-to-tip ratio (about 0.3–0.4): the fan is sized at the COMPRESSOR's (rung 85's default),
+/// and the page says what this value would change, sized again the same way ([`FanDrawn::typical_hub`]).
+pub const FAN_HUB_TYPICAL: f64 = 0.35;
+
 /// The design with every efficiency and every pressure recovery at 1, on the same gas: the view's
 /// "ideal" case. (Rung 1's ideal cycle is also a frozen perfect gas; this one keeps the design's gas,
 /// and the inlet keeps its shock loss above Mach 1, which is no knob.) With a fan, its two efficiencies
@@ -101,6 +105,8 @@ pub struct FanDrawn {
     pub rpm: f64,
     /// The fan nozzle's throat (cold air).
     pub throat: Throat,
+    /// The same fan sized at [`FAN_HUB_TYPICAL`]: its tip radius and shaft speed (`None`: that sizing fails).
+    pub typical_hub: Option<(f64, f64)>,
 }
 
 pub struct CutawayOutcome {
@@ -177,7 +183,11 @@ pub fn fan(s: &Settings, run: &Outcome, gas: &Gas) -> Result<Option<FanDrawn>, D
     let (tstar, pstar, _) = try_cold_sonic_throat(gas, st19.tt, st19.pt)
         .map_err(|e| DoesNotRun(format!("The fan nozzle's sonic throat could not be found: {}", e.0)))?;
     let throat = if pstar >= fs.exit.p9 { Throat { choked: true, t: tstar } } else { Throat { choked: false, t: fs.exit.t9 } };
-    Ok(Some(FanDrawn { vx: kn.phi_d * sizing.u_m, r_tip, rpm: rpm(sizing.u_tip, r_tip), sizing, throat }))
+    let typical_hub = size(d, BladeKnobs { h: FAN_HUB_TYPICAL, ..kn }).ok().map(|z| {
+        let r = tip_radius((1.0 + fo.result.alpha) * s.mdot, st2.tt, st2.pt, z.m_abs, d.gamma, rg, FAN_HUB_TYPICAL);
+        (r, rpm(z.u_tip, r))
+    });
+    Ok(Some(FanDrawn { vx: kn.phi_d * sizing.u_m, r_tip, rpm: rpm(sizing.u_tip, r_tip), sizing, throat, typical_hub }))
 }
 
 /// One cutaway: the design run, the compressor, the throat, and with a fan the fan. The flame is its OWN request
@@ -227,6 +237,10 @@ pub fn cutaway_json(o: &CutawayOutcome) -> Result<Json, DoesNotRun> {
             "radius_ratio" => fin(f.r_tip / c.r_tip, "fan size")?,
             "bypass_share" => fin(o.run.fan.as_ref().map_or(0.0, |fo| fo.result.alpha / (1.0 + fo.result.alpha)), "bypass share")?,
             "throat" => jobj! { "choked" => Json::Int(f.throat.choked as i64), "t" => fin(f.throat.t, "fan throat temperature")? },
+            "typical_hub" => match f.typical_hub {
+                None => Json::Null,
+                Some((r, n)) => jobj! { "h" => FAN_HUB_TYPICAL, "r_tip" => fin(r, "fan tip radius")?, "rpm" => fin(n, "fan shaft speed")? },
+            },
         }));
     }
     if let Some(ab) = &o.run.ab {

@@ -326,7 +326,8 @@ listed on the view under **Drawn, not computed**:
 **A fan and a lit afterburner** (roadmap A11, 2026-12-03, `docs/plans/a11-cutaway-fan-afterburner-plan.md`) are drawn
 too. The fan is sized as the compressor is, on its own work (rung 85, the compressor's default blade settings): its
 stage count, its size (its face passes all the air; the engine is drawn at that proportion, shrinking to fit) and its
-speed, on a second, slower shaft; the share of parcels around the core is the bypass share, and stations 13 and 19 add
+speed, on a second shaft (usually slower than the compressor's; faster on some low-pressure-ratio cores at a small
+bypass ratio, and the table says which); the share of parcels around the core is the bypass share, and stations 13 and 19 add
 their tiles. Lit, the afterburner's exit temperature colours its burning zone and the nozzle throat opens by the
 model's area ratio (the dry throat dashed). The flame holders, the duct and which turbine stage turns the fan are drawn.
 

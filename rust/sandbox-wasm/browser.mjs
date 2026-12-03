@@ -1202,10 +1202,13 @@ try {
       const e = r.state !== 'ran' ? `state ${r.state}` : !nat || !natF ? 'no native line' : close(r.cut, nat);
       const c = r.cut, dr = r.drawn, st = l => c && c.run.stations.find(x => x.label === l);
       const tiles = await ev(`document.getElementById('eng-readouts').children.length`);
+      const hubText = await ev(`document.getElementById('eng-fan-hub').textContent`);
       const conv = c && c.run.settings.nozzle === 'convergent';
       const off = !dr || !c ? ['no drawing'] : [['rows', dr.rows === c.compressor.stages], ['turn rate', rel(dr.rps * 60 * dr.slow, c.compressor.rpm)],
         ['throat', conv ? dr.throatT === null : rel(dr.throatT, c.throat.t)], ['v9', rel(dr.speeds.v9, c.speeds.v9)],
         ['tiles', tiles === c.run.stations.length],
+        // The hub sentence is THIS design's (the reply's second sizing), and only with a fan.
+        ['hub sentence', kind === 'fan' ? hubText.includes(`at ${c.fan.typical_hub.h} this fan would be`) : hubText === ''],
         ...(kind === 'fan' ? [
           ['stations', JSON.stringify(dr.stations) === '["0","2","13","3","19","4","5","9"]'],
           ['fan rows', dr.fan.rows === c.fan.stages], ['fan turn rate', rel(dr.fan.rps * 60 * dr.slow, c.fan.rpm)],
@@ -1221,8 +1224,8 @@ try {
             `${e || ''} off: ${JSON.stringify(off)} drawn ${JSON.stringify(dr)} reply ${JSON.stringify([c?.fan, c?.ab_throat_scale, c?.throat])}`);
       seen.push(dr);
       // The crowded case (a big fan over the π_c 25 core, labels 13 and 19 beside 2 and 3) and the lit engine: look at both.
-      if (process.env.SANDBOX_SHOTS && kind === 'fan' && i === 1) { await shot('engine-fan-crowded'); await shot('engine-fan-phone', 390); }
-      if (process.env.SANDBOX_SHOTS && kind === 'ab' && i === 0) { await shot('engine-afterburner'); await shot('engine-afterburner-phone', 390); }
+      if (process.env.SANDBOX_SHOTS && kind === 'fan' && i === 1) { await shot('engine-fan-crowded'); await shot('engine-fan-dark', 1280, true); await shot('engine-fan-phone', 390); }
+      if (process.env.SANDBOX_SHOTS && kind === 'ab' && i === 0) { await shot('engine-afterburner'); await shot('engine-afterburner-dark', 1280, true); await shot('engine-afterburner-phone', 390); }
     }
   }
   const fanMoves = ['rows', 'rps', 'ratio', 'share', 'T13', 'throatT', 'T19', 'vx', 'v19']
@@ -1231,6 +1234,12 @@ try {
   check('the_fan_and_afterburner_check_designs_move_every_drawn_number', fanMoves.length === 0 && abMoves.length === 0,
         JSON.stringify([fanMoves, abMoves]));
   if (process.env.SANDBOX_SHOTS) { await ev(`window.sandbox.engine({alpha: 12, pi_f: 1.5})`, 60000); await shot('engine-fan-high-bypass'); }
+  // The fan's shaft is worded by THIS design's two speeds: over a low-pressure-ratio core at a small bypass ratio it turns
+  // FASTER than the compressor (tests/sandbox_cutaway.rs: the_fan_shaft_is_slower_on_most_designs_and_faster_on_some).
+  const fastFan = await ev(`window.sandbox.engine({gas: 'perfect', pi_c: 2, Tt4: 1200, M0: 0, alpha: 0.1, pi_f: 1.5})`, 60000);
+  const shaftRow = await ev(`[...document.querySelectorAll('#eng-computed tbody tr')].map(r => r.textContent).find(t => t.startsWith('Fan shaft speed')) || ''`);
+  check('a_fan_faster_than_its_compressor_is_worded_so', fastFan.state === 'ran' && fastFan.cut.fan.rpm >= fastFan.cut.compressor.rpm
+        && /here faster than the compressor/.test(shaftRow), JSON.stringify([fastFan.state, fastFan.cut?.fan?.rpm, fastFan.cut?.compressor?.rpm, shaftRow]));
   // A fan WITH the afterburner is not modelled: the Design run's own refusal, in its words, and nothing drawn.
   const rt = await ev(`window.sandbox.engine({alpha: 1, afterburner: 1})`, 60000);
   const rtText = await ev(`document.getElementById('bad-plain').textContent`);

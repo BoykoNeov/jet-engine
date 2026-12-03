@@ -401,7 +401,7 @@ rung 110's wip sits on `main`), since the rebuilt page bakes in whatever `src/` 
 
 **Done** (`docs/plans/a11-cutaway-fan-afterburner-plan.md`). The fan is computed as the compressor is (rung 85 on its
 own work, continuity at its face for all the air): its stages, its size over the core's (the engine is drawn at that
-proportion) and its speed — a second, slower shaft (the user's choice). The bypass share, stations 13 and 19, the fan
+proportion) and its speed — a second shaft, usually slower (the user's choice). The bypass share, stations 13 and 19, the fan
 jet and its sonic throat are the model's. Lit, the burning zone ends at the model's `Tt7` and the nozzle throat opens
 by `√(A8 lit / A8 dry)`. A silent fault found on the way: the nozzle throat was computed on a REBUILT plain turbojet,
 so lit or with a fan it would have drawn the wrong gas's throat while every check passed (the drawing and the reply
