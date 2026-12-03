@@ -21,7 +21,7 @@ size over the core (the engine shrinks radially to fit). Fan with afterburner st
   speed half was not even one-signed (−2 % to +20 %). Measure the claim before writing it on the page.
 - Screenshots again found what 577 green checks missed: the station names 0/2/13 and 3/19 collided with a fan. With a
   fan, 0, 13, 19 are named BELOW the engine. Same as [[a9-engine-view]] and [[sandbox-slice1]].
-- **Launch the gate as `powershell -File rust	est-all.ps1` (Windows PowerShell), never under `pwsh`:** test-all starts
+- **Launch the gate as `powershell -File rust\test-all.ps1` (Windows PowerShell), never under `pwsh`:** test-all starts
   check.ps1 with `powershell`, which inherits pwsh 7's module path and loses `Get-FileHash`, so the browser check
   fails before testing anything. The same from Git Bash. Run check.ps1 alone through `pwsh` when needed.
 
