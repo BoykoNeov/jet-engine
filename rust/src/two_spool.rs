@@ -1596,6 +1596,23 @@ impl TwoSpoolCore {
     /// the Python duplicates the whole body across the two `match` methods.
     #[allow(clippy::too_many_arguments)]
     ///
+    /// RUNG 111 (*Fly it*'s afterburner on two shafts): the forward rebuild's core stations 0 → 5 at a solved point's
+    /// `(π_LPC, π_HPC, ṁ_air)` and four efficiencies — [`try_rebuild`](Self::try_rebuild) itself, at this flight's inlet
+    /// recovery, with no fan — plus `V0` and the rebuild's gas. The caller continues from station 5 (the afterburner's
+    /// own exit, `afterburner::lp_exit`); the rebuild's own dry nozzle is not read.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_core_stations(
+        &self, flight: &FlightCondition, pi_lpc: f64, pi_hpc: f64, tt4: f64, mdot_air: f64, eta_lpc: f64,
+        eta_hpc: f64, eta_hpt: f64, eta_lpt: f64,
+    ) -> Result<(Vec<(&'static str, FlowState)>, f64, Gas), Abort> {
+        assert!(self.fan.is_none(), "the afterburner is not modelled with a fan");
+        let pi_d = self.pi_d_max * ram_recovery(flight.m0);
+        let r = self.try_rebuild(flight, pi_d, pi_lpc, pi_hpc, tt4, mdot_air, eta_lpc, eta_hpc, eta_hpt, eta_lpt, 0.0,
+                                 None)?;
+        Ok((vec![("0", r.state0), ("2", r.s2), ("25", r.s25), ("3", r.s3), ("4", r.s4), ("45", r.s45), ("5", r.s5)],
+            r.v0, r.gas))
+    }
+
     /// RUNG 110: with a fan, `alpha` kilograms of bypass air per kilogram of core air go through the fan tip at `pi_lpc`
     /// and out of the fan nozzle, and the LP turbine pays for them. Read only with a fan.
     fn try_rebuild(

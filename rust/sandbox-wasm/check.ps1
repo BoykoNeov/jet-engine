@@ -57,7 +57,11 @@ try {
     #    check builds with exactly the flags the shipped page was built with
     $fresh = Join-Path $work 'fresh.html'
     & (Join-Path $here 'build.ps1') -Out $fresh
-    $same = (Get-FileHash $fresh).Hash -eq (Get-FileHash $page).Hash
+    # .NET's hash, not Get-FileHash: a Windows PowerShell started from a PowerShell 7 session inherits its module path
+    # and then cannot load the cmdlet (met 2026-12-03, the gate launched from the agent's shell).
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $hash = { param($f) [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($f))) }
+    $same = (& $hash $fresh) -eq (& $hash $page)
     Report 'the_committed_page_is_current' $same 'docs\sandbox\turbojet-sandbox.html is stale: run rust\sandbox-wasm\build.ps1 and commit the page'
 
     # 2. + 3. the committed page's build, against the native model and in a real browser

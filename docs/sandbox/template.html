@@ -1381,6 +1381,9 @@ footer h2.sec { margin: 8px 0 4px; }
         <button type="button" id="q-fuel" aria-pressed="false">Fuel flow</button>
         <button type="button" id="q-pi_c" aria-pressed="false">Pressure ratio</button>
         <button type="button" id="q-phi" aria-pressed="false">Flow vs stall line</button></div>
+      <div class="toggle" role="group" aria-label="Which shaft and compressor the chart shows" id="slam-which" hidden style="max-width: 360px">
+        <button type="button" id="slam-fan" aria-pressed="true">Low-pressure shaft</button>
+        <button type="button" id="slam-hp" aria-pressed="false">High-pressure shaft</button></div>
       <svg id="slam-chart" viewBox="0 0 640 340" role="img" aria-label="The chosen quantity against time during the throttle move, for each way of moving the throttle"></svg>
       <div class="legend"><span><span class="sw tcmd"></span>temperature commanded</span><span><span class="sw tfuel"></span>fuel metered</span>
         <span><span class="sw steady"></span>steady before / after</span><span id="slam-pin-legend" hidden><span class="sw pin"></span>pinned</span>
@@ -1505,8 +1508,9 @@ footer h2.sec { margin: 8px 0 4px; }
   is no bypass air. Otherwise the engine flies on <b>two shafts</b> (rungs 38–41, 103–104, 110–111): the low-pressure
   compressor (with bypass air, the fan) on its own turbine and shaft, the high-pressure compressor on the other. Each
   compressor has its own representative map and stall line, and both stall margins are read with the nozzle choked or
-  not. With bypass air the fan blows its own stream through its own nozzle, and the bypass ratio becomes an output. The
-  throttle slam on two shafts is not wired yet.</p>
+  not. With bypass air the fan blows its own stream through its own nozzle, and the bypass ratio becomes an output. With
+  no bypass air the afterburner can be fitted (rung 102's, whose nozzle throat opens together with the light-off) and
+  the throttle slammed (below). The slam of a turbofan comes with the next rung.</p>
   <p data-views="fly"><b>Slam the throttle.</b> The project's rungs 34 and 35: the shaft speed becomes something that changes in time,
   driven by the gap between the turbine's power and the compressor's, and the engine is stepped forward in small
   time steps. Time is counted in the shaft's own response time τ (its rotor inertia times the design speed squared,
@@ -1514,7 +1518,10 @@ footer h2.sec { margin: 8px 0 4px; }
   how long the move takes compared with τ. A move must last a whole number of the model's 0.02 τ steps: one that ends
   between steps makes the peak temperature depend on the step size. When a run cannot continue, the page shows the
   points it has and why it stopped (some stops are limits of the model, said as such). The equilibrium gas is not
-  offered here: the model cannot meter fuel on it.</p>
+  offered here: the model cannot meter fuel on it. On two shafts (rungs 40 and 43, as the <b>Controls</b> view runs
+  them, on the engine you fly) both shaft speeds change in time. They are given the same response time (the model
+  has no rotor inertias to tell them apart), so time is counted in the high-pressure shaft's τ. The chart and the map
+  show the shaft and compressor you pick; the stall line is that compressor's own.</p>
   <p data-views="blades"><b>Blades.</b> Rung 85 on its own two-spool engine (a separate engine from <b>Design</b>'s, which has one
   compressor). Each compressor's front row is sized from two limits, how fast the air may meet the blade tips (an
   efficiency target) and the blade material's strength at the root, and the stage count, blade speeds and the
@@ -1904,6 +1911,10 @@ function showSettings() {
     $("map-which").hidden = !two;
     $("map-fan").textContent = Lp;
     for (const w of ["fan", "hp"]) $("map-" + w).setAttribute("aria-pressed", String(mapWhich === w));
+    // Rung 111 step 4: the slam's shaft speed, pressure ratio and flow follow the same choice (both shafts: no fan here,
+    // the turbofan's slam is refused).
+    $("slam-which").hidden = !two;
+    for (const w of ["fan", "hp"]) $("slam-" + w).setAttribute("aria-pressed", String(mapWhich === w));
     // Rung 102: the afterburner fitted to the engine you fly.
     $("fly-ab").value = F.ab; $("fly-a8-match").checked = F.a8_match === 1;
     $("fly-ab-box").hidden = F.ab === "none"; $("fly-a8").disabled = $("fly-a8-r").disabled = F.a8_match === 1;
@@ -2426,9 +2437,12 @@ function drawMap() {
   const pts = [here].concat(line.map(lineAt).filter(q => q));
   if (lines) for (const q of lines.stall_line) pts.push(q);
   if (pin) pts.push(pin);
-  // The slam's paths are the one-shaft engine's (two shafts: no slam yet).
-  const paths = two ? [] : [["temperature", "tcmd"], ["fuel", "tfuel"]].filter(([m]) => ran(slamRuns[m]))
-    .map(([m, cls]) => [cls, slamRuns[m].m_corr.map((x, i) => [x, slamRuns[m].pi_c[i]])]);
+  // The slam's paths, on two shafts the chosen compressor's (a run of the other engine is not drawn here).
+  const onMap = r => (two ? !!r.two : !r.two);
+  const paths = [["temperature", "tcmd"], ["fuel", "tfuel"]].filter(([m]) => ran(slamRuns[m]) && onMap(slamRuns[m]))
+    .map(([m, cls]) => { const r = slamRuns[m];
+      const [mx, py] = !two ? [r.m_corr, r.pi_c] : mapWhich === "fan" ? [r.two.m_lp, r.two.pi_lpc] : [r.two.m_hp, r.two.pi_hpc];
+      return [cls, mx.map((x, i) => [x, py[i]])]; });
   for (const [, q] of paths) for (const p of q) pts.push(p);
   let x0 = Math.min(...pts.map(q => q[0])), x1 = Math.max(...pts.map(q => q[0]));
   let y0 = Math.min(...pts.map(q => q[1])), y1 = Math.max(...pts.map(q => q[1]));
@@ -2524,25 +2538,37 @@ const SLAM_Q = {
   phi: { label: "flow coefficient (design = 1)", f: v => v, col: "phi", st: "phi" },
 };
 const ran = r => r && r.ok === 1;
+// Rung 111 step 4: a two-shaft run carries its shaft columns under `two`, one per shaft — the chosen one's (the map's
+// choice), and the stall line is that compressor's own.
+const SLAM_TWO = { nu: ["nu_lp", "nu_hp"], pi_c: ["pi_lpc", "pi_hpc"], phi: ["phi_lp", "phi_hp"] };
+const slamKey2 = q => SLAM_TWO[q] && SLAM_TWO[q][mapWhich === "fan" ? 0 : 1];
+const slamCol = (r, q) => (r.two && slamKey2(q) ? r.two[slamKey2(q)] : r[SLAM_Q[q].col]);
+const slamAt = (pt, q) => (pt.two && slamKey2(q) ? pt.two[slamKey2(q)] : pt[SLAM_Q[q].st]);
+const slamSurge = r => (r.two ? r.two[mapWhich === "fan" ? "phi_surge_fan" : "phi_surge_hp"] : r.phi_surge);
+const shaftWord = () => (mapWhich === "fan" ? "low-pressure" : "high-pressure");
 function drawSlam() {
   const svg = $("slam-chart"), q = SLAM_Q[slamQ];
   const runs = [["temperature", "tcmd"], ["fuel", "tfuel"]].filter(([m]) => ran(slamRuns[m]));
   const pins = slamPinned ? ["temperature", "fuel"].filter(m => ran(slamPinned[m])) : [];
   $("slam-pin-legend").hidden = !pins.length;
   const any = runs.length ? slamRuns[runs[0][0]] : null;
-  const series = r => r.s.map((x, i) => [x, q.f(r[q.col][i])]);
+  const series = r => { const c = slamCol(r, slamQ); return r.s.map((x, i) => [x, q.f(c[i])]); };
   const xs = [0, SL ? SL.ramp + SL.settle : 1], ys = [];
   for (const [m] of runs) for (const p of series(slamRuns[m])) ys.push(p[1]);
   for (const m of pins) for (const p of series(slamPinned[m])) { ys.push(p[1]); xs.push(p[0]); }
-  if (any) { ys.push(q.f(any.start[q.st]), q.f(any.end[q.st])); if (slamQ === "phi") ys.push(any.phi_surge); }
+  if (any) { ys.push(q.f(slamAt(any.start, slamQ)), q.f(slamAt(any.end, slamQ))); if (slamQ === "phi") ys.push(slamSurge(any)); }
   if (!ys.length) { svg.innerHTML = ""; slamTable(); return; }
   const x0 = 0, x1 = Math.max(...xs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys); const py = (y1 - y0) * 0.1 || Math.abs(y1) * 0.05 || 1; y0 -= py; y1 += py;
-  const { X, Y, g: g0 } = frame(x0, x1, y0, y1, { L: 62, R: 16, T: 14, B: 54, W: 640, H: 340 }, "time, in shaft response times τ", q.label);
+  const two = !!(any && any.two);
+  const ylab = two && SLAM_TWO[slamQ] ? `${shaftWord()} ${q.label}` : q.label;
+  const xlab = two ? "time, in the high-pressure shaft's response times τ (the low-pressure shaft's equal)" : "time, in shaft response times τ";
+  const { X, Y, g: g0 } = frame(x0, x1, y0, y1, { L: 62, R: 16, T: 14, B: 54, W: 640, H: 340 }, xlab, ylab);
   let g = `<rect class="ramp" x="${X(0)}" y="14" width="${Math.max(1, X(SL.ramp) - X(0))}" height="${340 - 54 - 14}"/>` + g0;
   if (any) {
-    for (const v of [any.start[q.st], any.end[q.st]]) g += `<line class="steady" x1="62" x2="624" y1="${Y(q.f(v))}" y2="${Y(q.f(v))}"/>`;
-    if (slamQ === "phi") g += `<line class="stall" x1="62" x2="624" y1="${Y(any.phi_surge)}" y2="${Y(any.phi_surge)}"/><text class="redl" x="620" y="${Y(any.phi_surge) - 4}" text-anchor="end">stall line you set</text>`;
+    for (const v of [slamAt(any.start, slamQ), slamAt(any.end, slamQ)]) g += `<line class="steady" x1="62" x2="624" y1="${Y(q.f(v))}" y2="${Y(q.f(v))}"/>`;
+    const su = slamSurge(any);
+    if (slamQ === "phi") g += `<line class="stall" x1="62" x2="624" y1="${Y(su)}" y2="${Y(su)}"/><text class="redl" x="620" y="${Y(su) - 4}" text-anchor="end">stall line you set</text>`;
   }
   for (const m of pins) g += `<path class="tpin" d="${pathOf(series(slamPinned[m]), X, Y)}"/>`;
   for (const [m, cls] of runs) {
@@ -2574,7 +2600,25 @@ function slamTable() {
       note(`The ${MODE_WORDS[m]} run stopped${at}, after ${r.s.length} of ${r.expected_points} points. ${r.stop.words}`, r.stop.message);
     }
   }
-  const rows = [
+  // Rung 111 step 4: a two-shaft run names both shafts (its speed-change time is the HP shaft's, the one the burner
+  // drives directly).
+  const two = ["temperature", "fuel"].some(m => ran(slamRuns[m]) && slamRuns[m].two);
+  const t90 = (v, a, b, s) => { const d = b - a; if (Math.abs(d) < 1e-9) return NaN;
+    const i = v.findIndex(x => (x - a) / d >= 0.9); return i < 0 ? NaN : s[i]; };
+  const last1 = v => v[v.length - 1];
+  const rows = two ? [
+    ["Peak turbine inlet temperature (K)", r => Math.max(...r.Tt4), 5],
+    ["Overshoot above the final setting (K)", r => Math.max(...r.Tt4) - r.end.Tt4, 3],
+    ["Highest overall pressure ratio", r => Math.max(...r.two.pi_lpc.map((x, i) => x * r.two.pi_hpc[i])), 4],
+    ["Lowest low-pressure flow coefficient (its stall line is on the chart)", r => Math.min(...r.two.phi_lp), 4],
+    ["Lowest high-pressure flow coefficient (its stall line is on the chart)", r => Math.min(...r.two.phi_hp), 4],
+    ["Time to 90 % of the HP shaft-speed change (τ)", r => t90(r.two.nu_hp, r.start.two.nu_hp, r.end.two.nu_hp, r.s), 3],
+    ["Time to 90 % of the LP shaft-speed change (τ)", r => t90(r.two.nu_lp, r.start.two.nu_lp, r.end.two.nu_lp, r.s), 3],
+    ["LP shaft speed at the end (% of design)", r => last1(r.two.nu_lp) * 100, 4],
+    ["HP shaft speed at the end (% of design)", r => last1(r.two.nu_hp) * 100, 4],
+    ["Thrust at the end (kN)", r => last1(r.thrust) / 1e3, 4],
+    ["Points computed", r => `${r.s.length} of ${r.expected_points}`],
+  ] : [
     ["Peak turbine inlet temperature (K)", r => Math.max(...r.Tt4), 5],
     ["Overshoot above the final setting (K)", r => Math.max(...r.Tt4) - r.end.Tt4, 3],
     ["Highest compressor pressure ratio", r => Math.max(...r.pi_c), 4],
@@ -2590,7 +2634,7 @@ function slamTable() {
   for (const [name, f, sig] of rows) {
     const tr = tb.insertRow(); tr.insertCell().textContent = name;
     for (const m of ["temperature", "fuel"]) {
-      const r = slamRuns[m]; const v = ran(r) && r.s.length ? f(r) : null;
+      const r = slamRuns[m]; const v = ran(r) && r.s.length && !!r.two === two ? f(r) : null;
       tr.insertCell().textContent = v === null ? "–" : typeof v === "string" ? v : fmt(v, sig);
     }
   }
@@ -3808,7 +3852,7 @@ function render() {
         + (a.mode === "lit" ? `; afterburner fuel/air ${a.f_ab.toFixed(5)}` : "")
       : `afterburner fuel/air ${a.f_ab.toFixed(5)} on top of the burner's ${a.f_main.toFixed(5)}`;
     $("v-ab-pi").textContent = fmt(a.pi_ab, 4);
-    $("d-ab-pi").textContent = a.mode === "unlit" ? `flame holders only; the duct entered at Mach ${fmt(a.M6, 3)}`
+    $("d-ab-pi").textContent = a.mode === "unlit" ? (a.M6 === null ? "flame holders only" : `flame holders only; the duct entered at Mach ${fmt(a.M6, 3)}`)
       : `heating alone ${fmt(a.pi_heat, 4)}; enters the burning zone at Mach ${fmt(a.M6, 3)}, leaves at ${fmt(a.M7, 3)}`;
   }
   // Rung 109: a turbofan's tiles (Design view only; the fan is not flown).
@@ -3873,6 +3917,12 @@ function render() {
       $("u-" + id).hidden = !sm; $("v-" + id + "-box").classList.toggle("text", !sm);
       $("d-" + id).textContent = !sm ? "the line you set is beyond this point"
         : p && p.two && p.two[k] && p.two[k].kind === "margin" ? delta(m.sm_n * 100, p.two[k].sm_n * 100, true)[0] : "at constant speed";
+      // Rung 111 step 4: with the afterburner fitted, the same engine's margin unlit (unless a pin is being compared).
+      const ad = r.afterburner && r.afterburner.dry && r.afterburner.dry.two;
+      if (ad && !(p && p.two)) {
+        const u = ad[k === "stall_fan" ? "sm_fan" : "sm_hp"];
+        $("d-" + id).textContent = u === null ? "unlit: past the stall line" : `unlit: ${fmt(u * 100, 3)} %`;
+      }
     }
   }
 
@@ -4030,7 +4080,8 @@ function wire() {
   $("fly-gas").addEventListener("change", () => { F.gas = $("fly-gas").value; change(); });
   $("fly-map").addEventListener("change", () => { F.map = $("fly-map").value; change(); });
   $("fly-fan_map").addEventListener("change", () => { F.fan_map = $("fly-fan_map").value; change(); });   // rung 111
-  for (const w of ["fan", "hp"]) $("map-" + w).addEventListener("click", () => { mapWhich = w; showSettings(); drawMap(); });
+  for (const w of ["fan", "hp"]) $("map-" + w).addEventListener("click", () => { mapWhich = w; showSettings(); drawMap(); drawSlam(); });
+  for (const w of ["fan", "hp"]) $("slam-" + w).addEventListener("click", () => { mapWhich = w; showSettings(); drawMap(); drawSlam(); });
   hpWire("fly", () => F, () => change());
   $("fly-ab").addEventListener("change", () => { F.ab = $("fly-ab").value; showSettings(); change(); });
   $("fly-a8-match").addEventListener("change", () => { F.a8_match = $("fly-a8-match").checked ? 1 : 0; showSettings(); change(); });

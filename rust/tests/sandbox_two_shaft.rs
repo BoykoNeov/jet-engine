@@ -268,9 +268,13 @@ fn gate10_two_shaft_refusals_in_words() {
     use turbojet::hp_vane::HpVane;
     let d = Settings::defaults();
     let fan = Settings { alpha: 6.0, ..d };
-    let cases: [(FlySettings, &str); 4] = [
+    // Rung 111 step 4: the afterburner at bypass 0 flies (`tests/sandbox_two_slam.rs`); its two refusals take the old
+    // "not wired yet" case's place.
+    let cases: [(FlySettings, &str); 5] = [
         (FlySettings { ab: Some(AbMode::Lit), ..FlySettings::at_design(fan) }, "not modelled on a turbofan"),
-        (FlySettings { ab: Some(AbMode::Lit), ..FlySettings::at_design(d) }, "not wired on Fly it yet"),
+        (FlySettings { ab: Some(AbMode::Lit), gas: GasModel::Equilibrium, ..FlySettings::at_design(d) },
+         "not modelled on the equilibrium gas"),
+        (FlySettings { ab: Some(AbMode::Unlit), a8_ratio: 1.3, ..FlySettings::at_design(d) }, "together with the afterburner's light-off"),
         (FlySettings { hp_vane: HpVane::law(), ..FlySettings::at_design(fan) }, "not built with a fan"),
         (FlySettings { phi_surge_fan: 1.2, ..FlySettings::at_design(fan) }, "fan's stall line must sit"),
     ];

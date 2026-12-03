@@ -223,11 +223,47 @@ try {
     await ev(`window.sandbox.fly({Tt4: 1300})`);
   }
 
-  // RUNG 111: the slam on two shafts waits for step 4 (refused in words); the slam and the afterburner below fly the
-  // ONE-shaft engine — the fan pressure ratio at 1 (`check_one_shaft_requests`). Back to Design, π_f 1, fly again.
-  await waitFor(`/not wired on Fly it yet/.test(document.getElementById('slam-stops').textContent)`, 20000);
-  const twoSlam = await ev(`document.getElementById('slam-stops').textContent`);
-  check('the_slam_on_two_shafts_is_refused_in_words_for_now', /not wired on Fly it yet/.test(twoSlam), twoSlam.slice(0, 200));
+  // RUNG 111 step 4: the slam on two shafts (no bypass air). At the design flight and throttle, the default slam (the
+  // native `{"op":"slam","slam":{}}`) is the page's temperature-commanded run; both runs reach the chart and the map,
+  // the table names both shafts, and the shaft toggle redraws the flow chart for the other compressor (its own path,
+  // its own stall line — which sits at the same height whenever it is the chart's lowest value, so the PATH is compared).
+  const nativeOf2 = pred => JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/).find(l => pred(l.split('\t')[0])).split('\t')[1]);
+  await ev(`window.sandbox.fly({T0: 250, p0: 50000, M0: 0.85, Tt4: 1500})`);
+  const sl2 = await ev(`window.sandbox.slam({from: 1100, ramp: 0.5, settle: 3, mode: 'both'}).then(r => r)`, 180000);
+  const es2 = sl2 && sl2.temperature ? close(sl2.temperature, nativeOf2(q => q === '{"op":"slam","slam":{}}')) : 'no slam result';
+  await ev(`document.getElementById('q-phi').click()`);
+  const drawn2 = await ev(`[document.querySelectorAll('#slam-chart .tcmd, #slam-chart .tfuel').length, document.querySelectorAll('#map .tcmd, #map .tfuel').length,
+    document.getElementById('slam-table').tBodies[0].rows.length, document.getElementById('slam-which').hidden,
+    document.querySelector('#slam-chart .stall') !== null && document.querySelector('#slam-chart path.tcmd').getAttribute('d'),
+    document.getElementById('slam-table').tBodies[0].rows[7].cells[1].textContent]`);
+  await ev(`document.getElementById('slam-hp').click()`);
+  const hpStall = await ev(`[document.querySelector('#slam-chart .stall') !== null && document.querySelector('#slam-chart path.tcmd').getAttribute('d'), document.getElementById('map-hp').getAttribute('aria-pressed'), document.querySelectorAll('#map .tcmd, #map .tfuel').length]`);
+  await ev(`document.getElementById('slam-fan').click()`); await ev(`document.getElementById('q-Tt4').click()`);
+  const lpEnd = sl2 && sl2.temperature && sl2.temperature.two ? sl2.temperature.two.nu_lp[sl2.temperature.two.nu_lp.length - 1] * 100 : NaN;
+  check('the_slam_on_two_shafts_matches_native_and_draws_both_shafts', !es2 && sl2.fuel && sl2.fuel.ok === 1 && sl2.fuel.two
+        && drawn2[0] === 4 && drawn2[1] === 2 && drawn2[2] === 11 && drawn2[3] === false && drawn2[4]
+        && Math.abs(parseFloat(drawn2[5]) - lpEnd) < 0.05 && hpStall[0] && hpStall[0] !== drawn2[4]
+        && hpStall[1] === 'true' && hpStall[2] === 2, (es2 || '') + ` ${JSON.stringify([drawn2, hpStall, lpEnd])}`);
+  if (process.env.SANDBOX_SHOTS) {
+    await shot('slam-two'); await ev(`document.getElementById('q-nu').click()`); await shot('slam-two-nu');
+    await ev(`document.getElementById('q-Tt4').click()`);
+  }
+  // The afterburner on two shafts, held lit (the native first lit line on the opening design): less thrust than unlit,
+  // station 7 drawn, both compressors' unlit margins beside the lit ones; then not fitted again.
+  const lit2State = await ev(`window.sandbox.fly({ab: 'lit', Tt7: 1900})`, 60000);
+  const lit2 = await ev('window.sandbox.last');
+  const eLit2 = lit2 ? close(lit2, nativeOf2(q => q.startsWith('{"op":"fly"') && q.includes('"ab":"lit"') && q.includes('"Tt7":1900')
+    && !q.includes('a8_') && q.includes('},"gas":"thermally_perfect"') && !q.includes('"pi_f":1.0'))) : 'no result';
+  const ab2Shown = await ev(`[document.getElementById('ab-tiles').hidden, document.getElementById('fly2-tiles').hidden,
+    document.getElementById('d-smf').textContent, document.getElementById('d-smh').textContent,
+    [...document.getElementById('stations').tBodies[0].rows].map(r => r.cells[0].textContent).join('|')]`);
+  check('the_lit_afterburner_on_two_shafts_matches_native_and_shows_its_tiles', lit2State === 'ran' && !eLit2 && lit2.two
+        && lit2.afterburner && lit2.thrust < lit2.afterburner.dry.thrust && ab2Shown[0] === false && ab2Shown[1] === false
+        && /^unlit: /.test(ab2Shown[2]) && /^unlit: /.test(ab2Shown[3]) && /7 · afterburner exit/.test(ab2Shown[4]),
+        eLit2 || `${lit2State} ${JSON.stringify(ab2Shown)}`);
+  await ev(`window.sandbox.fly({ab: 'none'})`);
+
+  // The one-shaft engine — the fan pressure ratio at 1 (`check_one_shaft_requests`): back to Design, π_f 1, fly again.
   const piF0 = await ev('window.sandbox.last.design_point.pi_f');
   await ev(`document.getElementById('mode-design').click()`);
   await ev(`window.sandbox.set({pi_f: 1})`);

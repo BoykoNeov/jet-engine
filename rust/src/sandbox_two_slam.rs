@@ -14,7 +14,11 @@
 //!
 //! On a turbofan the slam waits for rung 112 (refused in words by `sandbox_transient::slam_precheck`).
 
+use crate::afterburner::{lp_exit, try_score_total_or_static, AbAt, AbMode, TwoShaftFit};
+use crate::components::NozzleExit;
+use crate::flown_turbofan::FlownPoint;
 use crate::fuel_transient::{FuelLimiters, FuelTransientCore};
+use crate::gas::{FlowState, Gas};
 use crate::flown_turbofan::split_rung109;
 use crate::gas::Abort;
 use crate::hp_vane::HpVane;
@@ -35,13 +39,19 @@ pub const RHO: f64 = 1.0;
 /// temperature-commanded one (rung 40). Built exactly as `sandbox_two_shaft::build` builds the steady engine, and with
 /// the same switches on its core: the LP turbine free below choke, the standing engine, a below-idle root refused, the
 /// HP vane law.
-pub fn plant(s: &FlySettings) -> Result<FuelTransientCore, DoesNotRun> {
+pub fn plant(s: &FlySettings) -> Result<FuelTransientCore, DoesNotRun> { plant_with(s, None) }
+
+/// [`plant`] with the afterburner fitted (rung 102 Part C's `TwoShaftFit`: *Fly it*'s afterburner knobs and throat; never
+/// lit by a march — a steady point sets how far lit itself, [`ab_point`]).
+pub fn plant_with(s: &FlySettings, fit: Option<TwoShaftFit>) -> Result<FuelTransientCore, DoesNotRun> {
     let d = s.capture();
     let tf = build_turbofan(d.gas.gas(), d.pi_c, d.tt4, d.p0, d.losses(), d.fan());
     let fl_d = d.flight();
     tf.try_run(&fl_d, d.mdot).map_err(|e| words(e, "The design does not run: "))?;
     let c = split_rung109(&tf, &fl_d, d.mdot).map_err(|e| words(e, "The design does not split onto two shafts: "))?;
-    let core = FuelTransientCore::new(c.engine(&tf.engine.gas, fl_d.p0), fl_d, d.mdot,
+    let engine = c.engine(&tf.engine.gas, fl_d.p0);
+    let engine = match fit { Some(f) => engine.with_afterburner(f), None => engine };
+    let core = FuelTransientCore::new(engine, fl_d, d.mdot,
                                       s.fan_map.map().with_phi_surge(s.phi_surge_fan),
                                       s.map.map().with_phi_surge(s.phi_surge), RHO);
     let b = &core.inner.inner.base;
@@ -355,4 +365,188 @@ pub fn slam_json(o: &TwoSlamOutcome) -> Json {
             "m_lp" => col(&|x| x.m_lp), "m_hp" => col(&|x| x.m_hp),
         },
     }
+}
+
+// =============================================================================================
+// THE AFTERBURNER ON TWO SHAFTS (anchor D8): a steady point is the plant's equilibrium with the afterburner held lit
+// (`w` = 1), or fitted and unlit (`w` = 0) — rung 102 Part C's own nozzle relation behind the LP turbine.
+// =============================================================================================
+
+/// How closely the rebuilt station table must reproduce the plant's own solve at a point: the station-7 state the
+/// plant's thrust tail burned and its thrust. The rebuild is the matchers' own (`TwoSpoolCore::try_core_stations`), fed
+/// the equilibrium's solved values; `tests/sandbox_two_slam.rs` measured the unfitted table against *Fly it*'s at
+/// ≤ 1.3e-10 relative, so a correct continuation closes far inside this and a wrong station misses by percent.
+pub const AB_POINT_TOL: f64 = 1e-8;
+
+/// One steady point of the afterburner-fitted plant.
+#[derive(Clone)]
+pub struct AbPoint {
+    /// The equilibrium, re-read once at its root.
+    pub inst: Instant2,
+    /// What the lit afterburner did there (`None` unlit).
+    pub at: Option<AbAt>,
+    /// The point as *Fly it* reads one: stations 0 2 25 3 4 45 5 (7) 9, performance, both charts' coordinates.
+    pub point: FlownPoint,
+    /// The throat over the dry throat (1 unlit).
+    pub a8_ratio: f64,
+}
+
+/// The steady point at `tt4` with the afterburner `w` lit (0 or 1): the equilibrium, then ONE re-read at its root (the
+/// afterburner's readout is the last thrust tail solved — inside the Newton that is a trial point, `sandbox_controls`'
+/// `reread` rule); the station table rebuilt forward at the solved values and continued through the plant's own
+/// afterburner exit (`afterburner::lp_exit`), and checked against the solve. `ab_w` is put back to 0 whatever happens.
+pub fn ab_point(core: &FuelTransientCore, fly: &crate::flown_turbofan::FlownTurbofan, fl: &crate::engine::FlightCondition,
+                tt4: f64, w: f64) -> Result<AbPoint, Abort> {
+    let b = &core.inner.inner.base;
+    b.ab_w.set(w);
+    let r = (|| -> Result<AbPoint, Abort> {
+        let (i, _, _) = core.inner.try_equilibrium(fl, tt4, None)?;
+        b.ab_last.set(None);
+        let i = core.inner.try_instant(fl, i.nu_lp, i.nu_hp, tt4)?;
+        let at = b.ab_last.get();
+        let c = &i.close;
+        let (mut stations, v0, gas) = b.try_core_stations(fl, c.pi_lpc, c.pi_hpc, tt4, c.mdot_air, c.eta_lpc, c.eta_hpc,
+                                                          i.eta_hpt, i.eta_lpt)?;
+        let s5 = stations.last().expect("station 5").1;
+        b.ab_last.set(None);
+        let (exit, f_total) = lp_exit(b, &gas, &FlowState { mdot: c.mdot_air, ..s5 }, fl.p0)?;
+        let at_rebuilt = b.ab_last.get();
+        let rel = |a: f64, x: f64| ((a - x) / x).abs();
+        let (exit, a8_ratio) = match (at, at_rebuilt) {
+            (None, None) => {
+                // Unlit: the shipped nozzle on station 5, its flow booked with the fuel (the table's convention).
+                (NozzleExit { state: FlowState { mdot: exit.state.mdot * (1.0 + exit.state.far), ..exit.state }, ..exit },
+                 1.0)
+            }
+            (Some(a), Some(r7)) => {
+                let s7 = r7.s7;
+                let gap = [rel(s7.tt, a.s7.tt), rel(s7.pt, a.s7.pt), rel(s7.mdot, a.s7.mdot), rel(s7.far, a.s7.far)]
+                    .into_iter().fold(0.0, f64::max);
+                if !(gap <= AB_POINT_TOL) {
+                    return Err(Abort(format!("rung-111 afterburner point: the rebuilt station 7 misses the solve's by \
+                                              {gap:.2e}")));
+                }
+                // Conservation (contract #4, rung 102's own): the throat passes the air plus both fuels.
+                let m7 = c.mdot_air * (1.0 + s7.far);
+                let flux = exit.p9 / (gas.r_t_at(s7.far) * exit.t9) * exit.v9;
+                let a8 = r7.s * core.inner.inner.base.afterburner.expect("fitted").a8_dry;
+                let gap = (m7 - a8 * flux).abs() / m7;
+                if !(gap <= crate::sandbox::FLY_THROAT_TOL) || !(rel(s7.mdot, m7) <= 1e-12) {
+                    return Err(Abort(format!("rung-102 throat continuity: the throat passes {:.6} kg/s of {m7:.6} \
+                                              (relative gap {gap:.2e})", a8 * flux)));
+                }
+                stations.push(("7", s7));
+                (exit, r7.s)
+            }
+            _ => unreachable!("the solve and the rebuild light the afterburner alike"),
+        };
+        stations.push(("9", exit.state));
+        let performance = try_score_total_or_static(&gas, &stations, f_total, v0, exit.t9, exit.v9, exit.p9, fl.p0,
+                                                    gas.hpr())?;
+        let thrust = c.mdot_air * performance.specific_thrust;
+        let solved = i.sp_thrust * c.mdot_air;
+        // Relative, or a micronewton absolute just above idle (where the thrust itself is near zero).
+        if !(rel(thrust, solved) <= AB_POINT_TOL || (thrust - solved).abs() <= 1e-6) {
+            return Err(Abort(format!("rung-111 afterburner point: the rebuilt thrust {thrust:.6} N misses the solve's \
+                                      {solved:.6} N")));
+        }
+        let at_st = |l: &str| stations.iter().find(|(x, _)| *x == l).map(|(_, s)| s.tt).expect("station");
+        let (n_fan, n_hp) = fly.d8_speeds(at_st("2"), at_st("25"), c.pi_lpc, c.pi_hpc);
+        let point = FlownPoint {
+            tt4, m0: fl.m0, alpha: 0.0, pi_f: c.pi_lpc, pi_hpc: c.pi_hpc, stations, fan: None, performance, thrust,
+            mdot_core: c.mdot_air, v0, core_thrust: performance.specific_thrust, core_exit: exit, n_fan, n_hp,
+            n_fan_map: i.nu_lp, n_hp_map: i.nu_hp, n_fan_corr: c.n_lp, phi_fan: c.phi_lp, n_hp_corr: c.n_hp,
+            phi_hp: c.phi_hp,
+        };
+        Ok(AbPoint { inst: i, at, point, a8_ratio })
+    })();
+    b.ab_w.set(0.0);
+    b.ab_last.set(None);
+    r
+}
+
+/// The afterburner fitted to the plant, from *Fly it*'s knobs.
+pub fn fit_of(s: &FlySettings) -> TwoShaftFit {
+    TwoShaftFit { ab: s.afterburner(), throat: s.throat(), light_at: None }
+}
+
+/// *Fly it* with the afterburner on two shafts: the point (lit, or fitted and unlit), and the dry one beside it (fitted,
+/// unlit, the throat at its dry size — the one-shaft reply's `dry`).
+pub fn fly_ab(s: &FlySettings) -> Result<(crate::sandbox_two_shaft::TwoShaftFly, AbPoint, AbPoint), DoesNotRun> {
+    crate::sandbox::fly_precheck(s)?;
+    let t = crate::sandbox_two_shaft::build(s)?;
+    let core = plant_with(s, Some(fit_of(s)))?;
+    let fl = s.flight();
+    let dry = ab_point(&core, &t.ft, &fl, s.tt4, 0.0).map_err(|e| words(e, ""))?;
+    let point = match s.ab {
+        Some(AbMode::Lit) => ab_point(&core, &t.ft, &fl, s.tt4, 1.0).map_err(|e| words(e, ""))?,
+        _ => dry.clone(),
+    };
+    if !(point.point.thrust > 0.0) {
+        return Err(DoesNotRun(format!(
+            "At this throttle and flight the engine makes more drag than thrust (net {:.0} N): this is below idle. \
+             Raise the throttle.", point.point.thrust)));
+    }
+    Ok((t, point, dry))
+}
+
+/// The gas the readouts use for a point's T–s chart (`sandbox_two_shaft::fly_json`'s rule: a fresh one, with the
+/// station-4 mixture frozen on the equilibrium gas).
+pub fn ts_gas(s: &FlySettings, p: &FlownPoint) -> Result<Gas, DoesNotRun> {
+    let gas = s.gas.gas();
+    if gas.is_equilibrium() {
+        let s4 = p.station("4");
+        gas.try_freeze_equilibrium(s4.far, s4.tt, s4.pt).map_err(|e| words(e, ""))?;
+    }
+    Ok(gas)
+}
+
+/// The page's view of *Fly it* with the afterburner on two shafts: the two-shaft reply at the point
+/// (`sandbox_two_shaft::point_json` — stations 7 and 9 behind the afterburner), the afterburner's T–s leg, and the
+/// one-shaft reply's `afterburner` block, its `dry` beside it carrying each shaft's own under `two`.
+pub fn fly_ab_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
+    let (t, p, dry) = fly_ab(s)?;
+    let fl = s.flight();
+    let lit = s.ab == Some(AbMode::Lit);
+    let st = t.ft.stall_of(p.point.clone());
+    let dst = t.ft.stall_of(dry.point.clone());
+    let mut j = crate::sandbox_two_shaft::point_json(s, &t, &st)?;
+    let gas = ts_gas(s, &st.point)?;
+    let e = &st.point.core_exit;
+    let result = crate::engine::EngineResult { stations: st.point.stations.clone(), performance: st.point.performance,
+                                               v0: st.point.v0, v9: e.v9, m9: e.m9, t9: e.t9, p9: e.p9 };
+    let ts = crate::sandbox::ts_points(&gas, &result, &fl);
+    let curve = if lit { crate::sandbox::ts_afterburner_leg(&gas, &result, &ts) } else { Vec::new() };
+    let fin = |x: f64, what: &str| crate::sandbox::finite(x, what);
+    let mut leg = Vec::new();
+    for &(sv, tt) in &curve {
+        leg.push(Json::List(vec![Json::Float(fin(sv, "entropy")?), Json::Float(fin(tt, "temperature")?)]));
+    }
+    let sm = |m: crate::flown_turbofan::StallMargin| match m {
+        crate::flown_turbofan::StallMargin::Margin(x) => Json::Float(x),
+        _ => Json::Null,
+    };
+    let di = &dry.inst;
+    let f4 = p.inst.close.f;
+    let (f_ab, pi_ab, pi_heat, m6, m7, passes) = match p.at {
+        Some(a) => (a.detail.f7 - a.detail.f5, a.detail.pi_ab, a.detail.pi_r, Json::Float(a.detail.m6),
+                    Json::Float(a.detail.m7), a.detail.passes),
+        None => (0.0, s.afterburner().pi_fh, 1.0, Json::Null, Json::Null, 0),
+    };
+    let block = jobj! {
+        "mode" => if lit { "lit" } else { "unlit" }, "match" => Json::Int(s.a8_match as i64),
+        "f_main" => f4, "f_ab" => f_ab, "pi_ab" => pi_ab, "pi_heat" => pi_heat, "M6" => m6, "M7" => m7,
+        "passes" => Json::Int(passes as i64), "a8_ratio" => fin(p.a8_ratio, "nozzle area ratio")?,
+        "dry" => jobj! {
+            "thrust" => fin(dry.point.thrust, "thrust")?, "tsfc" => fin(di.close.f / di.sp_thrust, "TSFC")?,
+            "fuel_flow" => di.close.f * di.close.mdot_air, "pi_c" => di.close.pi_lpc * di.close.pi_hpc,
+            "mdot" => di.close.mdot_air,
+            "two" => jobj! { "nu_fan" => di.nu_lp, "nu_hp" => di.nu_hp, "sm_fan" => sm(dst.fan), "sm_hp" => sm(dst.hp) },
+        },
+    };
+    if let Json::Obj(kv) = &mut j {
+        kv.push(("ts_afterburner".into(), Json::List(leg)));
+        kv.push(("afterburner".into(), block));
+    }
+    Ok(j)
 }

@@ -1,7 +1,8 @@
 //! RUNG 111 step 4 (anchor D8): *Fly it*'s slam on two shafts, at bypass 0 — the plant is *Fly it*'s own engine.
 
 use std::time::Instant;
-use turbojet::sandbox::{FlySettings, GasModel, Settings};
+use turbojet::hp_vane::HpVane;
+use turbojet::sandbox::{FlySettings, GasModel, MapShape, Settings};
 use turbojet::sandbox_two_shaft::build;
 use turbojet::sandbox_two_slam::plant;
 
@@ -93,7 +94,15 @@ fn the_reread_points_and_the_replay_are_the_marchs_own() {
 /// The slam's endpoints sit on *Fly it*'s points: both charts' coordinates (the map reads `m`, `π`) and the thrust.
 #[test]
 fn the_slams_endpoints_are_fly_its_points() {
-    for (name, fly) in cases() {
+    // Every setting the two builds read: the opening charts, then other chart shapes and stall lines, and the HP vane
+    // law on (the plant and `build` set each through their own call).
+    let mut all = cases();
+    let tp = all[2].1;
+    all.push(("shapes".into(), FlySettings { fan_map: MapShape::ALL[1], map: MapShape::ALL[2], phi_surge_fan: 0.7,
+                                             phi_surge: 0.6, ..tp }));
+    all.push(("vane law".into(), FlySettings { hp_vane: HpVane::law(), ..tp }));
+    all.push(("vane law standing".into(), FlySettings { hp_vane: HpVane::law(), ..all[3].1 }));
+    for (name, fly) in all {
         for (from, to) in [(1100.0, 1500.0), (1500.0, 900.0)] {
             let sv = TwoSlamSolver::new(&slam_at(fly, from, to, 0.5, 1.0, ThrottleMode::Temperature))
                 .unwrap_or_else(|e| panic!("{}", e.0));
@@ -147,5 +156,133 @@ fn probe_slam_census() {
             }
             Err(e) => println!("{name}: {ms:.0} ms, REFUSED: {}", e.0.chars().take(200).collect::<String>()),
         }
+    }
+}
+
+/// PROBE: the rebuild at the plant's equilibrium (no afterburner) against Fly it's station table.
+#[test]
+#[ignore]
+fn probe_rebuild_vs_fly_stations() {
+    for (name, fly) in cases() {
+        let f = build(&fly).unwrap().ft;
+        let core = plant(&fly).unwrap();
+        let fl = fly.flight();
+        let b = &core.inner.inner.base;
+        for tt4 in [1500.0, 1200.0, 900.0, 750.0] {
+            let (i, _, _) = core.inner.try_equilibrium(&fl, tt4, None).unwrap();
+            let c = &i.close;
+            let (st, _v0, gas) = b.try_core_stations(&fl, c.pi_lpc, c.pi_hpc, tt4, c.mdot_air, c.eta_lpc, c.eta_hpc,
+                                                     i.eta_hpt, i.eta_lpt).unwrap();
+            let p = f.try_match(&fl, tt4).unwrap();
+            let s5 = st.last().unwrap().1;
+            let (exit, _) = turbojet::afterburner::lp_exit(b, &gas, &turbojet::gas::FlowState { mdot: c.mdot_air, ..s5 },
+                                                           fl.p0).unwrap();
+            let mut worst = (0.0f64, "");
+            let s9 = turbojet::gas::FlowState { mdot: exit.state.mdot * (1.0 + exit.state.far), ..exit.state };
+            for (l, s) in st.iter().chain(std::iter::once(&("9", s9))) {
+                let q = p.station(l);
+                for (a, bb) in [(s.tt, q.tt), (s.pt, q.pt), (s.mdot, q.mdot), (s.far, q.far)] {
+                    let r = if bb == 0.0 { a.abs() } else { ((a - bb) / bb).abs() };
+                    if r > worst.0 { worst = (r, l) }
+                }
+            }
+            println!("{name} {tt4}: worst {:.1e} at {}; s5.mdot/mdot_air {:.6}, fly s9 mdot/core {:.6}", worst.0, worst.1,
+                     s5.mdot / c.mdot_air, p.station("9").mdot / p.mdot_core);
+        }
+    }
+}
+
+use turbojet::afterburner::AbMode;
+use turbojet::sandbox_two_slam::{ab_point, fit_of, fly_ab, plant_with};
+
+/// The afterburner's opening rule on two shafts (rung 102's): the design lit on the Design view, flown at its own point
+/// with the nozzle opened by the rule, IS the Design view's lit run — and the dry point beside it is the design.
+#[test]
+fn lit_and_opened_by_the_rule_at_its_own_point_is_the_design_views_lit_run() {
+    for gas in [GasModel::Perfect, GasModel::ThermallyPerfect] {
+        let d = Settings { gas, ..Settings::defaults() };
+        let fly = FlySettings { gas, ab: Some(AbMode::Lit), a8_match: true, ..FlySettings::at_design(d) };
+        let design = turbojet::sandbox::run(&Settings { afterburner: true, ..fly.capture() }).unwrap_or_else(|e| panic!("{}", e.0));
+        let (_, p, dry) = fly_ab(&fly).unwrap_or_else(|e| panic!("{}", e.0));
+        let want = design.result.performance.specific_thrust * fly.capture().mdot;
+        let r = |a: f64, b: f64| ((a - b) / b).abs();
+        println!("{gas:?}: lit thrust {:.3} vs design {want:.3} ({:.1e}); tsfc {:.3e}; speeds {:.12} {:.12}; dry {:.3}",
+                 p.point.thrust, r(p.point.thrust, want), r(p.point.performance.tsfc, design.result.performance.tsfc),
+                 p.point.n_fan_map, p.point.n_hp_map, dry.point.thrust);
+        assert!(r(p.point.thrust, want) < 1e-6 && r(p.point.performance.tsfc, design.result.performance.tsfc) < 1e-6);
+        assert!((p.point.n_fan_map - 1.0).abs() < 1e-6 && (p.point.n_hp_map - 1.0).abs() < 1e-6);
+        for l in ["7", "9"] {
+            let (a, b) = (p.point.station(l), design.result.stations.iter().find(|(x, _)| *x == l).unwrap().1);
+            assert!(r(a.tt, b.tt) < 1e-6 && r(a.pt, b.pt) < 1e-6, "station {l}");
+        }
+    }
+}
+
+/// Matched, the core stays where the dry engine sits (the LP turbine's exit unmoved); held at the dry size, lighting
+/// moves the shafts and costs thrust holding the burner temperature (rung 102's sign) — both gases, cruise and standing.
+#[test]
+fn matched_leaves_the_core_held_moves_it() {
+    for (name, fly) in cases() {
+        for tt4 in [1500.0, 1200.0] {
+            let lit = FlySettings { ab: Some(AbMode::Lit), tt7: 1900.0, tt4, ..fly };
+            let (_, m, dry) = fly_ab(&FlySettings { a8_match: true, ..lit }).unwrap_or_else(|e| panic!("{name} {}", e.0));
+            let r = |a: f64, b: f64| ((a - b) / b).abs();
+            assert!(r(m.point.n_fan_map, dry.point.n_fan_map) < 1e-9 && r(m.point.n_hp_map, dry.point.n_hp_map) < 1e-9,
+                    "{name} {tt4}: matched moved the core");
+            assert!(m.point.thrust > dry.point.thrust, "{name} {tt4}: matched lit adds thrust");
+            // Standing, the lit gas cannot get out of the dry-size throat: refused in the afterburner's own words.
+            let h = match fly_ab(&lit) {
+                Ok((_, h, _)) => h,
+                Err(e) if name.contains("standing") && e.0.starts_with("With the nozzle at 1.00") => {
+                    println!("{name} {tt4}: held refused in words: {}", &e.0[..80]);
+                    continue;
+                }
+                Err(e) => panic!("{name} {tt4}: {}", e.0),
+            };
+            println!("{name} {tt4}: dry {:.0} N, matched {:.0} N (throat x{:.3}), held {:.0} N; nu dry {:.4}/{:.4} held \
+                      {:.4}/{:.4}", dry.point.thrust, m.point.thrust, m.a8_ratio, h.point.thrust, dry.point.n_fan_map,
+                     dry.point.n_hp_map, h.point.n_fan_map, h.point.n_hp_map);
+            assert!(h.point.thrust < dry.point.thrust, "{name} {tt4}: held lit costs thrust");
+            assert!(r(h.point.n_fan_map, dry.point.n_fan_map) > 1e-4, "{name} {tt4}: held lit moves the LP shaft");
+        }
+    }
+}
+
+/// Fitted and unlit with the dry throat is the dry point; not fitted is the plain reply, byte for byte; the reply's
+/// readouts reach the page (stations 7 and 9, the leg, the block).
+#[test]
+fn the_two_shaft_afterburner_reply() {
+    let fly = FlySettings { tt4: 1300.0, ..cases()[2].1 };
+    let lit = FlySettings { ab: Some(AbMode::Lit), tt7: 1900.0, ..fly };
+    let call = |s: &FlySettings| turbojet::sandbox::call(&format!(r#"{{"op":"fly","fly":{}}}"#, s.to_json().dump_compact()));
+    let j = turbojet::visuals::Json::parse(&call(&lit));
+    let ab = j.get("afterburner").unwrap_or_else(|| panic!("{j:?}"));
+    assert!(matches!(ab.get("mode"), Some(turbojet::visuals::Json::Str(m)) if m == "lit"));
+    assert!(ab.get("dry").and_then(|d| d.get("two")).is_some() && j.get("two").is_some());
+    assert!(matches!(j.get("ts_afterburner"), Some(turbojet::visuals::Json::List(l)) if l.len() > 3));
+    // Unlit, the dry throat: the point IS the dry one beside it.
+    let (_, u, dry) = fly_ab(&FlySettings { ab: Some(AbMode::Unlit), ..lit }).unwrap();
+    assert_eq!(u.point.thrust.to_bits(), dry.point.thrust.to_bits());
+    // Unlit with the throat opened: refused in words.
+    let no = turbojet::visuals::Json::parse(&call(&FlySettings { ab: Some(AbMode::Unlit), a8_ratio: 1.3, ..lit }));
+    assert!(matches!(no.get("reason"), Some(turbojet::visuals::Json::Str(m)) if m.contains("light-off")), "{no:?}");
+    // The running-line point reads the same lit engine as the reply.
+    let core = plant_with(&lit, Some(fit_of(&lit))).unwrap();
+    let f = build(&lit).unwrap().ft;
+    let p = ab_point(&core, &f, &lit.flight(), lit.tt4, 1.0).unwrap();
+    let rpj = turbojet::visuals::Json::parse(&turbojet::sandbox::call(&format!(r#"{{"op":"running_point","fly":{}}}"#,
+                                                                             lit.to_json().dump_compact())));
+    let Some(turbojet::visuals::Json::Float(th)) = rpj.get("thrust") else { panic!("{rpj:?}") };
+    assert_eq!(th.to_bits(), p.point.thrust.to_bits());
+}
+
+/// PROBE: one request from `PROBE_REQ` (a file holding the request line).
+#[test]
+#[ignore]
+fn probe_request() {
+    let q = std::fs::read_to_string(std::env::var("PROBE_REQ").unwrap()).unwrap();
+    let r = turbojet::sandbox::call(q.trim());
+    for k in ["\"thrust\"", "\"stall_fan\"", "\"stall_hp\"", "\"nu_fan\"", "\"nu_hp\"", "\"dry\""] {
+        for (i, _) in r.match_indices(k) { println!("{}", &r[i..(i + 160).min(r.len())]); }
     }
 }

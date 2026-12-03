@@ -44,7 +44,8 @@ Stations as rung 110. The fan's chart is rung 39's LP chart; the HP compressor's
   the throttle is stepped down 1 K at a time (at most 50) to the first refusal that names a physical reason; that
   reason is reported in its own words first, then where it was found. A step that runs ends the search, and the
   solver's own words stand.
-* **D6, D8, D9** (*Fly it* on the one engine; slam and afterburner at bypass 0; the page's refusals) — **not yet built** (this commit is the model half; the page half follows, and this line is replaced by its gates).
+* **D6, D8, D9** (*Fly it* on the one engine; slam and afterburner at bypass 0; the page's refusals) — built on the page;
+  see § *Fly it* on two shafts below.
 
 **Built and found while building** (each a solver fact, not physics):
 * **The fan's secant runs on the root's EFFICIENCY, not on the drop `δη`.** The anchor wrote "a secant on `δη`"; the
@@ -59,7 +60,10 @@ Stations as rung 110. The fan's chart is rung 39's LP chart; the HP compressor's
    shaft speeds are replaced, as rung 110's D8 promised; their gap is P5).
 2. **Bypass 0 with charts IS rung 39's map matcher** (below choke, standing engine, idle refused — the switches the
    page's matcher carries): 162 points, bit for bit.
-3. ***Fly it* at `α = 0, πf = 1` IS today's *Fly it*** — **not yet built** (this commit is the model half; the page half follows, and this line is replaced by its gates).
+3. ***Fly it* at `α = 0, πf = 1` IS today's *Fly it*** — by routing: `sandbox_two_shaft::two_shafts` false sends a
+   request down the unchanged one-shaft code. Because the opening design now flies two shafts, the page's request list
+   keeps a ONE-shaft copy of every request built on the defaults (`check_one_shaft_copies`, appended last so every
+   earlier request keeps its number), and the browser check compares those to the native model as before.
 4. **The design reduce:** 135 cases (2 gases × designs × shape pairs), worst 8.0e−11 against rung 110's 1e−9.
 5. **Two code paths, one engine:** an independent perfect-gas re-derivation in the test (closed-form gas, its own
    speed-line and split bisections, damped substitution instead of the secant) — 10 points over two shape pairs,
@@ -151,6 +155,38 @@ Vacuity guards (P2a, P2b and both of P3's flights score cells): passed.
   derived here). The fan's temperature rise is small, so its drift stays under 0.002.
 * **P6:** wherever both engines run, a shaped chart never lowers the fuel per thrust (1 727 of 1 727).
 
+## *Fly it* on two shafts (D6, D8, D9) — the page half
+
+**Code:** `rust/src/sandbox_two_shaft.rs` (the steady point, its reply, the refusals), `rust/src/sandbox_two_slam.rs`
+(the slam and the afterburner), the page `docs/sandbox/template.html`. **Gates:** `rust/tests/sandbox_two_slam.rs`
+and the browser check (`rust/sandbox-wasm/browser.mjs`).
+
+* **Speed.** A bypass-0 point first took seconds: the free-LP re-solve of rung 39's joint loop crawled at rounding noise
+  up to its pass cap. `TwoSpoolCore::fast_joint` (off by default, so the oracle and rungs 38–111 stay bit for bit) is
+  turned on only in the page's engine. Census on against off: no point changed class, thrust within 9e−8 relative.
+  A point now takes 20–170 ms at bypass 0, 0.1–0.7 s with a fan (native). A refusal at the very edge of running still
+  walks ~50 passes (~1.7 s): a genuine search for a root that is not there, kept because a faster stop would give
+  other words.
+* **The slam on two shafts (D8)** is the *Controls* view's march — rung 40 for the temperature-commanded run, rung 43
+  for the fuel-metered one — on a plant built from *Fly it*'s own engine (the same split, maps, stall lines, vane law
+  and switches). Both shafts get the same response time (`ρ = 1`; the model has no rotor inertias), so time is in the
+  HP shaft's `τ`. Stops are classified by the Controls view's rules (lean, rich, low speed, flame-out). **Gates:** the
+  slam's two endpoints ARE *Fly it*'s steady points (≤ 1.4e−10, both gases, cruise and standing, other chart shapes and
+  the vane law); every recorded point re-read, and the replay, bit for bit. A turbofan's slam is refused in words
+  (rung 112).
+* **The afterburner on two shafts (D8)** is rung 102 Part C's plant held lit (`w = 1`) or fitted unlit, at a steady
+  point; the station table is rebuilt from the solve (rung 39's rebuild and the plant's own nozzle relation) and
+  gated against it (station 7 and the thrust to 1e−8). **Gates:** lit, the nozzle opened by the rule, at its own design
+  point IS the Design view's lit run (perfect gas 4e−16, thermally perfect 5e−11); matched, the shafts stay where the
+  dry engine runs (1e−9); held at the dry throat, lighting lowers thrust and slows both shafts (at cruise, 1500 K,
+  perfect gas: 13.9 → 11.1 kN, speeds 100/100 → 78/81 %). Standing at 1200 K on the perfect gas, the held lit engine
+  has no running point and is refused in the afterburner's own words.
+* **Refused in words:** the afterburner on the equilibrium gas (its second burn needs a gas the model builds only for
+  the one-shaft engine), and fitted-unlit with the throat opened (on two shafts the throat opens with the light-off).
+* **A crash found:** rung 40's compressor closure inverted enthalpy with the PANICKING table lookup; a trial far off the
+  line (the lit afterburner at Mach 1.4) left the tables and killed the request. It now uses the fallible twin, as rung
+  43's closure already did — identical wherever it succeeds.
+
 ## Concessions
 
 * **Representative charts only** — no measured map (roadmap B4). Each stall line is a knob; § 3 sets both at 0.65.
@@ -161,6 +197,9 @@ Vacuity guards (P2a, P2b and both of P3's flights score cells): passed.
   pressure headroom scale with the speed squared, so on these charts every margin falls as the throttle comes back,
   whatever the flow does. The "which way it moves" readings are representative, not the engine's.
 * **No turbofan slam** (rung 112); no afterburner with a fan; separate exhausts only.
+* **The two shafts share one response time** in the slam (`ρ = 1`): the model has no rotor inertias, so which shaft
+  lags more is not something it can say.
+* **No afterburner on two shafts on the equilibrium gas** (refused, see above).
 * **The edge rule names the next refusal down, in that refusal's own words** — 14 of the 169 are solver words for a
   stop (13 the LP turbine's flow law, 1 the chart's speed floor). A page reading them must word them plainly.
 * **Gate 9 ran on flat charts** (rung 110's census, as the anchor wrote it). On shaped charts the edge moves (§ 3's

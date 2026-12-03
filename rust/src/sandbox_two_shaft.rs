@@ -39,9 +39,19 @@ pub fn precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
         return no("The afterburner is not modelled on a turbofan (it would need the two streams mixed first). Set the \
                    bypass ratio to 0, or remove the afterburner.");
     }
-    if s.ab.is_some() {
-        return no("The afterburner on two shafts (a fan pressure ratio above 1) is not wired on Fly it yet. Set the fan \
-                   pressure ratio to 1 on the Design view to fly the one-shaft engine with it.");
+    // Rung 111 step 4 (anchor D8): the afterburner on two shafts is rung 102 Part C's, whose nozzle throat opens WITH
+    // the light-off; fitted and unlit it keeps its dry size.
+    // The two-shaft afterburner (built for the Controls view, which has no gas knob) burns on the gas the core's burner
+    // froze; the equilibrium gas holds one burn condition per gas, so its second burn is refused rather than reached.
+    if s.ab.is_some() && s.gas == crate::sandbox::GasModel::Equilibrium {
+        return no("The afterburner on two shafts is not modelled on the equilibrium gas (its second burn needs a gas the \
+                   model builds only for the one-shaft engine). Pick another gas (the reacting gas is the closest), or \
+                   set the fan pressure ratio to 1 on the Design view to fly the one-shaft engine with it.");
+    }
+    if s.ab == Some(crate::afterburner::AbMode::Unlit) && (s.a8_match || s.a8_ratio != 1.0) {
+        return no("On two shafts the model opens the nozzle throat together with the afterburner's light-off, so with \
+                   the afterburner fitted but not lit the throat stays at its dry size. Set the throat back to 1 (not \
+                   opened by the rule), or light the afterburner.");
     }
     if s.hp_vane != HpVane::default() && s.design.alpha > 0.0 {
         return no("The HP turbine vanes' reaction law is not built with a fan yet. Set the HP turbine vanes back to \
@@ -93,7 +103,7 @@ pub fn words(e: Abort, lead: &str) -> DoesNotRun {
          its chart covers: the engine has no running point here. Raise the throttle."
     } else if m.contains(NOT_SETTLED) {
         "The engine's joint solve stopped settling here, at the edge of running. Raise the throttle a little."
-    } else if m.starts_with("The ") || m.starts_with("A ") {
+    } else if m.starts_with("The ") || m.starts_with("A ") || crate::afterburner::is_lit_failure(&e) {
         return DoesNotRun(format!("{lead}{m}")); // already words (rung 109's refusals)
     } else {
         return DoesNotRun(format!("{lead}{} Model message: {m}", crate::sandbox::explain(m)));
@@ -142,17 +152,21 @@ fn as_turbofan(p: &crate::flown_turbofan::FlownPoint) -> TurbofanResult {
 
 /// The page's view of a two-shaft fly run, FULL precision.
 pub fn fly_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
+    if s.ab.is_some() {
+        return crate::sandbox_two_slam::fly_ab_json(s);
+    }
     let (t, st) = fly(s)?;
+    point_json(s, &t, &st)
+}
+
+/// The reply for one solved two-shaft point (the dry engine's, or the afterburner's — `sandbox_two_slam`), FULL precision.
+pub fn point_json(s: &FlySettings, t: &TwoShaftFly, st: &FlownStall) -> Result<Json, DoesNotRun> {
     let p = &st.point;
     let fl = s.flight();
     // A fresh gas with THIS point's station-4 mixture frozen, as the burner froze it (the afterburner's scratch-gas
     // route): a clone of the equilibrium gas is a fresh one with no mixture frozen (roadmap A11's lesson), and the solve's
     // own gas is not reachable from here.
-    let gas = &s.gas.gas();
-    if gas.is_equilibrium() {
-        let s4 = p.station("4");
-        gas.try_freeze_equilibrium(s4.far, s4.tt, s4.pt).map_err(|e| words(e, ""))?;
-    }
+    let gas = &crate::sandbox_two_slam::ts_gas(s, p)?;
     let tr = as_turbofan(p);
     let ts = ts_points(gas, &tr.core, &fl);
     let curves = ts_curves(gas, &tr.core, &ts);
@@ -201,7 +215,18 @@ pub fn fly_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
 /// panics, as the one-shaft `running_point_json` does — the page reads that as "the running line ends here".
 pub fn running_point_json(s: &FlySettings) -> Json {
     let t = build(s).unwrap_or_else(|DoesNotRun(m)| panic!("{m}"));
-    let st = t.ft.try_stall(&s.flight(), s.tt4).unwrap_or_else(|e| panic!("{}", e.0));
+    // Rung 111 step 4: with the afterburner fitted, its own nozzle relation (lit, the LP shaft moves) — the dot and the
+    // line read the same engine.
+    let st = match s.ab {
+        None => t.ft.try_stall(&s.flight(), s.tt4).unwrap_or_else(|e| panic!("{}", e.0)),
+        Some(_) => {
+            let core = crate::sandbox_two_slam::plant_with(s, Some(crate::sandbox_two_slam::fit_of(s)))
+                .unwrap_or_else(|DoesNotRun(m)| panic!("{m}"));
+            let w = if s.ab == Some(crate::afterburner::AbMode::Lit) { 1.0 } else { 0.0 };
+            let p = crate::sandbox_two_slam::ab_point(&core, &t.ft, &s.flight(), s.tt4, w).unwrap_or_else(|e| panic!("{}", e.0));
+            t.ft.stall_of(p.point)
+        }
+    };
     let p = &st.point;
     let sm = |m: StallMargin| match m { StallMargin::Margin(x) => Json::Float(x), _ => Json::Null };
     jobj! {

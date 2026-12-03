@@ -2126,7 +2126,10 @@ fn r40_try_close(
         let tt25 = tt2 * tau_lpc;
         let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
         let h25 = gas.h_c(tt25);
-        let pi_lpc = gas.pr_c(gas.t_from_h_c(h2 + eta_lpc * (h25 - h2))) / pr2;
+        // The FALLIBLE inversion (rung 111 step 4, as rung 43's fuel closure has it): a trial far off the line can leave
+        // the gas tables, and the panicking twin then killed the whole request (met flying the two-shaft afterburner at
+        // Mach 1.4). Identical wherever it succeeds — `t_from_h` IS `try_t_from_h` unwrapped.
+        let pi_lpc = gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2;
         let pt25 = pi_lpc * pt2;
         // THE FACE FLOW — a LOCAL, and NOT the `mdot_air` this function returns. It exists only to
         // refer the same physical air to the HP face; the returned one is the NGV-imposed
@@ -2140,7 +2143,7 @@ fn r40_try_close(
         let tt3 = tt25 * tau_hpc;
         let eta_hpc = c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp);
         let h3 = gas.h_c(tt3);
-        let pi_hpc = gas.pr_c(gas.t_from_h_c(h25 + eta_hpc * (h3 - h25))) / gas.pr_c(tt25);
+        let pi_hpc = gas.pr_c(gas.try_t_from_h_c(h25 + eta_hpc * (h3 - h25))?) / gas.pr_c(tt25);
         let pt4 = c.base.pi_b * pi_hpc * pt25;
 
         let f = c.base.try_solve_f(tt3, pt4, tt4)?;

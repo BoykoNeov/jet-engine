@@ -386,12 +386,20 @@ impl FlownTurbofan {
     /// RUNG 111: a flown point with both stall margins (anchor § 1 D5). The charts must carry stall lines
     /// (`ComponentMap::with_phi_surge`); on one shaft there is no second compressor (refused in words).
     pub fn try_stall(&self, flight: &FlightCondition, tt4: f64) -> Result<FlownStall, Abort> {
-        let Some(m) = self.map_core() else {
+        if self.map_core().is_none() {
             return Err(Abort("rung-111: the one-shaft engine's stall margin is Fly it's own (rung 36)".into()));
-        };
+        }
+        let point = self.try_match(flight, tt4)?;
+        Ok(self.stall_of(point))
+    }
+
+    /// Both stall margins at a solved point of THIS engine (rung 111's reading): each chart's pressure ratio at the
+    /// point's corrected speed on its stall line, over the operating ratio, minus 1 — or past the stall line. Rung 111
+    /// step 4: the lit afterburner's point (`sandbox_two_slam`) is read here too.
+    pub fn stall_of(&self, point: FlownPoint) -> FlownStall {
+        let m = self.map_core().expect("two shafts");
         let (cf, ch) = (m.map_lp(), m.map_hp());
         assert!(cf.phi_surge > 0.0 && ch.phi_surge > 0.0, "rung-111 stall margins need a stall line on both charts");
-        let point = self.try_match(flight, tt4)?;
         let (tt2, tt25) = (point.station("2").tt, point.station("25").tt);
         let fan = if point.phi_fan <= cf.phi_surge {
             StallMargin::PastStallLine
@@ -407,7 +415,14 @@ impl FlownTurbofan {
             StallMargin::Margin(m.pi_c_spool(&ch, m.tau_hpc_d, m.base.eta_hpc, point.n_hp_corr, ch.phi_surge, tt25)
                                 / point.pi_hpc - 1.0)
         };
-        Ok(FlownStall { point, fan, hp })
+        FlownStall { point, fan, hp }
+    }
+
+    /// The anchor's D8 shaft speeds (`√(Δh_s/Δh_s,design)`, the fan on station 2, the HP compressor on station 25) at
+    /// given face temperatures and pressure ratios — [`try_match`](Self::try_match)'s own arithmetic.
+    pub fn d8_speeds(&self, tt2: f64, tt25: f64, pi_f: f64, pi_hpc: f64) -> (f64, f64) {
+        (powp(dhs(&self.gas, tt2, pi_f) / self.dhs_design[0], 0.5),
+         powp(dhs(&self.gas, tt25, pi_hpc) / self.dhs_design[1], 0.5))
     }
 }
 
