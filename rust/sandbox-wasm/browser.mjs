@@ -158,27 +158,45 @@ try {
   // Wait for the RESET's own run (an older finished run also reads 'ran').
   await waitFor(`window.sandbox.state === 'ran' && window.sandbox.last.nu === undefined && window.sandbox.last.thrust === ${first.thrust}`);
   await shot('design-light');
+  // RUNG 111: the opening design (fan pressure ratio 1.6, no bypass air) flies TWO shafts: both at 100 % at its point
+  // (gate 11's 1e-6: the split's own error is ~1e-10).
   await ev(`document.getElementById('mode-fly').click()`);
-  const flew = await waitFor(`window.sandbox.view() === 'fly' && window.sandbox.state === 'ran' && window.sandbox.last && window.sandbox.last.nu !== undefined`);
+  const flew = await waitFor(`window.sandbox.view() === 'fly' && window.sandbox.state === 'ran' && window.sandbox.last && window.sandbox.last.two !== undefined`);
   const fly0 = await ev('window.sandbox.last');
   const nativeFly = JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/).find(l => l.startsWith('{"op":"fly","fly":{}}')).split('\t')[1]);
   const e8 = fly0 ? close(fly0, nativeFly) : 'no fly result';
-  check('fly_it_opens_on_the_design_point_and_matches_native', flew && !e8 && Math.abs(fly0.nu - 1) < 1e-9, e8 || `nu ${fly0 && fly0.nu}`);
-  const vis = await ev(`['fly-set','fly-tiles','map-card','slam-set','slam-card','cycle-set'].map(i => document.getElementById(i).hidden)`);
-  check('fly_mode_shows_its_knobs_and_hides_the_design', JSON.stringify(vis) === '[false,false,false,false,false,true]', JSON.stringify(vis));
+  check('fly_it_opens_on_the_design_point_and_matches_native', flew && !e8 && Math.abs(fly0.two.nu_fan - 1) < 1e-6
+        && Math.abs(fly0.two.nu_hp - 1) < 1e-6, e8 || `speeds ${fly0 && fly0.two && [fly0.two.nu_fan, fly0.two.nu_hp]}`);
+  const vis = await ev(`['fly-set','fly2-tiles','map-card','slam-set','slam-card','cycle-set','fly-tiles','map-which','fly-fan-map-row','fly-fan-stall-row'].map(i => document.getElementById(i).hidden)`);
+  check('fly_mode_shows_its_knobs_and_hides_the_design', JSON.stringify(vis) === '[false,false,false,false,false,true,true,false,false,false]', JSON.stringify(vis));
   // The frozen line shows BOTH: the design as set (slice 1's own run) and the convergent re-run.
   const frozen = await ev(`document.getElementById('frozen').textContent`);
   const kn = (frozen.match(/[\d,.]+ kN/g) || []).map(t => parseFloat(t.replace(/,/g, '')));
   check('the_frozen_line_shows_the_design_as_set_and_the_re_run', /As you set it \(a fully expanded nozzle, equilibrium-chemistry gas\)/.test(frozen)
         && kn.length === 2 && Math.abs(kn[0] - first.thrust / 1e3) < 0.01 && Math.abs(kn[1] - fly0.design_point.thrust / 1e3) < 0.01, frozen);
 
-  // 9. Throttle back: the shaft slows, and the running line streams onto the map.
+  // 9. Throttle back: both shafts slow, and the running line streams onto the map — the low-pressure compressor's,
+  // then the HP compressor's at the switch (its own axis, its own point).
   await ev(`(() => { const a = document.getElementById('fly-Tt4'); a.value = '1200'; a.dispatchEvent(new Event('input')); })()`);
   const slowed = await waitFor(`window.sandbox.last && window.sandbox.last.fly && window.sandbox.last.fly.Tt4 === 1200`);
-  const nu12 = await ev('window.sandbox.last.nu');
-  const lined = await waitFor(`window.sandbox.line > 8`, 30000);
+  const nu12 = await ev('[window.sandbox.last.two.nu_fan, window.sandbox.last.two.nu_hp]');
+  const lined = await waitFor(`window.sandbox.line > 8`, 60000);
   const drawn = await ev(`document.querySelectorAll('#map .rline, #map .stall, #map .speed, #map .now').length`);
-  check('throttle_back_slows_the_shaft_and_draws_the_running_line', slowed && nu12 < 0.95 && lined && drawn >= 8, `nu ${nu12}, line ${await ev('window.sandbox.line')}, drawn ${drawn}`);
+  const lpAxis = await ev(`document.getElementById('map').textContent`);
+  await ev(`document.getElementById('map-hp').click()`);
+  const hpMap = await ev(`[document.querySelectorAll('#map .rline, #map .stall, #map .speed, #map .now').length, document.getElementById('map').textContent, document.getElementById('map-hp').getAttribute('aria-pressed')]`);
+  await ev(`document.getElementById('map-fan').click()`);
+  check('throttle_back_slows_the_shaft_and_draws_the_running_line', slowed && nu12[0] < 0.97 && nu12[1] < 0.97 && lined && drawn >= 8
+        && /low-pressure compressor pressure ratio/.test(lpAxis) && hpMap[0] >= 8 && /HP compressor pressure ratio/.test(hpMap[1]) && hpMap[2] === 'true',
+        `speeds ${nu12}, line ${await ev('window.sandbox.line')}, drawn ${drawn}, HP ${hpMap[0]} ${hpMap[2]}`);
+  // The two-shaft tiles read the reply: both speeds, both stall margins.
+  const tiles2 = await ev(`['v-nuf','v-nuh','v-opr','v-mcore','v-smf','v-smh'].map(i => document.getElementById(i).textContent)`);
+  const t12 = await ev('window.sandbox.last.two');
+  check('the_two_shaft_tiles_read_the_reply', Math.abs(parseFloat(tiles2[0]) - t12.nu_fan * 100) < 0.01 && Math.abs(parseFloat(tiles2[1]) - t12.nu_hp * 100) < 0.01
+        // the margins show 3 significant digits: within half a unit of the third
+        && Math.abs(parseFloat(tiles2[4]) - t12.stall_fan.sm_n * 100) <= 0.5 * 10 ** (Math.floor(Math.log10(Math.abs(t12.stall_fan.sm_n * 100))) - 2)
+        && Math.abs(parseFloat(tiles2[5]) - t12.stall_hp.sm_n * 100) <= 0.5 * 10 ** (Math.floor(Math.log10(Math.abs(t12.stall_hp.sm_n * 100))) - 2),
+        JSON.stringify([tiles2, t12.nu_fan, t12.nu_hp]));
 
   // 10. Below idle: the fly view's own plain words, then recovery.
   const idle = await ev(`window.sandbox.fly({Tt4: 400})`);
@@ -205,12 +223,29 @@ try {
     await ev(`window.sandbox.fly({Tt4: 1300})`);
   }
 
+  // RUNG 111: the slam on two shafts waits for step 4 (refused in words); the slam and the afterburner below fly the
+  // ONE-shaft engine — the fan pressure ratio at 1 (`check_one_shaft_requests`). Back to Design, π_f 1, fly again.
+  await waitFor(`/not wired on Fly it yet/.test(document.getElementById('slam-stops').textContent)`, 20000);
+  const twoSlam = await ev(`document.getElementById('slam-stops').textContent`);
+  check('the_slam_on_two_shafts_is_refused_in_words_for_now', /not wired on Fly it yet/.test(twoSlam), twoSlam.slice(0, 200));
+  const piF0 = await ev('window.sandbox.last.design_point.pi_f');
+  await ev(`document.getElementById('mode-design').click()`);
+  await ev(`window.sandbox.set({pi_f: 1})`);
+  const oneState = await ev(`window.sandbox.fly({})`);
+  const oneFly = await ev('window.sandbox.last');
+  const nativeOf1 = pred => JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/).find(l => pred(l.split('\t')[0])).split('\t')[1]);
+  const nativeOneFly = nativeOf1(q => q.startsWith('{"op":"fly"') && q.includes('"pi_f":1.0') && !q.includes('"ab"'));
+  const e1 = oneFly ? close(oneFly, nativeOneFly) : 'no result';
+  const vis1 = await ev(`['fly-tiles','fly2-tiles','map-which','fly-fan-map-row'].map(i => document.getElementById(i).hidden)`);
+  check('a_fan_pressure_ratio_of_1_flies_one_shaft_and_matches_native', oneState === 'ran' && !e1 && oneFly.two === undefined
+        && Math.abs(oneFly.nu - 1) < 1e-9 && JSON.stringify(vis1) === '[false,true,true,true]', e1 || `${oneState} ${JSON.stringify(vis1)}`);
+
   // 11b. SLAM THE THROTTLE (slice 4 A). Back at the design flight and throttle, the page's opening slam
-  // (temperature commanded) is the native `{"op":"slam","slam":{}}`; the fuel-metered run overshoots; both
+  // (temperature commanded) is the native one-shaft slam; the fuel-metered run overshoots; both
   // paths reach the time chart and the map.
   await ev(`window.sandbox.fly({T0: 250, p0: 50000, M0: 0.85, Tt4: 1500})`);
   const sl = await ev(`window.sandbox.slam({from: 1100, ramp: 0.5, settle: 3, mode: 'both'}).then(r => r)`);
-  const nativeSlam = JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/).find(l => l.startsWith('{"op":"slam","slam":{}}\t')).split('\t')[1]);
+  const nativeSlam = nativeOf1(q => q.startsWith('{"op":"slam"') && q.includes('"pi_f":1.0') && !q.includes('"ab"'));
   const es = sl && sl.temperature ? close(sl.temperature, nativeSlam) : 'no slam result';
   const over = sl && sl.fuel && sl.fuel.ok ? Math.max(...sl.fuel.Tt4) - sl.fuel.end.Tt4 : NaN;
   // Each run draws two paths: the whole run thin and dashed, its choked stretches full width on top.
@@ -253,7 +288,7 @@ try {
   const nativeLitFly = JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/).find(l => {
     const q = l.split('\t')[0];
     return q.startsWith('{"op":"fly"') && q.includes('"ab":"lit"') && q.includes('"Tt7":1900') && !q.includes('a8_')
-      && q.includes('"gas":"thermally_perfect"') && q.includes('"M0":0.85');
+      && q.includes('"gas":"thermally_perfect"') && q.includes('"M0":0.85') && q.includes('"pi_f":1.0');
   }).split('\t')[1]);
   const eLit = litFly ? close(litFly, nativeLitFly) : 'no result';
   check('the_lit_afterburner_flown_matches_native_and_gives_less_thrust_held', litState === 'ran' && !eLit
@@ -290,6 +325,9 @@ try {
   // ...and on the equilibrium gas the slam is refused, in words.
   const eqSlam = await waitFor(`window.sandbox.slamState !== 'running' && /does not run on the equilibrium gas/.test(document.getElementById('slam-stops').textContent)`, 20000);
   check('the_slam_is_refused_on_the_equilibrium_gas_in_words', eqSlam, await ev(`document.getElementById('slam-stops').textContent`));
+  // RUNG 111: back to the opening design's fan pressure ratio (section 17 reads the opening design exactly).
+  await ev(`document.getElementById('mode-design').click()`);
+  await ev(`window.sandbox.set({pi_f: ${piF0}})`);
 
   // 13. SIZE THE BLADES (slice 2). The opening sizing is the native `blade_size` of the defaults (rung
   // 85's default cell), and the lever sweep streams in on its own worker.
@@ -1049,7 +1087,10 @@ try {
     ['design', 'A hotter turbine: 1900 K',
      'p.design.thrust < l.thrust && l.settings.Tt4 === 1900 && /^\\+/.test(document.getElementById("d-thrust").textContent)',
      'window.sandbox.pins().design', 'window.sandbox.last'],
-    ['fly', 'Throttle back to 900 K', 'Math.abs(p.design.nu - 1) < 1e-9 && l.nu < p.design.nu && l.fly.Tt4 === 900',
+    // Rung 111: the opening engine flies two shafts — both slow, both compressors' margins shrink.
+    ['fly', 'Throttle back to 900 K', `(() => { const a = p.design.two, b = l.two; return Math.abs(a.nu_hp - 1) < 1e-6
+       && b.nu_fan < a.nu_fan && b.nu_hp < a.nu_hp && b.stall_fan.sm_n < a.stall_fan.sm_n && b.stall_hp.sm_n < a.stall_hp.sm_n
+       && l.fly.Tt4 === 900; })()`,
      'window.sandbox.pins().design', 'window.sandbox.last'],
     // The slam the fuel meters peaks hotter than the pinned (opening, 0.5 τ) one: rung 35's overshoot.
     ['fly', 'Slam the throttle faster', `(() => { const r = window.sandbox.slamRuns(); return r.fuel && r.fuel.ok === 1 && p.slam.fuel

@@ -1774,7 +1774,26 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_controls::check_ab_requests());
     out.extend(check_fan_requests());
     out.extend(crate::sandbox_cutaway::check_requests());
+    out.extend(check_one_shaft_requests());
     out
+}
+
+/// RUNG 111's one-shaft Fly it requests, appended LAST (every earlier request keeps its number). The opening design now
+/// flies TWO shafts, so the requests above that start from `FlySettings::defaults()` check the two-shaft engine; these
+/// keep the one-shaft engine (the fan pressure ratio at 1) checked: the opening point, the slam, the afterburner lit
+/// with the nozzle held and opened by the rule. The browser check's one-shaft slam and afterburner read them.
+pub fn check_one_shaft_requests() -> Vec<String> {
+    let one = FlySettings::one_shaft();
+    let fly = |s: FlySettings| jobj! { "op" => "fly", "fly" => s.to_json() }.dump_compact();
+    let lit = FlySettings { ab: Some(AbMode::Lit), tt7: 1900.0, ..one };
+    let slam = crate::sandbox_transient::SlamSettings { fly: one, from: one.design.tt4 - 400.0, to: one.design.tt4,
+                                                        ..crate::sandbox_transient::SlamSettings::defaults() };
+    vec![
+        fly(one),
+        jobj! { "op" => "slam", "slam" => slam.to_json() }.dump_compact(),
+        fly(lit),
+        fly(FlySettings { a8_match: true, ..lit }),
+    ]
 }
 
 /// RUNG 109's Design-view requests, appended LAST (every earlier request keeps its number): a turbofan on every gas at

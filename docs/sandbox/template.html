@@ -1810,7 +1810,7 @@ const EXPERIMENTS = /* JSON */ [
   {"view": "design", "title": "Add a fan: bypass ratio 6", "patch": {"alpha": 6},
    "text": "A fan on the same turbine now blows six kilograms of air around the core for every kilogram through it. Thrust rises and fuel per thrust falls a lot: more air thrown back more slowly leaves less of the fuel's energy behind in the jet. The fan tiles name the best fan pressure ratio for this bypass ratio. Type it in: the fan jet still leaves slower than the core jet, because work passed from one jet to the other loses a share in the turbine and again in the fan. The chart shows fuel per thrust falling with bypass ratio, then flattening."},
   {"view": "fly", "title": "Throttle back to 900 K", "patch": {"Tt4": 900},
-   "text": "The shaft slows, and the stall margin shrinks. A compressor is a row of small wings: at low speed its front stages meet the air at too steep an angle. The margin against stall is thinnest at low power, not high, which is why real engines carry bleed valves and variable stators for starting and idling. (The stall line is a number you choose, so read the trend, not the size.)"},
+   "text": "Both shafts slow, and both compressors' stall margins shrink. A compressor is a row of small wings: at low speed its front stages meet the air at too steep an angle. The margin against stall is thinnest at low power, not high, which is why real engines carry bleed valves and variable stators for starting and idling. (The stall line is a number you choose, so read the trend, not the size.)"},
   {"view": "fly", "title": "Slam the throttle faster", "patch": {"slam": {"ramp": 0.1}},
    "text": "In the slam below, the throttle now moves in a fifth of the time (the pinned run is the opening one). Watch the fuel-metered line: it peaks hotter. A real throttle meters fuel, and fuel arrives at once, while the shaft needs time to spin up and bring more air. For a moment full fuel burns in part-speed airflow. The temperature-commanded line, as textbooks draw it, cannot show this. This overshoot is why fuel limiters exist (see Controls)."},
   {"view": "fly", "title": "Afterburner lit, nozzle held at its dry size", "patch": {"ab": "lit"},
@@ -1855,7 +1855,9 @@ const EXPERIMENTS = /* JSON */ [
 function setKnob(k, v) { if (linked) { B.lp[k] = v; B.hp[k] = v; } else B[editSpool][k] = v; }
 const STATION = { "0": "0 · outside air", "2": "2 · compressor face", "3": "3 · compressor exit",
                   "4": "4 · turbine inlet", "5": "5 · turbine exit", "7": "7 · afterburner exit", "9": "9 · nozzle exit",
-                  "13": "13 · fan exit (bypass air)", "19": "19 · fan nozzle exit" };
+                  "13": "13 · fan exit (bypass air)", "19": "19 · fan nozzle exit",
+                  // Rung 111: the two-shaft stations Fly it shows.
+                  "25": "25 · HP compressor face", "45": "45 · HP turbine exit, LP turbine inlet" };
 
 function fmt(x, sig = 4) {
   if (x === null || x === undefined || !isFinite(x)) return "–";
