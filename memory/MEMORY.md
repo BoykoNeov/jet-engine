@@ -37,6 +37,7 @@ new slices and step links go THERE, not here.
 - [Needless precision](needless-precision.md) — user 2026-11-09: set tolerances by physical meaning, not tightness; floor = the smallest effect the model shows
 - [Back-pressure repair](back-pressure-repair.md) — 2026-10-16: a census logger in a threaded test process must write each record in ONE call; red-check by stashing src only
 - [Sandbox altitude](sandbox-altitude.md) — a step-checked limit holds only at its flight; a ×2 similarity cannot see a re-capture; empty-vs-empty cmp says IDENTICAL
+- [Rung 111 step 3 parked](rung111-step3-wip.md) — 2026-12-03: Fly it on two shafts sits on LOCAL branch rung111-fly-two-shafts-wip (red, unpushed); a two-shaft point is 0.25–3 s — ask the user: speed up the joint loop or accept it
 - [Roadmap + standing engine](roadmap-and-standing-engine.md) — 2026-11-12: `docs/plans/roadmap.md` is the entry point (A1–A11 all DONE by 2026-12-03; B1 design point DONE as rung 109; B2–B5 + B1 off-design the user's choice — ask); a refusal can be another rung's control flow, so add a twin
 - [Try-this menu (A1)](try-this-menu-a1.md) — 2026-11-12 SHIPPED: a chained page action must await each run landing (settled()); measure an entry's run against its pin before writing its text
 - [Standing engine (A3)](standing-engine-a3.md) — 2026-11-12 SHIPPED: a census must set the knob where the request reads it (the slam nests its flight); a limit pair off a grid validates nothing
