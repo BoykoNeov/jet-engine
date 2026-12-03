@@ -347,6 +347,11 @@ pub struct FanSplit {
     pub alpha: f64,
     /// Core airflow at this pass, kg/s (from the HP vane's flow at the outer loop's `pt4`).
     pub mdot_core: f64,
+    /// RUNG 111: the fan root's and tip's efficiencies this split ran at (the design's on a flat chart).
+    pub eta_root: f64,
+    pub eta_f: f64,
+    /// RUNG 111: the LP shaft's work per kilogram of CORE air, J/kg (both streams' rise: `w/(1+α)` per kilogram of all air).
+    pub w: f64,
 }
 
 /// RUNG 110: what the bypass stream did at a flown point.
@@ -1020,18 +1025,28 @@ impl TwoSpoolCore {
         &self, fan: &FanHw, wgas: &Gas, tt2: f64, pt2: f64, tt4: f64, f: f64, tt45: f64, tt5: f64, a4: f64,
         mfp4_pin: f64, face: FanFace,
     ) -> Result<FanSplit, Abort> {
+        self.try_fan_split_at(fan, wgas, tt2, pt2, tt4, f, tt45, tt5, a4, mfp4_pin, face, self.eta_lpc, fan.bypass.eta_f)
+    }
+
+    /// RUNG 111: [`try_fan_split`](Self::try_fan_split) at given root and tip efficiencies — the fan's chart moves both
+    /// off design (`docs/plans/rung111-anchor-fan-charts.md` § 1 D2). At the design's own two it is rung 110's split.
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_fan_split_at(
+        &self, fan: &FanHw, wgas: &Gas, tt2: f64, pt2: f64, tt4: f64, f: f64, tt45: f64, tt5: f64, a4: f64,
+        mfp4_pin: f64, face: FanFace, eta_root: f64, eta_f: f64,
+    ) -> Result<FanSplit, Abort> {
         let b = fan.bypass;
         let mdot_core = a4 * face.pt4 * mfp4_pin / powp(tt4, 0.5) / (1.0 + f);
         let w = b.eta_m_lp * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
         let (h2, pr2) = (wgas.h_c(tt2), wgas.pr_c(tt2));
         let dhs = |pf: f64| wgas.h_c(wgas.t_from_pr_c(pr2 * pf)) - h2;
         let alpha = |pf: f64, dh: f64| -> f64 {
-            let s13 = FlowState { tt: wgas.t_from_h_c(h2 + dh / b.eta_f), pt: pf * pt2, mdot: 1.0, far: 0.0 };
+            let s13 = FlowState { tt: wgas.t_from_h_c(h2 + dh / eta_f), pt: pf * pt2, mdot: 1.0, far: 0.0 };
             fan.a18 * b.flux(&s13, face.p0, wgas) / mdot_core
         };
         let g = |pf: f64| -> f64 {
             let dh = dhs(pf);
-            dh * (1.0 / self.eta_lpc + alpha(pf, dh) / b.eta_f) - w
+            dh * (1.0 / eta_root + alpha(pf, dh) / eta_f) - w
         };
         let lo0 = f64::max(1.0, face.p0 / (b.pi_fn * pt2));
         if !(g(lo0) < 0.0) {
@@ -1051,7 +1066,7 @@ impl TwoSpoolCore {
             if hi - lo <= 1e-15 * hi { break }
         }
         let pi_f = 0.5 * (lo + hi);
-        Ok(FanSplit { pi_f, alpha: alpha(pi_f, dhs(pi_f)), mdot_core })
+        Ok(FanSplit { pi_f, alpha: alpha(pi_f, dhs(pi_f)), mdot_core, eta_root, eta_f, w })
     }
 
     pub fn gas(&self) -> &Gas { &self.fs_engine.gas }
@@ -1533,7 +1548,7 @@ impl TwoSpoolCore {
         // that catches, and the twin rule is about the CALLERS. Rung 39's — which rung 41 does
         // catch — is the fallible one below.
         let r = self.try_rebuild(flight, pi_d, c.pi_lpc, c.pi_hpc, tt4, mdot_air,
-                                 self.eta_lpc, self.eta_hpc, self.eta_hpt, self.eta_lpt, 0.0)
+                                 self.eta_lpc, self.eta_hpc, self.eta_hpt, self.eta_lpt, 0.0, None)
             .unwrap_or_else(|e| panic!("{}", e.0));
         let nozzle_choked = r.exit_p9 > flight.p0 + 1e-6;
 
@@ -1574,7 +1589,7 @@ impl TwoSpoolCore {
     /// and out of the fan nozzle, and the LP turbine pays for them. Read only with a fan.
     fn try_rebuild(
         &self, flight: &FlightCondition, pi_d: f64, pi_lpc: f64, pi_hpc: f64, tt4: f64,
-        mdot_air: f64, eta_lpc: f64, eta_hpc: f64, eta_hpt: f64, eta_lpt: f64, alpha: f64,
+        mdot_air: f64, eta_lpc: f64, eta_hpc: f64, eta_hpt: f64, eta_lpt: f64, alpha: f64, eta_f: Option<f64>,
     ) -> Result<TwoSpoolRebuilt, Abort> {
         let rgas = if self.gas().is_equilibrium() {
             Gas::reacting_equilibrium_with(
@@ -1589,8 +1604,10 @@ impl TwoSpoolCore {
         let s4 = Burner::new(tt4, self.eta_b, self.pi_b).apply(&s3, &rgas);
         let dh_hpt_reb = (rgas.h_c(s3.tt) - rgas.h_c(s25.tt)) / (self.eta_m * (1.0 + s4.far));
         let s45 = Turbine::new(eta_hpt, None).apply(&s4, &rgas, dh_hpt_reb);
-        let s13 = self.fan.map(|fh| fh.bypass.s13(&s2, pi_lpc, alpha, &rgas));
-        let dh_lpt_reb = match (self.fan, s13) {
+        // RUNG 111: the tip at the chart's efficiency (`None`: the captured one, rung 110).
+        let fan = self.fan.map(|fh| FanHw { bypass: Bypass { eta_f: eta_f.unwrap_or(fh.bypass.eta_f), ..fh.bypass }, ..fh });
+        let s13 = fan.map(|fh| fh.bypass.s13(&s2, pi_lpc, alpha, &rgas));
+        let dh_lpt_reb = match (fan, s13) {
             (Some(fh), Some(s13)) => {
                 let w = (rgas.h_c(s25.tt) - rgas.h_c(s2.tt)) + alpha * (rgas.h_c(s13.tt) - rgas.h_c(s2.tt));
                 w / (fh.bypass.eta_m_lp * (1.0 + s4.far))
@@ -1599,7 +1616,7 @@ impl TwoSpoolCore {
         };
         let s5 = Turbine::new(eta_lpt, None).apply(&s45, &rgas, dh_lpt_reb);
         let exit = Nozzle::convergent(flight.p0, self.pi_n).try_apply(&s5, &rgas)?;
-        let fan = match (self.fan, s13) {
+        let fan = match (fan, s13) {
             (Some(fh), Some(s13)) => Some((alpha, s13, fh.bypass.try_exit(&s13, flight.p0, &rgas)?)),
             _ => None,
         };
@@ -1878,6 +1895,10 @@ pub struct TwoSpoolMapCore {
     pub mcorr_hp_d: f64,
     pub tau_lpc_d: f64,
     pub tau_hpc_d: f64,
+    /// RUNG 111: the fan's chart at the FAN FACE, for ALL the air (`docs/plans/rung111-anchor-fan-charts.md` § 1 D1) —
+    /// the design corrected flow `(1+α)·ṁ·√Tt2/pt2` and the design MASS-AVERAGED temperature ratio. NaN with no fan.
+    pub mcorr_fan_d: f64,
+    pub tau_fan_d: f64,
     pub hooks: &'static TwoSpoolHooks,
     /// RUNG 42's station-25 extraction fraction — **read by `R42`'s body ALONE, and 0.0 for every
     /// rung-39 matcher.** Rung 39 has no valve; this field is here because Python's `self` inside
@@ -1979,8 +2000,19 @@ impl TwoSpoolMapCore {
         let (s2, s25, s3) = (*base.reference.station("2"), *base.reference.station("25"),
                              *base.reference.station("3"));
         let (s4, s45) = (*base.reference.station("4"), *base.reference.station("45"));
+        // RUNG 111 (D1): the fan face sees the core air AND the bypass air, and the speed line the work given to both.
+        let (mcorr_fan_d, tau_fan_d) = match base.fan {
+            Some(fh) => {
+                let g = base.gas();
+                let s13 = fh.bypass.s13(&s2, base.pi_lpc_design, fh.bypass.alpha, g);
+                let (h2, a) = (g.h_c(s2.tt), fh.bypass.alpha);
+                let w = (g.h_c(s25.tt) - h2) + a * (g.h_c(s13.tt) - h2);
+                ((1.0 + a) * mdot_design * powp(s2.tt, 0.5) / s2.pt, g.t_from_h_c(h2 + w / (1.0 + a)) / s2.tt)
+            }
+            None => (f64::NAN, f64::NAN),
+        };
         TwoSpoolMapCore {
-            tt2_d: s2.tt, tt25_d: s25.tt, tt4_d: s4.tt, tt45_d: s45.tt,
+            tt2_d: s2.tt, tt25_d: s25.tt, tt4_d: s4.tt, tt45_d: s45.tt, mcorr_fan_d, tau_fan_d,
             mcorr_lp_d: mdot_design * powp(s2.tt, 0.5) / s2.pt,
             mcorr_hp_d: mdot_design * powp(s25.tt, 0.5) / s25.pt,
             tau_lpc_d: s25.tt / s2.tt,
@@ -2068,7 +2100,7 @@ impl TwoSpoolMapCore {
     /// face is never read and this is rung 39's cascade, line for line.
     pub fn try_cascade_map_at(
         &self, wgas: &Gas, tt2: f64, pt2: f64, tt4: f64, f: f64, face: Option<FanFace>,
-    ) -> Result<(CascadeMap, Option<FanSplit>), Abort> {
+    ) -> Result<(CascadeMap, Option<FanChart>), Abort> {
         counters::bump_cascade();
         let mfp4_pin = try_choked_mfp(wgas, tt4, f)?;
         let (mut eta_hpt, mut eta_lpt) = (self.base.eta_hpt, self.base.eta_lpt);
@@ -2090,9 +2122,11 @@ impl TwoSpoolMapCore {
                     (wgas.t_from_h_c(wgas.h_c(tt2) + dh_lpt), None)
                 }
                 (Some(fan), Some(face)) => {
-                    let sp = self.base.try_fan_split(&fan, wgas, tt2, pt2, tt4, f, tt45, tt5, a4, mfp4_pin, face)?;
+                    // RUNG 111: the fan's efficiency is NOT a terminal leaf (Tt25 reads the root's), so its chart loop
+                    // closes here, before Tt25 and the HP loop (anchor § 1 D3). On a flat chart: rung 110's split.
+                    let sp = self.try_fan_chart(&fan, wgas, tt2, pt2, tt4, f, tt45, tt5, a4, mfp4_pin, face)?;
                     let tt25 = wgas.t_from_h_c(wgas.h_c(tt2) + (wgas.h_c(wgas.t_from_pr_c(wgas.pr_c(tt2) * sp.pi_f))
-                        - wgas.h_c(tt2)) / self.base.eta_lpc);
+                        - wgas.h_c(tt2)) / sp.eta_root);
                     (tt25, Some(sp))
                 }
                 (Some(_), None) => return Err(Abort(
@@ -2105,8 +2139,17 @@ impl TwoSpoolMapCore {
             // THE TRIANGLE: HP closes on itself, THEN LP closes onto pi_HPC.
             let hp = (self.hooks.hp_eta_loop)(self, wgas, tt4, f, tt25, tt3, mfp4,
                                               &self.map_hp())?;
-            let lp = (self.hooks.lp_eta_loop)(
-                self, wgas, tt2, tt4, f, tt25, mfp4, hp.pi, &self.map_lp())?;
+            // RUNG 111: with a fan the LP side IS the fan's chart, already closed: its `(‡)` loop (core air only) would
+            // overwrite the fan's efficiency, flow and speed. Its pressure ratio is read as that loop's first pass reads
+            // it, so a flat chart is rung 110 bit for bit.
+            let lp = match split {
+                Some(sp) => {
+                    let (h2, pr2) = (wgas.h_c(tt2), wgas.pr_c(tt2));
+                    let pi = wgas.pr_c(wgas.t_from_h_c(h2 + sp.eta_root * (wgas.h_c(tt25) - h2))) / pr2;
+                    EtaLoop { eta: sp.eta_root, pi, m: sp.m_fan, n: sp.n_fan }
+                }
+                None => (self.hooks.lp_eta_loop)(self, wgas, tt2, tt4, f, tt25, mfp4, hp.pi, &self.map_lp())?,
+            };
 
             // Two physical shaft speeds — the structural novelty (rung 38 computes none).
             let nl = lp.n * powp(tt2 / self.tt2_d, 0.5);
@@ -2136,6 +2179,90 @@ impl TwoSpoolMapCore {
         }
         panic!("rung-39 turbine-efficiency loop did not converge at Tt4={tt4}; moderate a_t");
     }
+
+    /// RUNG 111 — THE FAN'S CHART (`docs/plans/rung111-anchor-fan-charts.md` § 1 D1–D3). The fan is read at its face for
+    /// ALL the air: corrected flow `m = (1+α)·ṁ_core·√Tt2/pt2` over its design value, and the speed line's work the
+    /// MASS-AVERAGED rise `w/(1+α)` (the LP shaft's work per kilogram of all the air — what the blade speed sets).
+    /// The chart's efficiency drop off its design island, `δη`, is taken by both streams (`η_root,d − δη`,
+    /// `η_f,d − δη`); a drop moves the split (`π_f`, `α`), hence `m` and `τ`, hence the speed and the flow coefficient,
+    /// hence the drop: a fixed point, secant on `δη` with rung 39's check-first.
+    ///
+    /// On a FLAT chart `δη ≡ 0`: the split is rung 110's, run once, and the speed is the flat speed line's closed form
+    /// (no bracket that could refuse a point rung 110 flies).
+    #[allow(clippy::too_many_arguments)]
+    pub fn try_fan_chart(
+        &self, fan: &FanHw, wgas: &Gas, tt2: f64, pt2: f64, tt4: f64, f: f64, tt45: f64, tt5: f64, a4: f64,
+        mfp4_pin: f64, face: FanFace,
+    ) -> Result<FanChart, Abort> {
+        let b = &self.base;
+        let cmap = self.map_lp();
+        let (root_d, tip_d) = (b.eta_lpc, fan.bypass.eta_f);
+        let at = |d: f64| -> Result<(FanSplit, f64, f64), Abort> {
+            let sp = b.try_fan_split_at(fan, wgas, tt2, pt2, tt4, f, tt45, tt5, a4, mfp4_pin, face, root_d - d, tip_d - d)?;
+            let m = (1.0 + sp.alpha) * sp.mdot_core * powp(tt2, 0.5) / pt2 / self.mcorr_fan_d;
+            let tau = wgas.t_from_h_c(wgas.h_c(tt2) + sp.w / (1.0 + sp.alpha)) / tt2;
+            Ok((sp, m, tau))
+        };
+        let done = |sp: FanSplit, m: f64, n: f64, d: f64| FanChart {
+            pi_f: sp.pi_f, alpha: sp.alpha, mdot_core: sp.mdot_core, eta_root: sp.eta_root, eta_f: sp.eta_f, w: sp.w,
+            m_fan: m, n_fan: n, delta_eta: d,
+        };
+        if cmap.is_flat() {
+            let (sp, m, tau) = at(0.0)?;
+            return Ok(done(sp, m, powp((tau - 1.0) / (self.tau_fan_d - 1.0), 0.5), 0.0));
+        }
+        // The secant runs on the ROOT's efficiency (rung 39's variable, and its [0.3, 1] clamp is an efficiency's); the
+        // drop is `root_d − η`, and the tip takes the same drop.
+        let (mut eta, mut eta_prev, mut r_prev) = (root_d, None, f64::NAN);
+        for _ in 0..Self::ETA_MAX {
+            let d = root_d - eta;
+            let (sp, m, tau) = at(d)?;
+            let n = cmap.try_solve_n(m, tau, self.tau_fan_d)?;
+            let tgt = cmap.eta_c_at(root_d, m / n, n);
+            let r = tgt - eta;
+            if r.abs() <= Self::ETA_TOL {
+                return Ok(done(sp, m, n, d));
+            }
+            let nxt = secant(eta, eta_prev, r, r_prev, tgt);
+            eta_prev = Some(eta);
+            r_prev = r;
+            eta = nxt;
+        }
+        Err(Abort(format!("rung-111: the fan's chart did not settle at Tt4={tt4:.0} K (its efficiency drop kept moving)")))
+    }
+
+    /// RUNG 111 (anchor § 1 D5): the fan's pressure ratio at an ARBITRARY point `(n, φ)` of its chart — rung 41's
+    /// [`pi_c_spool`](Self::pi_c_spool) for the fan: the speed line's mass-averaged work through the efficiency that maps
+    /// it onto `π_f`, `1/η_avg = (1/η_root + α/η_f)/(1+α)`, both streams at the chart's drop there and `α` held at the
+    /// operating point. At the operating `(n, φ)` it reproduces the shipped `π_f`.
+    pub fn pi_fan_at(&self, n: f64, phi: f64, alpha: f64, tt2: f64) -> f64 {
+        let (gas, cmap, fan) = (self.gas(), self.map_lp(), self.base.fan.expect("pi_fan_at reads a fan"));
+        let tau = 1.0 + (self.tau_fan_d - 1.0) * cmap.psi(phi) * n * n;
+        assert!(tau > 1.0, "the fan's chart does no work (tau<=1) at n={n:.4}, phi={phi:.4}");
+        let d = -cmap.eta_c_at(0.0, phi, n);
+        let eta = (1.0 + alpha) / (1.0 / (self.base.eta_lpc - d) + alpha / (fan.bypass.eta_f - d));
+        let h2 = gas.h_c(tt2);
+        gas.pr_c(gas.t_from_h_c(h2 + eta * (gas.h_c(tt2 * tau) - h2))) / gas.pr_c(tt2)
+    }
+}
+
+/// RUNG 111: the fan's chart solved at one cascade pass — rung 110's split at the chart's efficiencies, plus where the
+/// fan sits on its chart.
+#[derive(Clone, Copy, Debug)]
+pub struct FanChart {
+    pub pi_f: f64,
+    pub alpha: f64,
+    pub mdot_core: f64,
+    pub eta_root: f64,
+    pub eta_f: f64,
+    /// The LP shaft's work per kilogram of core air, J/kg.
+    pub w: f64,
+    /// The fan face's corrected flow (all the air) over its design value.
+    pub m_fan: f64,
+    /// The fan's corrected speed (design 1).
+    pub n_fan: f64,
+    /// The chart's efficiency drop off its design island (0 on a flat chart).
+    pub delta_eta: f64,
 }
 
 /// One rung-32 secant step on the fixed-point residual `R(eta) = eta_map(eta) - eta`.
@@ -2274,10 +2401,7 @@ fn r39_body(
     core.base.refuse_customer("rung 39's map matcher");
     core.base.refuse_cooling("rung 39's map matcher");
     core.base.refuse_offtake("rung 39's map matcher");
-    // RUNG 110: the textbook turbofan (efficiencies at design). A live LP map would read the fan face's corrected flow,
-    // which then carries the bypass air too, and the root's efficiency off it: rung 111's charts.
-    assert!(core.base.fan.is_none() || core.map_lp().is_flat(),
-            "rung-110 flies the turbofan on a FLAT LP map (the textbook method): the fan's chart is rung 111's");
+    // RUNG 111: a turbofan flies on its fan's chart (`try_fan_chart`); on a flat one it is rung 110's textbook engine.
     let b = &core.base;
     let pi_d = b.pi_d_max * ram_recovery(flight.m0);
     let (state0, _v0) = b.try_freestream_for(flight)?;
@@ -2285,7 +2409,7 @@ fn r39_body(
 
     let (mut f, mut pt4) = (b.f_design, b.pi_b * b.pi_hpc_design * b.pi_lpc_design * pt2);
     let mut c: Option<CascadeMap> = None;
-    let mut split: Option<FanSplit> = None;
+    let mut split: Option<FanChart> = None;
     let mut converged = false;
     let cap = if b.fan.is_some() { TwoSpoolCore::FAN_MAX } else { TwoSpoolCore::MAX };
     let mut prev_dpt4 = f64::NAN;
@@ -2336,7 +2460,8 @@ fn r39_body(
 
     // Rebuild FORWARD at the MAP-CONSISTENT efficiencies.
     let r = b.try_rebuild(flight, pi_d, c.c.pi_lpc, c.c.pi_hpc, tt4, mdot_air,
-                          c.eta_lpc, c.eta_hpc, c.eta_hpt, c.eta_lpt, split.map_or(0.0, |s| s.alpha))?;
+                          c.eta_lpc, c.eta_hpc, c.eta_hpt, c.eta_lpt, split.map_or(0.0, |s| s.alpha),
+                          split.map(|s| s.eta_f))?;
 
     // SCOPE GUARD (inherited from rung 38 — unchoke is still a rung-33-shaped follow-on).
     // An `Abort` rather than a panic FROM SLICE L ON: rung 41's schedule methods SKIP such a

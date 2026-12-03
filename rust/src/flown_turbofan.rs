@@ -31,7 +31,7 @@ use crate::map::ComponentMap;
 use crate::matcher::OffDesignMatcher;
 use crate::turbofan::Turbofan;
 use crate::two_spool::{build_two_spool_turbojet, Bypass, FanOut, IdleRule, TwoSpoolCore, TwoSpoolEngine,
-                       TwoSpoolLosses, TwoSpoolMapMatcher};
+                       TwoSpoolLosses, TwoSpoolMapCore, TwoSpoolMapMatcher};
 
 /// The flown turbofan's components, every efficiency ISENTROPIC (the two-shaft engine takes no other).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -186,10 +186,40 @@ pub struct FlownPoint {
     /// shaft). The predictions are scored on these.
     pub n_fan: f64,
     pub n_hp: f64,
-    /// The matcher's own speeds (rung 39's corrected-speed lines on a flat map: `√((τ−1)/(τ_d−1))·√(Tt_in/Tt_in,d)`),
-    /// printed beside D8, never scored.
+    /// The charts' speeds (physical, `N/N_design`): RUNG 111 — the fan's read at its face for ALL the air on the
+    /// mass-averaged work (`docs/plans/rung111-anchor-fan-charts.md` § 1 D1), the HP compressor's rung 39's. With no fan
+    /// the LP compressor's is rung 39's. NaN on one shaft.
     pub n_fan_map: f64,
     pub n_hp_map: f64,
+    /// RUNG 111: where each compressor sits on its chart — corrected speed `n` and flow coefficient `φ` (design 1, 1).
+    /// NaN on one shaft.
+    pub n_fan_corr: f64,
+    pub phi_fan: f64,
+    pub n_hp_corr: f64,
+    pub phi_hp: f64,
+}
+
+/// RUNG 111 (anchor § 1 D5): one compressor's constant-speed stall margin — rung 36/41's `π(n, φ_stall)/π − 1` on its
+/// own speed line — or why there is none.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StallMargin {
+    Margin(f64),
+    /// The operating point is at or past this chart's stall line (`φ ≤ φ_stall`).
+    PastStallLine,
+}
+
+impl StallMargin {
+    /// The margin, `−∞` past the line (so the nearer compressor is the smaller number).
+    pub fn value(self) -> f64 { match self { StallMargin::Margin(x) => x, StallMargin::PastStallLine => f64::NEG_INFINITY } }
+}
+
+/// RUNG 111: a flown point with both compressors' stall margins (the fan — or the LP compressor with no fan — and the
+/// HP compressor), each on its own chart's stall line.
+#[derive(Clone, Debug)]
+pub struct FlownStall {
+    pub point: FlownPoint,
+    pub fan: StallMargin,
+    pub hp: StallMargin,
 }
 
 impl FlownPoint {
@@ -232,8 +262,16 @@ impl FlownTurbofan {
     /// page switches are on: the free LP turbine below choke (rung 103), the standing engine (A3), below idle refused.
     pub fn new(gas: &Gas, c: FanComponents, flight: &FlightCondition, mdot: f64) -> Self {
         assert!(c.pi_f > 1.0, "a fan with no pressure rise is the single-shaft engine: build it through fly_rung109");
-        let matcher = TwoSpoolMapMatcher::new(c.engine(gas, flight.p0), *flight, mdot, ComponentMap::flat(),
-                                              ComponentMap::flat());
+        Self::with_charts(gas, c, flight, mdot, ComponentMap::flat(), ComponentMap::flat())
+    }
+
+    /// RUNG 111: the same engine flown on CHARTS — `fan` on the first compressor (the fan, or with no bypass the LP
+    /// compressor), `hp` on the HP compressor, each with its own stall line (`ComponentMap::with_phi_surge`). Flat charts
+    /// are [`new`](Self::new): rung 110's textbook engine.
+    pub fn with_charts(gas: &Gas, c: FanComponents, flight: &FlightCondition, mdot: f64, fan: ComponentMap,
+                       hp: ComponentMap) -> Self {
+        assert!(c.pi_f > 1.0, "a fan with no pressure rise is the single-shaft engine: build it through fly_rung109");
+        let matcher = TwoSpoolMapMatcher::new(c.engine(gas, flight.p0), *flight, mdot, fan, hp);
         let b = &matcher.core().base;
         b.below_choke.set(true);
         b.standing.set(true);
@@ -242,6 +280,14 @@ impl FlownTurbofan {
                           dhs(gas, b.reference.station("25").tt, c.pi_hpc)];
         FlownTurbofan { matcher: Shafts::Two(matcher), components: c, flight_design: *flight, mdot_design: mdot,
                         gas: gas.clone(), dhs_design }
+    }
+
+    /// RUNG 111: the two-shaft chart core (`None` on a single shaft) — its cascade, charts and design faces.
+    pub fn map_core(&self) -> Option<&TwoSpoolMapCore> {
+        match &self.matcher {
+            Shafts::Two(TwoSpoolMapMatcher::Full(m)) => Some(m),
+            _ => None,
+        }
     }
 
     /// The two-shaft core (`None` on a single shaft).
@@ -289,11 +335,15 @@ impl FlownTurbofan {
                     n_hp: powp(dhs(&self.gas, b.stations.iter().find(|(l, _)| *l == "2").expect("station 2").1.tt, b.pi_c)
                                / self.dhs_design[1], 0.5),
                     n_fan_map: f64::NAN, n_hp_map: f64::NAN, // rung 31 computes no speed (no map)
+                    n_fan_corr: f64::NAN, phi_fan: f64::NAN, n_hp_corr: f64::NAN, phi_hp: f64::NAN,
                 })
             }
             Shafts::Two(TwoSpoolMapMatcher::Degenerate(_)) => unreachable!("a two-shaft flown engine is never degenerate"),
             Shafts::Two(TwoSpoolMapMatcher::Full(m)) => {
-                let r = m.try_match_point(flight, tt4)?;
+                let r = match m.try_match_point(flight, tt4) {
+                    Err(e) if e.0.contains(NOT_SETTLED) => return Err(self.name_the_edge(flight, tt4, e)),
+                    x => x?,
+                };
                 let b = r.base;
                 let s9 = *b.stations.iter().find(|(l, _)| *l == "9").map(|(_, s)| s).expect("station 9");
                 let tt_at = |l: &str| b.stations.iter().find(|(x, _)| *x == l).map(|(_, s)| s.tt).expect("station");
@@ -305,8 +355,63 @@ impl FlownTurbofan {
                     core_exit: NozzleExit { state: s9, m9: b.m9, t9: b.t9, v9: b.v9, p9: b.p9 },
                     stations: b.stations, fan: b.fan, performance: b.performance, thrust: b.thrust,
                     mdot_core: b.mdot_air, n_fan, n_hp, n_fan_map: r.n_lp_ratio, n_hp_map: r.n_hp_ratio,
+                    n_fan_corr: r.n_lp, phi_fan: r.phi_lp, n_hp_corr: r.n_hp, phi_hp: r.phi_hp,
                 })
             }
         }
     }
+
+    /// RUNG 111 — THE EDGE OF RUNNING NAMES ITS REASON (anchor § 1 D7; rung 110's OPEN concession, the user's "the real
+    /// reason"). Within a degree or so of the last throttle that runs, the joint loop can stop settling before the
+    /// physical refusal a little lower is reached. Step the throttle down in 1 K steps (at most [`EDGE_STEPS`]): the
+    /// first refusal that names a physical reason is reported, in its own words first (so every reader that sorts a
+    /// refusal by its words sorts it by the reason), with where it was found after them. A step that RUNS ends the
+    /// search — the refusal here is then not that one's, and the solver's own words stand.
+    fn name_the_edge(&self, flight: &FlightCondition, tt4: f64, unsettled: Abort) -> Abort {
+        let Some(m) = self.map_core() else { return unsettled };
+        for k in 1..=EDGE_STEPS {
+            match m.try_match_point(flight, tt4 - k as f64) {
+                Ok(_) => return unsettled,
+                Err(e) if e.0.contains(NOT_SETTLED) => continue,
+                Err(e) => return Abort(format!("{} [{EDGE_TAG} the engine stops for this reason {k} K below this \
+                                                throttle; at {tt4:.0} K itself the solve stopped settling, at the edge \
+                                                of running]", e.0)),
+            }
+        }
+        unsettled
+    }
+
+    /// RUNG 111: a flown point with both stall margins (anchor § 1 D5). The charts must carry stall lines
+    /// (`ComponentMap::with_phi_surge`); on one shaft there is no second compressor (refused in words).
+    pub fn try_stall(&self, flight: &FlightCondition, tt4: f64) -> Result<FlownStall, Abort> {
+        let Some(m) = self.map_core() else {
+            return Err(Abort("rung-111: the one-shaft engine's stall margin is Fly it's own (rung 36)".into()));
+        };
+        let (cf, ch) = (m.map_lp(), m.map_hp());
+        assert!(cf.phi_surge > 0.0 && ch.phi_surge > 0.0, "rung-111 stall margins need a stall line on both charts");
+        let point = self.try_match(flight, tt4)?;
+        let (tt2, tt25) = (point.station("2").tt, point.station("25").tt);
+        let fan = if point.phi_fan <= cf.phi_surge {
+            StallMargin::PastStallLine
+        } else if m.base.fan.is_some() {
+            StallMargin::Margin(m.pi_fan_at(point.n_fan_corr, cf.phi_surge, point.alpha, tt2) / point.pi_f - 1.0)
+        } else {
+            StallMargin::Margin(m.pi_c_spool(&cf, m.tau_lpc_d, m.base.eta_lpc, point.n_fan_corr, cf.phi_surge, tt2)
+                                / point.pi_f - 1.0)
+        };
+        let hp = if point.phi_hp <= ch.phi_surge {
+            StallMargin::PastStallLine
+        } else {
+            StallMargin::Margin(m.pi_c_spool(&ch, m.tau_hpc_d, m.base.eta_hpc, point.n_hp_corr, ch.phi_surge, tt25)
+                                / point.pi_hpc - 1.0)
+        };
+        Ok(FlownStall { point, fan, hp })
+    }
 }
+
+/// RUNG 110's words when the turbofan's joint loop runs out of passes — the edge rule's trigger.
+pub const NOT_SETTLED: &str = "did not settle";
+/// RUNG 111: how far below a throttle that will not settle the edge rule looks for the physical reason, K.
+pub const EDGE_STEPS: usize = 50;
+/// RUNG 111: the tag on a refusal the edge rule named.
+pub const EDGE_TAG: &str = "rung-111:";

@@ -52,3 +52,4 @@ Moved out of `MEMORY.md` on 2026-11-10, when the index reached 19.6 KB. Append n
 - [108](rung108-decisions.md) two-speed temperature limiter: BOTH governed and open, ALL holds, box TICKED on the page (model default off), shipped at 3.3 s/run governed
 - [109](rung109-decisions.md) turbofan, design point only; fan nozzle follows the core; lumped turbine; best-πf readout + fuel-vs-bypass chart + two-jet efficiency rows
 - [110](rung110-decisions.md) turbofan FLOWN: textbook (no maps) first; ONE solver = the two-shaft code + bypass; Fly it switches at rung 111; anchor Ex 8-8 (user's PDF, never commit)
+- [111](rung111-decisions.md) charts + Fly it switch: SPLIT (turbofan slam = 112); bypass-0 flies TWO shafts; slam+AB wired two-shaft in 111; edge = real reason; shape+stall line per compressor
