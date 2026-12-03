@@ -1015,7 +1015,13 @@ pub fn call(request: &str) -> String {
         // Rung 102's four keys ride along at their opening values (a fly reply echoes them only off their defaults).
         "fly_defaults" => {
             let (d, mut j) = (FlySettings::defaults(), FlySettings::defaults().to_json());
-            if let Json::Obj(kv) = &mut j { kv.extend(d.ab_defaults_json()); }
+            if let Json::Obj(kv) = &mut j {
+                kv.extend(d.ab_defaults_json());
+                // Rung 111: the fan's chart and stall line, so the page has a value to show (the settings' own JSON
+                // leaves a default out).
+                kv.push(("fan_map".into(), Json::Str(d.fan_map.key().into())));
+                kv.push(("phi_surge_fan".into(), Json::Float(d.phi_surge_fan)));
+            }
             j
         }
         "fly" | "running_point" | "running_grid" | "map_lines" => {

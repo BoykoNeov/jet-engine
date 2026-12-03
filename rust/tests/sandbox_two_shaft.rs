@@ -176,6 +176,7 @@ fn probe_one_point() {
     turbojet::two_spool::counters::reset();
     let t = Instant::now();
     let r = call(&format!(r#"{{"op":"fly","fly":{}}}"#, s.to_json().dump_compact()));
+    if let Ok(o) = std::env::var("PROBE_OUT") { std::fs::write(o, &r).unwrap() }
     println!("{:.0} ms, joint passes {}: {}", 1e3 * t.elapsed().as_secs_f64(),
              turbojet::two_spool::counters::cascade_calls(), &r[..r.len().min(400)]);
 }

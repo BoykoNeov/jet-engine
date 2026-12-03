@@ -145,6 +145,16 @@ pub fn slam_precheck(s: &SlamSettings) -> Result<(), DoesNotRun> {
         return no("The throttle slam flies the engine without an afterburner. Set the afterburner to \"not fitted\" \
                    to slam the throttle; an afterburner lit during a slam is on the Controls view.");
     }
+    // Rung 111: a design with a fan pressure ratio above 1 flies two shafts; the slam is rung 34's one shaft.
+    if crate::sandbox_two_shaft::two_shafts(&s.fly) {
+        return no(if s.fly.design.alpha > 0.0 {
+            "The throttle slam on a turbofan is not modelled yet (it comes with the next rung). Set the bypass ratio \
+             to 0 on the Design view."
+        } else {
+            "The throttle slam on two shafts (a fan pressure ratio above 1) is not wired on Fly it yet. Set the fan \
+             pressure ratio to 1 on the Design view to slam the one-shaft engine."
+        });
+    }
     let named = [("from", s.from), ("to", s.to), ("ramp", s.ramp), ("settle", s.settle)];
     if let Some((k, _)) = named.iter().find(|(_, v)| !v.is_finite()) {
         return Err(DoesNotRun(format!("Setting {k} is not a number.")));
