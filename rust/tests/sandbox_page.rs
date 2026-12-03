@@ -611,7 +611,11 @@ fn the_engine_view_draws_no_computed_number_as_a_constant() {
     // Each computed item is read from the reply where the drawing uses it.
     for read_from in ["G.rpm / 60 / SLOW", "rows(G.K,", "rows(G.nT,", "G.flame", "G.throatT", "G.V0", "G.vx", "G.V9",
                       "r.compressor.stages", "r.compressor.rpm", "r.turbine_stages", "r.throat.t", "r.speeds.v0",
-                      "r.speeds.vx", "r.speeds.v9"] {
+                      "r.speeds.vx", "r.speeds.v9",
+                      // Roadmap A11: the fan's and the lit afterburner's numbers, read from the reply where they are drawn.
+                      "G.fan.rpm / 60 / SLOW", "rows(G.fan.K,", "r.fan.stages", "r.fan.rpm", "r.fan.radius_ratio",
+                      "r.fan.bypass_share", "r.fan.vx", "r.fan.throat.t", "run.fan.T19", "run.fan.V19", "st[\"13\"].Tt",
+                      "r.ab_throat_scale", "st[\"7\"].Tt", "G.ab.scale"] {
         assert!(e.contains(read_from), "the Engine script no longer reads {read_from:?}");
     }
 }
@@ -621,7 +625,8 @@ fn the_engine_view_draws_no_computed_number_as_a_constant() {
 fn the_engine_view_lists_what_it_draws() {
     let t = read(TEMPLATE);
     let listed: Vec<&str> = spans(&t, "data-drawn=\"", "\"");
-    for item in ["geometry", "turbine", "blades", "speeds", "colours", "slow", "ramp", "flame-gas", "blade-choices"] {
+    for item in ["geometry", "turbine", "blades", "speeds", "colours", "slow", "ramp", "flame-gas", "blade-choices",
+                 "fan-blades", "fan-shaft", "fan-duct", "fan-speeds", "ab-hardware"] {
         assert!(listed.contains(&item), "the Engine view's \"Drawn, not computed\" list lacks {item:?}: {listed:?}");
     }
     // The two requests the view sends (built as `ask(op, …)`, so the `op: "…"` scan above cannot see them).

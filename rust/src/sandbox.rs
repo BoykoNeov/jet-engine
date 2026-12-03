@@ -507,6 +507,14 @@ pub struct AbOutcome {
 /// Run one design. The solve itself is `build_turbojet(…).run(…)`, the CLI's own call; with the afterburner
 /// lit, rung 102's builder continues that very run from station 5.
 pub fn run(s: &Settings) -> Result<Outcome, DoesNotRun> {
+    run_with_gas(s).map(|(o, _)| o)
+}
+
+/// [`run`], and the gas the run ended on: the equilibrium gas carries the mixtures its burners froze (with the
+/// afterburner lit, both), so a later property call on the run's own stations needs THIS gas, not a fresh one —
+/// the Engine view's nozzle throats (roadmap A11). MOVED out of the run, never cloned: a clone of the equilibrium
+/// gas is a fresh one, with no mixture frozen (`gas::EquilibriumSection`'s `Clone`).
+pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
     precheck(s)?;
     if s.alpha > 0.0 {
         // Rung 109: the core to the burner exit once, then the fan's run, its best and its chart on that core.
@@ -522,8 +530,8 @@ pub fn run(s: &Settings) -> Result<Outcome, DoesNotRun> {
         let ts = ts_points(&tf.engine.gas, &result, &fl);
         let curves = ts_curves(&tf.engine.gas, &result, &ts);
         let ts_fan = ts_fan_points(&tf.engine.gas, &r, &fl);
-        return Ok(Outcome { settings: *s, result, ts, curves, ab: None,
-                            fan: Some(FanOutcome { result: r, best, chart, ts_fan }) });
+        return Ok((Outcome { settings: *s, result, ts, curves, ab: None,
+                             fan: Some(FanOutcome { result: r, best, chart, ts_fan }) }, tf.engine.gas));
     }
     if s.afterburner {
         let e = build_afterburning_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.ab());
@@ -547,13 +555,13 @@ pub fn run(s: &Settings) -> Result<Outcome, DoesNotRun> {
         let curves = ts_curves(gas, &result, &ts);
         let curve = ts_afterburner_leg(gas, &result, &ts);
         let ab = AbOutcome { detail: lit.detail, dry, none, a8_ratio, curve };
-        return Ok(Outcome { settings: *s, result, ts, curves, ab: Some(ab), fan: None });
+        return Ok((Outcome { settings: *s, result, ts, curves, ab: Some(ab), fan: None }, e.engine.gas));
     }
     let engine = build_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses());
     let result = engine.run(&s.flight(), s.mdot);
     let ts = ts_points(&engine.gas, &result, &s.flight());
     let curves = ts_curves(&engine.gas, &result, &ts);
-    Ok(Outcome { settings: *s, result, ts, curves, ab: None, fan: None })
+    Ok((Outcome { settings: *s, result, ts, curves, ab: None, fan: None }, engine.gas))
 }
 
 /// Entropy at each station for the T–s diagram, ON THE RUN'S OWN GAS and from the run's OWN

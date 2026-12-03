@@ -1,6 +1,6 @@
 ---
 name: engine-changes-reach-cutaway
-description: "User 2026-11-25: every engine hardware modification (turbofan, afterburner, …) must also be drawn on the sandbox's Engine view (the cutaway); fan + afterburner are owed as roadmap task A11"
+description: "User 2026-11-25: every engine hardware modification (turbofan, afterburner, …) must also be drawn on the sandbox's Engine view (the cutaway); the fan + afterburner debt was paid by A11 on 2026-12-03"
 metadata:
   node_type: memory
   type: feedback
@@ -17,5 +17,6 @@ wrong one.
 user treats as debt, not a boundary.
 
 **How to apply:** put a cutaway step in every hardware rung's own plan from the start. The rule lives at the top
-of `docs/plans/roadmap.md`; the owed debt is its task A11 (fan + afterburner). Related: [[a9-engine-view]],
+of `docs/plans/roadmap.md`; the debt it found (fan + afterburner) was paid by task A11, 2026-12-03
+([[a11-engine-view-fan-afterburner]]). Related: [[a9-engine-view]],
 [[roadmap-and-standing-engine]].

@@ -1143,8 +1143,11 @@ try {
   const opening = first.settings;
   const natFor = (op, d, ideal = false) => {
     const want = { ...opening, ...d };
+    // Roadmap A11: the fan's and the afterburner's knobs are in the key too (the reply carries them only off their
+    // defaults, so an absent one is the default on both sides).
     const hit = natLines.find(([q]) => q.op === op && !!q.ideal === ideal && q.settings.gas === want.gas && q.settings.nozzle === want.nozzle
-      && ['pi_c', 'mdot', 'M0', 'Tt4', 'T0', 'p0'].every(k => q.settings[k] === want[k]));
+      && ['pi_c', 'mdot', 'M0', 'Tt4', 'T0', 'p0', 'alpha', 'pi_f', 'Tt7'].every(k => (q.settings[k] ?? null) === (want[k] ?? null))
+      && (q.settings.afterburner ?? 0) === (want.afterburner ?? 0));
     return hit ? hit[1] : null;
   };
   const rel = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
@@ -1184,10 +1187,56 @@ try {
   const engRfNote = await ev(`[document.getElementById('eng-note').hidden, document.getElementById('eng-note').textContent]`);
   check('a_flame_the_model_cannot_make_leaves_the_engine_drawn_without_it',
         engRf.state === 'ran' && engRf.flame.t === null && engRf.drawn.flameT === null && engRfNote[0] === false && engRfNote[1].length > 40, JSON.stringify([engRf.state, engRf.flame, engRfNote]));
-  // A turbofan is not drawn: the panel says so in words.
-  const rt = await ev(`window.sandbox.engine({alpha: 1})`, 60000);
+  // Roadmap A11: two turbofans and two lit afterburners (turbojet::sandbox_cutaway::fan_check_designs / ab_check_designs —
+  // the same designs). Each is drawn as the model computes it: the fan's rows, its shaft's turn rate, its size over the
+  // core's, the share of parcels around the core (to one parcel), the bypass air's temperatures and speeds; the
+  // afterburner's exit temperature and the nozzle throat's radius. tests/sandbox_cutaway.rs measures that each pair moves
+  // every one of those; here the DRAWN values must move too.
+  const fanDesigns = [{ alpha: 1 }, { alpha: 6, pi_f: 2.2, pi_c: 25, mdot: 60, M0: 0.6, Tt4: 1650 }];
+  const abDesigns = [{ afterburner: 1 }, { afterburner: 1, Tt7: 1800, nozzle: 'convergent', M0: 1.6 }];
+  const fanSeen = [], abSeen = [];
+  for (const [kind, list, seen] of [['fan', fanDesigns, fanSeen], ['ab', abDesigns, abSeen]]) {
+    for (const [i, d] of list.entries()) {
+      const r = await ev(`window.sandbox.engine(${JSON.stringify(d)})`, 60000);
+      const nat = natFor('cutaway', d), natF = natFor('cutaway_flame', d);
+      const e = r.state !== 'ran' ? `state ${r.state}` : !nat || !natF ? 'no native line' : close(r.cut, nat);
+      const c = r.cut, dr = r.drawn, st = l => c && c.run.stations.find(x => x.label === l);
+      const tiles = await ev(`document.getElementById('eng-readouts').children.length`);
+      const conv = c && c.run.settings.nozzle === 'convergent';
+      const off = !dr || !c ? ['no drawing'] : [['rows', dr.rows === c.compressor.stages], ['turn rate', rel(dr.rps * 60 * dr.slow, c.compressor.rpm)],
+        ['throat', conv ? dr.throatT === null : rel(dr.throatT, c.throat.t)], ['v9', rel(dr.speeds.v9, c.speeds.v9)],
+        ['tiles', tiles === c.run.stations.length],
+        ...(kind === 'fan' ? [
+          ['stations', JSON.stringify(dr.stations) === '["0","2","13","3","19","4","5","9"]'],
+          ['fan rows', dr.fan.rows === c.fan.stages], ['fan turn rate', rel(dr.fan.rps * 60 * dr.slow, c.fan.rpm)],
+          ['fan size', rel(dr.fan.ratio, c.fan.radius_ratio)],
+          ['share', Math.abs(dr.fan.share - c.fan.bypass_share) <= 0.5 / dr.fan.parcels + 1e-12],
+          ['Tt13', rel(dr.fan.T13, st('13').Tt)], ['fan throat', rel(dr.fan.throatT, c.fan.throat.t)],
+          ['T19', rel(dr.fan.T19, c.run.fan.T19)], ['fan vx', rel(dr.fan.vx, c.fan.vx)], ['V19', rel(dr.fan.v19, c.run.fan.V19)],
+          ['core vx', rel(dr.speeds.vx, c.speeds.vx)]] : [
+          ['stations', JSON.stringify(dr.stations) === '["0","2","3","4","5","7","9"]'],
+          ['Tt7', rel(dr.ab.T7, st('7').Tt)], ['nozzle size', rel(dr.ab.scale, c.ab_throat_scale)]])
+      ].filter(([, ok]) => !ok).map(([k]) => k);
+      check(`the_engine_draws_${kind}_check_design_${i}_as_the_model_computes_it`, !e && off.length === 0,
+            `${e || ''} off: ${JSON.stringify(off)} drawn ${JSON.stringify(dr)} reply ${JSON.stringify([c?.fan, c?.ab_throat_scale, c?.throat])}`);
+      seen.push(dr);
+      // The crowded case (a big fan over the π_c 25 core, labels 13 and 19 beside 2 and 3) and the lit engine: look at both.
+      if (process.env.SANDBOX_SHOTS && kind === 'fan' && i === 1) { await shot('engine-fan-crowded'); await shot('engine-fan-phone', 390); }
+      if (process.env.SANDBOX_SHOTS && kind === 'ab' && i === 0) { await shot('engine-afterburner'); await shot('engine-afterburner-phone', 390); }
+    }
+  }
+  const fanMoves = ['rows', 'rps', 'ratio', 'share', 'T13', 'throatT', 'T19', 'vx', 'v19']
+    .filter(k => new Set(fanSeen.map(x => x && x.fan && x.fan[k])).size < 2);
+  const abMoves = ['T7', 'scale'].filter(k => new Set(abSeen.map(x => x && x.ab && x.ab[k])).size < 2);
+  check('the_fan_and_afterburner_check_designs_move_every_drawn_number', fanMoves.length === 0 && abMoves.length === 0,
+        JSON.stringify([fanMoves, abMoves]));
+  if (process.env.SANDBOX_SHOTS) { await ev(`window.sandbox.engine({alpha: 12, pi_f: 1.5})`, 60000); await shot('engine-fan-high-bypass'); }
+  // A fan WITH the afterburner is not modelled: the Design run's own refusal, in its words, and nothing drawn.
+  const rt = await ev(`window.sandbox.engine({alpha: 1, afterburner: 1})`, 60000);
   const rtText = await ev(`document.getElementById('bad-plain').textContent`);
-  check('a_turbofan_is_refused_in_words', rt.state === 'does-not-run' && /plain turbojet/.test(rtText), JSON.stringify([rt.state, rtText]));
+  const rtNat = natFor('cutaway', { alpha: 1, afterburner: 1 });
+  check('a_fan_with_the_afterburner_is_the_models_refusal', rt.state === 'does-not-run' && !!rtNat && rtNat.ok === 0
+        && rtText === rtNat.reason && await ev(`document.getElementById('eng-card').hidden`) === true, JSON.stringify([rt.state, rtText, rtNat]));
   const engBack = await ev(`window.sandbox.engine({})`, 60000);
   check('the_engine_returns_to_the_opening_design', engBack.state === 'ran' && !close(engBack.cut, natFor('cutaway', {})), JSON.stringify(engBack.state));
   await ev(`window.sandbox.design()`);

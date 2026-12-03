@@ -20,22 +20,30 @@
 //!   the annulus `A = π·r_tip²·(1 − h²)`; `N = U_tip / r_tip`. Anchored to NASA Rotor 37
 //!   (`tests/sandbox_cutaway.rs`): its published airflow, tip speed and hub-to-tip ratio through this
 //!   formula bracket its published 17 188.7 rpm between its own tip and hub inlet Mach numbers.
-//! * **The nozzle throat**: the model's sonic throat ([`components::try_sonic_throat`]) on station 9's
-//!   total state when the jet reaches Mach 1 inside the nozzle (`p* ≥ p9`); otherwise the throat is the
-//!   exit and its temperature `T9`.
+//! * **The nozzle throat**: the model's sonic throat ([`components::try_sonic_throat`]) on the run's OWN
+//!   station 9 and the run's own gas ([`sandbox::run_with_gas`] — with the afterburner lit, the lit gas)
+//!   when the jet reaches Mach 1 inside the nozzle (`p* ≥ p9`); otherwise the throat is the exit and its
+//!   temperature `T9`.
+//! * **The fan** (roadmap A11, `docs/plans/a11-cutaway-fan-afterburner-plan.md`; rung 109's turbofan): rung
+//!   85's sizing of the FAN on its own duty (face `Tt2`, work `h(Tt13) − h(Tt2)`), the same continuity for
+//!   `(1+α)·ṁ` at its face, so its own tip radius and shaft speed — a second, slower shaft (the user's choice,
+//!   2026-12-03; the model lumps one turbine, so the page draws which stage drives it). The fan nozzle's throat:
+//!   the cold sonic throat ([`turbofan::try_cold_sonic_throat`]) on station 19, by the same `p* ≥ p19` rule.
+//! * **The lit afterburner** (rung 102): its exit `Tt7` and the lit nozzle throat over the unlit one are the
+//!   design run's own; this module adds the throat RADIUS scale `√(A8 lit / A8 unlit)`.
 //!
 //! The turbine's stage count, all geometry and every colour between the computed points stay DRAWN;
-//! the page lists them as such. A turbofan or a lit afterburner is refused in plain words: the cutaway
-//! draws a plain turbojet.
+//! the page lists them as such.
 
 use crate::blade_speed::{face_props, size, BladeKnobs, Binding, Sizing, SpoolDuty};
 use crate::components::try_sonic_throat;
-use crate::engine::build_turbojet;
 use crate::gas::{f_stoich, hf_fuel_default};
 use crate::jobj;
 use crate::nox::try_primary_aft;
+use crate::gas::Gas;
 use crate::sandbox::{self, outcome_json, DoesNotRun, MapShape, Outcome, Settings};
 use crate::sandbox_burner::{self, BurnerSettings};
+use crate::turbofan::try_cold_sonic_throat;
 use crate::visuals::Json;
 
 /// The turbine's stage count as DRAWN: no rung sizes a turbine stage.
@@ -43,9 +51,14 @@ pub const TURBINE_STAGES_DRAWN: usize = 2;
 
 /// The design with every efficiency and every pressure recovery at 1, on the same gas: the view's
 /// "ideal" case. (Rung 1's ideal cycle is also a frozen perfect gas; this one keeps the design's gas,
-/// and the inlet keeps its shock loss above Mach 1, which is no knob.)
+/// and the inlet keeps its shock loss above Mach 1, which is no knob.) With a fan, its two efficiencies
+/// and its duct too; lit, the afterburner's efficiency and its holders' loss — the heat-addition loss
+/// stays, as physics, not a knob. Only when that part is on, so a turbojet's ideal twin is unchanged.
 pub fn ideal(s: &Settings) -> Settings {
-    Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0, pi_n: 1.0, ..*s }
+    let mut i = Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0, pi_n: 1.0, ..*s };
+    if s.alpha > 0.0 { i.eta_f = 1.0; i.e_f = 1.0; i.pi_fn = 1.0; }
+    if s.afterburner { i.eta_ab = 1.0; i.pi_fh = 1.0; }
+    i
 }
 
 /// Mass-flow parameter `ṁ·√Tt/(A·pt) = M·√(γ/R)·(1 + (γ−1)/2·M²)^(−(γ+1)/(2(γ−1)))`, perfect gas at the face.
@@ -80,10 +93,21 @@ pub struct Throat {
     pub t: f64,
 }
 
+/// The fan as sized (a turbofan only): rung 85 on its own duty, continuity for all the air at its face.
+pub struct FanDrawn {
+    pub sizing: Sizing,
+    pub vx: f64,
+    pub r_tip: f64,
+    pub rpm: f64,
+    /// The fan nozzle's throat (cold air).
+    pub throat: Throat,
+}
+
 pub struct CutawayOutcome {
     pub run: Outcome,
     pub compressor: Compressor,
     pub throat: Throat,
+    pub fan: Option<FanDrawn>,
 }
 
 /// The compressor's duty, read off the run: face `Tt2`, work `h(Tt3) − h(Tt2)` on the run's gas, `γ, cp` at the face,
@@ -119,34 +143,54 @@ pub fn flame(s: &Settings) -> Result<f64, String> {
     })
 }
 
-/// The throat: sonic inside the nozzle when the sonic pressure is at or above the exit's. On the run's own engine
-/// gas (an equilibrium gas carries the mixture its burner froze; a fresh one has none).
-pub fn throat(s: &Settings, run: &Outcome) -> Result<Throat, DoesNotRun> {
-    let engine = build_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses());
-    let again = engine.run(&s.flight(), s.mdot);
-    let st9 = again.station("9");
-    debug_assert!(st9 == run.result.station("9"));
-    let (tstar, pstar, _) = try_sonic_throat(&engine.gas, st9.tt, st9.pt, st9.far)
+/// The throat: sonic inside the nozzle when the sonic pressure is at or above the exit's. On the run's OWN station 9 and
+/// the gas the run ended on (an equilibrium gas carries the mixtures its burners froze; a fresh one has none) — so lit,
+/// the lit jet's throat, and with a fan, the fan core's.
+pub fn throat(run: &Outcome, gas: &Gas) -> Result<Throat, DoesNotRun> {
+    let st9 = run.result.station("9");
+    let (tstar, pstar, _) = try_sonic_throat(gas, st9.tt, st9.pt, st9.far)
         .map_err(|e| DoesNotRun(format!("The nozzle's sonic throat could not be found: {}", e.0)))?;
     Ok(if pstar >= run.result.p9 { Throat { choked: true, t: tstar } } else { Throat { choked: false, t: run.result.t9 } })
 }
 
-/// One cutaway: the design run, the compressor, the throat. The flame is its OWN request ([`flame`]): it re-runs the
-/// design on the equilibrium gas, which can fail inside the model where the design's own gas runs (a hot `Tt4` on
-/// another gas) — the page then draws the engine without a flame and says why, instead of drawing nothing.
+/// The fan's duty, read off the run: face `Tt2`, work `h(Tt13) − h(Tt2)` on the run's gas, `γ, cp` at the face, the same
+/// map slope as the compressor's.
+pub fn fan_duty(s: &Settings, run: &Outcome) -> Option<SpoolDuty> {
+    let fs = run.fan.as_ref()?.result.fan.as_ref()?;
+    let gas = s.gas.gas();
+    let tt2 = run.result.station("2").tt;
+    let (gamma, cp) = face_props(&gas, tt2);
+    Some(SpoolDuty { tt: tt2, dh: gas.h_c(fs.s13.tt) - gas.h_c(tt2), l: MapShape::Flow.map().l, gamma, cp })
+}
+
+/// Size the fan and its shaft, and find its nozzle's throat (`None`: no fan). A sizing error is a refusal in words.
+pub fn fan(s: &Settings, run: &Outcome, gas: &Gas) -> Result<Option<FanDrawn>, DoesNotRun> {
+    let (Some(d), Some(fo)) = (fan_duty(s, run), run.fan.as_ref()) else { return Ok(None) };
+    let fs = fo.result.fan.as_ref().expect("a fan duty has a bypass stream");
+    let kn = BladeKnobs::default();
+    let sizing = size(d, kn).map_err(|e| DoesNotRun(format!(
+        "The fan cannot be sized at rung 85's blade settings: {e}. The cutaway cannot draw it.")))?;
+    let st2 = run.result.station("2");
+    let rg = d.cp * (d.gamma - 1.0) / d.gamma;
+    let r_tip = tip_radius((1.0 + fo.result.alpha) * s.mdot, st2.tt, st2.pt, sizing.m_abs, d.gamma, rg, kn.h);
+    let st19 = fs.exit.state;
+    let (tstar, pstar, _) = try_cold_sonic_throat(gas, st19.tt, st19.pt)
+        .map_err(|e| DoesNotRun(format!("The fan nozzle's sonic throat could not be found: {}", e.0)))?;
+    let throat = if pstar >= fs.exit.p9 { Throat { choked: true, t: tstar } } else { Throat { choked: false, t: fs.exit.t9 } };
+    Ok(Some(FanDrawn { vx: kn.phi_d * sizing.u_m, r_tip, rpm: rpm(sizing.u_tip, r_tip), sizing, throat }))
+}
+
+/// One cutaway: the design run, the compressor, the throat, and with a fan the fan. The flame is its OWN request
+/// ([`flame`]): it re-runs the design on the equilibrium gas, which can fail inside the model where the design's own
+/// gas runs (a hot `Tt4` on another gas) — the page then draws the engine without a flame and says why, instead of
+/// drawing nothing. The flame is the turbojet core's: a fan joins at the turbine, so stations 0–4 are the turbojet's
+/// (`tests/sandbox_cutaway.rs`); the afterburner is behind it.
 pub fn cutaway(s: &Settings) -> Result<CutawayOutcome, DoesNotRun> {
-    if s.alpha > 0.0 {
-        return Err(DoesNotRun("The cutaway draws a plain turbojet. Set the bypass ratio to 0 to see this design drawn \
-                               (the Design view shows the turbofan's numbers).".into()));
-    }
-    if s.afterburner {
-        return Err(DoesNotRun("The cutaway draws a plain turbojet. Switch the afterburner off to see this design drawn \
-                               (the Design view shows the lit engine's numbers).".into()));
-    }
-    let run = sandbox::run(s)?;
+    let (run, gas) = sandbox::run_with_gas(s)?;
     let compressor = compressor(s, &run)?;
-    let throat = throat(s, &run)?;
-    Ok(CutawayOutcome { run, compressor, throat })
+    let throat = throat(&run, &gas)?;
+    let fan = fan(s, &run, &gas)?;
+    Ok(CutawayOutcome { run, compressor, throat, fan })
 }
 
 fn fin(x: f64, what: &str) -> Result<Json, DoesNotRun> {
@@ -156,7 +200,7 @@ fn fin(x: f64, what: &str) -> Result<Json, DoesNotRun> {
 pub fn cutaway_json(o: &CutawayOutcome) -> Result<Json, DoesNotRun> {
     let c = &o.compressor;
     let z = &c.sizing;
-    Ok(jobj! {
+    let mut j = jobj! {
         "ok" => Json::Int(1),
         "run" => outcome_json(&o.run)?,
         "compressor" => jobj! {
@@ -170,7 +214,25 @@ pub fn cutaway_json(o: &CutawayOutcome) -> Result<Json, DoesNotRun> {
         "throat" => jobj! { "choked" => Json::Int(o.throat.choked as i64), "t" => fin(o.throat.t, "throat temperature")? },
         "speeds" => jobj! { "v0" => fin(o.run.result.v0, "flight speed")?, "vx" => fin(c.vx, "axial speed")?,
                             "v9" => fin(o.run.result.v9, "jet speed")? },
-    })
+    };
+    let Json::Obj(kv) = &mut j else { unreachable!() };
+    if let Some(f) = &o.fan {
+        let z = &f.sizing;
+        kv.push(("fan".into(), jobj! {
+            "stages" => Json::Int(z.k as i64), "k_star" => fin(z.k_star, "fan stage count")?,
+            "u_m" => fin(z.u_m, "fan blade speed")?, "u_tip" => fin(z.u_tip, "fan tip speed")?,
+            "vx" => fin(f.vx, "fan axial speed")?, "m_abs" => fin(z.m_abs, "fan face Mach")?,
+            "h" => z.knobs.h, "r_tip" => fin(f.r_tip, "fan tip radius")?, "rpm" => fin(f.rpm, "fan shaft speed")?,
+            "binding" => match z.binding { Binding::Airflow => "airflow", Binding::Strength => "strength" },
+            "radius_ratio" => fin(f.r_tip / c.r_tip, "fan size")?,
+            "bypass_share" => fin(o.run.fan.as_ref().map_or(0.0, |fo| fo.result.alpha / (1.0 + fo.result.alpha)), "bypass share")?,
+            "throat" => jobj! { "choked" => Json::Int(f.throat.choked as i64), "t" => fin(f.throat.t, "fan throat temperature")? },
+        }));
+    }
+    if let Some(ab) = &o.run.ab {
+        kv.push(("ab_throat_scale".into(), fin(ab.a8_ratio.sqrt(), "nozzle throat scale")?));
+    }
+    Ok(j)
 }
 
 fn refusal(m: &str) -> Json { jobj! { "ok" => Json::Int(0), "reason" => m } }
@@ -182,10 +244,25 @@ pub fn check_designs() -> Vec<Settings> {
     vec![d, Settings { pi_c: 25.0, mdot: 60.0, m0: 0.6, ..d }, Settings { pi_c: 4.0, mdot: 5.0, m0: 1.6, tt4: 1300.0, ..d }]
 }
 
+/// The turbofans the gates draw (roadmap A11): two that move every fan number — its stages, size, speed, the share of
+/// air around the core, the bypass temperatures, its jet and its throat — the second also the crowded π_c 25 core.
+pub fn fan_check_designs() -> Vec<Settings> {
+    let d = Settings::defaults();
+    vec![Settings { alpha: 1.0, ..d }, Settings { alpha: 6.0, pi_f: 2.2, pi_c: 25.0, mdot: 60.0, m0: 0.6, tt4: 1650.0, ..d }]
+}
+
+/// The lit afterburners the gates draw: two that move its exit temperature, the nozzle's size and the throat.
+pub fn ab_check_designs() -> Vec<Settings> {
+    let d = Settings::defaults();
+    vec![Settings { afterburner: true, ..d },
+         Settings { afterburner: true, tt7: 1800.0, nozzle: sandbox::NozzleMode::Convergent, m0: 1.6, ..d }]
+}
+
 /// The *Engine* view's requests for the browser check, appended LAST in [`crate::sandbox::check_requests`] (every
 /// earlier request keeps its number): the page's opening pair, each check design real and ideal with its flame, every
-/// gas and nozzle at the opening design, standing still, and the refusals — a turbofan, the afterburner, a flame past
-/// the model's search.
+/// gas and nozzle at the opening design, standing still, and the refusals — a fan WITH the afterburner (the Design run's
+/// own words), a flame past the model's search; then (roadmap A11) each fan and afterburner check design, real and
+/// ideal, with its flame.
 pub fn check_requests() -> Vec<String> {
     let req = |op: &str, s: &Settings, ideal: bool| {
         let mut j = jobj! { "op" => op, "settings" => s.to_json() };
@@ -206,9 +283,14 @@ pub fn check_requests() -> Vec<String> {
         }
     }
     out.push(req("cutaway", &Settings { m0: 0.0, ..d }, false));
-    out.push(req("cutaway", &Settings { alpha: 1.0, ..d }, false));
-    out.push(req("cutaway", &Settings { afterburner: true, ..d }, false));
+    out.push(req("cutaway", &Settings { alpha: 1.0, afterburner: true, ..d }, false));
     out.push(req("cutaway_flame", &Settings { pi_c: 60.0, m0: 3.0, tt4: 2400.0, ..d }, false));
+    for s in fan_check_designs().into_iter().chain(ab_check_designs()) {
+        for ideal in [false, true] {
+            out.push(req("cutaway", &s, ideal));
+            out.push(req("cutaway_flame", &s, ideal));
+        }
+    }
     out
 }
 

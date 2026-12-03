@@ -2,12 +2,15 @@
 //! Plan: `docs/plans/a9-cutaway-view-plan.md`.
 
 use std::panic::{catch_unwind, set_hook, AssertUnwindSafe};
+use turbojet::afterburner::{build_afterburning_turbojet, AbMode};
 use turbojet::blade_speed::{face_props, size, BladeKnobs, SpoolDuty};
 use turbojet::components::try_sonic_throat;
 use turbojet::engine::build_turbojet;
 use turbojet::sandbox::{self, check_grid, GasModel, MapShape, NozzleMode, Settings};
 use turbojet::sandbox_burner::{self, BurnerSettings};
-use turbojet::sandbox_cutaway::{self as cut, check_designs, cutaway, flame, mfp, rpm, tip_radius};
+use turbojet::sandbox_cutaway::{self as cut, ab_check_designs, check_designs, cutaway, fan_check_designs, flame, mfp, rpm,
+                                tip_radius};
+use turbojet::turbofan::{build_turbofan, try_cold_sonic_throat};
 use turbojet::visuals::Json;
 
 fn ask(req: String) -> Json { Json::parse(&sandbox::call(&req)) }
@@ -18,12 +21,38 @@ fn num(j: &Json, path: &[&str]) -> f64 {
 }
 fn req(op: &str, s: &Settings) -> String { format!("{{\"op\":\"{op}\",\"settings\":{}}}", s.to_json().dump_compact()) }
 
-/// Every design that runs, from the grid the browser check uses plus the gates' own.
+/// Every design that runs, from the grid the browser check uses plus the gates' own — the turbojets.
 fn designs() -> Vec<Settings> {
     let mut d = check_designs();
     d.extend(check_grid());
-    d.retain(|s| sandbox::precheck(s).is_ok());
+    d.retain(|s| sandbox::precheck(s).is_ok() && s.alpha == 0.0 && !s.afterburner);
     d
+}
+
+/// Turbofans on every gas and nozzle, and across bypass ratio and fan pressure ratio (roadmap A11).
+fn fan_designs() -> Vec<Settings> {
+    let d = Settings::defaults();
+    let mut out = fan_check_designs();
+    for g in GasModel::ALL {
+        for n in NozzleMode::ALL { out.push(Settings { gas: g, nozzle: n, alpha: 2.0, p_exit: 0.9 * d.p0, ..d }); }
+    }
+    for (alpha, pi_f) in [(0.3, 1.3), (1.0, 2.5), (5.0, 1.6), (10.0, 1.5), (0.5, 4.0)] {
+        out.push(Settings { alpha, pi_f, ..d });
+    }
+    out.retain(|s| sandbox::run(s).is_ok());
+    out
+}
+
+/// Lit afterburners on every gas and nozzle, and across its exit temperature.
+fn ab_designs() -> Vec<Settings> {
+    let d = Settings { afterburner: true, ..Settings::defaults() };
+    let mut out = ab_check_designs();
+    for g in GasModel::ALL {
+        for n in NozzleMode::ALL { out.push(Settings { gas: g, nozzle: n, p_exit: 0.9 * d.p0, ..d }); }
+    }
+    for tt7 in [1600.0, 1900.0, 2200.0] { out.push(Settings { tt7, ..d }); }
+    out.retain(|s| sandbox::run(s).is_ok());
+    out
 }
 
 /// Every number the `cutaway` reply carries is the model's own, called here directly: the run is the Design view's
@@ -91,24 +120,159 @@ fn a_flame_past_the_search_is_refused_in_words() {
     assert_eq!(num(&ask(req("cutaway", &s)), &["ok"]), 1.0);
 }
 
-/// A turbofan and a lit afterburner are refused in words: the cutaway draws a plain turbojet.
+/// Roadmap A11: a turbofan and a lit afterburner are drawn. The only refusal left is the Design run's own: a fan WITH
+/// the afterburner, which the model does not have (rung 109) — the same words, not the cutaway's.
 #[test]
-fn a_turbofan_and_an_afterburner_are_refused_in_words() {
+fn a_turbofan_and_an_afterburner_are_drawn_and_both_together_is_the_models_refusal() {
     for s in [Settings { alpha: 1.0, ..Settings::defaults() }, Settings { afterburner: true, ..Settings::defaults() }] {
-        let r = ask(req("cutaway", &s));
-        assert_eq!(num(&r, &["ok"]), 0.0);
-        assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("plain turbojet")), "{}", r.dump_compact());
+        assert_eq!(num(&ask(req("cutaway", &s)), &["ok"]), 1.0, "{:?}", s.to_json().dump_compact());
+    }
+    let both = Settings { alpha: 1.0, afterburner: true, ..Settings::defaults() };
+    let r = ask(req("cutaway", &both));
+    assert_eq!(num(&r, &["ok"]), 0.0);
+    let words = sandbox::run(&both).err().expect("the Design run refuses a fan with the afterburner").0;
+    assert!(matches!(r.get("reason"), Some(Json::Str(m)) if *m == words), "{}", r.dump_compact());
+}
+
+/// A fan joins at the turbine: the turbofan's stations 0–4 are the turbojet's, bit for bit, on every gas — so the
+/// front-zone flame (the Burner view's run of the turbojet core) is the turbofan's too.
+#[test]
+fn a_fan_leaves_the_core_to_the_burner_exit_untouched() {
+    for s in fan_designs() {
+        let fan = sandbox::run(&s).unwrap();
+        let jet = sandbox::run(&Settings { alpha: 0.0, ..s }).unwrap();
+        for l in ["0", "2", "3", "4"] {
+            assert!(fan.result.station(l) == jet.result.station(l), "station {l} moved: {:?}", s.to_json().dump_compact());
+        }
+        assert_eq!(num(&ask(req("cutaway_flame", &s)), &["t"]), num(&ask(req("cutaway_flame", &Settings { alpha: 0.0, ..s })), &["t"]));
     }
 }
 
-/// "Ideal" is the same design with every efficiency and pressure recovery at 1.
+/// The nozzle throat is the run's OWN: lit, the lit jet's on the lit gas; with a fan, the fan core's. Checked against an
+/// engine built here — rung 102's and rung 109's builders, run here — not against the cutaway's own path. (Until A11
+/// the throat rebuilt a plain turbojet, which on these designs gives a different number: asserted too, so this test
+/// cannot pass on the old code.)
+#[test]
+fn the_throat_is_the_lit_jets_and_the_fan_cores() {
+    for s in ab_designs() {
+        let e = build_afterburning_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.ab());
+        let lit = e.try_continue(&e.run_core(&s.flight(), s.mdot), AbMode::Lit).unwrap();
+        let st9 = lit.station("9");
+        let (tstar, pstar, _) = try_sonic_throat(&e.engine.gas, st9.tt, st9.pt, st9.far).unwrap();
+        let r = ask(req("cutaway", &s));
+        let choked = num(&r, &["throat", "choked"]) == 1.0;
+        assert_eq!(choked, pstar >= lit.p9);
+        let want = if choked { tstar } else { lit.t9 };
+        assert_eq!(num(&r, &["throat", "t"]), want, "{:?}", s.to_json().dump_compact());
+        let plain = num(&ask(req("cutaway", &Settings { afterburner: false, ..s })), &["throat", "t"]);
+        assert!((want - plain).abs() > 50.0, "lit {want} vs unlit {plain}");
+        assert_eq!(num(&r, &["ab_throat_scale"]), num(&r, &["run", "afterburner", "a8_ratio"]).sqrt());
+    }
+    for s in fan_designs() {
+        let tf = build_turbofan(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.fan());
+        let o = tf.try_run(&s.flight(), s.mdot).unwrap();
+        let st9 = o.core.station("9");
+        let (tstar, pstar, _) = try_sonic_throat(&tf.engine.gas, st9.tt, st9.pt, st9.far).unwrap();
+        let r = ask(req("cutaway", &s));
+        let choked = num(&r, &["throat", "choked"]) == 1.0;
+        assert_eq!(choked, pstar >= o.core.p9);
+        assert_eq!(num(&r, &["throat", "t"]), if choked { tstar } else { o.core.t9 }, "{:?}", s.to_json().dump_compact());
+    }
+}
+
+/// Every fan number in the reply is the model's own: rung 85's `size` on a fan duty built here from the turbofan's own
+/// run, continuity for all the air at the fan face, its shaft speed, the share around the core, the cold sonic throat
+/// on station 19. The core compressor is the turbojet core's (stations 2, 3 unmoved).
+#[test]
+fn every_fan_number_is_the_models_own() {
+    for s in fan_designs() {
+        let tf = build_turbofan(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.fan());
+        let o = tf.try_run(&s.flight(), s.mdot).unwrap();
+        let fs = o.fan.as_ref().unwrap();
+        let gas = &tf.engine.gas;
+        let st2 = o.core.station("2");
+        let (gamma, cp) = face_props(gas, st2.tt);
+        let duty = SpoolDuty { tt: st2.tt, dh: gas.h_c(fs.s13.tt) - gas.h_c(st2.tt), l: MapShape::Flow.map().l, gamma, cp };
+        let kn = BladeKnobs::default();
+        let z = size(duty, kn).unwrap();
+        let r = ask(req("cutaway", &s));
+        assert_eq!(num(&r, &["ok"]), 1.0, "{}", r.dump_compact());
+        assert_eq!(num(&r, &["fan", "stages"]), z.k as f64);
+        for (k, v) in [("u_m", z.u_m), ("u_tip", z.u_tip), ("m_abs", z.m_abs), ("k_star", z.k_star), ("vx", kn.phi_d * z.u_m)] {
+            assert_eq!(num(&r, &["fan", k]), v, "{k}");
+        }
+        let (h, r_fan) = (num(&r, &["fan", "h"]), num(&r, &["fan", "r_tip"]));
+        let area = std::f64::consts::PI * r_fan * r_fan * (1.0 - h * h);
+        let passed = area * st2.pt * mfp(z.m_abs, gamma, cp * (gamma - 1.0) / gamma) / st2.tt.sqrt();
+        assert!((passed / ((1.0 + s.alpha) * s.mdot) - 1.0).abs() < 1e-12, "fan continuity: {passed}");
+        let n = z.u_tip / r_fan * 60.0 / (2.0 * std::f64::consts::PI);
+        assert!((num(&r, &["fan", "rpm"]) / n - 1.0).abs() < 1e-12);
+        assert_eq!(num(&r, &["fan", "radius_ratio"]), r_fan / num(&r, &["compressor", "r_tip"]));
+        assert_eq!(num(&r, &["fan", "bypass_share"]), s.alpha / (1.0 + s.alpha));
+        let st19 = fs.exit.state;
+        let (tstar, pstar, _) = try_cold_sonic_throat(gas, st19.tt, st19.pt).unwrap();
+        let choked = num(&r, &["fan", "throat", "choked"]) == 1.0;
+        assert_eq!(choked, pstar >= fs.exit.p9);
+        assert_eq!(num(&r, &["fan", "throat", "t"]), if choked { tstar } else { fs.exit.t9 });
+        // The core compressor is the turbojet core's.
+        let jet = ask(req("cutaway", &Settings { alpha: 0.0, ..s }));
+        assert_eq!(r.get("compressor").unwrap().dump_compact(), jet.get("compressor").unwrap().dump_compact());
+        // The fan turns slower than the core: a second shaft (the page says so).
+        assert!(num(&r, &["fan", "rpm"]) < num(&r, &["compressor", "rpm"]), "{:?}", s.to_json().dump_compact());
+    }
+}
+
+/// The fan is sized at the core compressor's default blade settings (rung 85's), including its hub-to-tip ratio 0.5.
+/// Real fans run about 0.3–0.4. MEASURED here, for the page's sentence: at hub-to-tip 0.35 the fan is always narrower
+/// (2.1–7.5 % over these designs), but its speed moves EITHER way (−1.7 % to +20.2 %): rung 85 re-picks the blade speed
+/// with the hub (its tip-to-mean ratio and airflow wall both move). The page quotes "2–8 % narrower" and "from 2 %
+/// slower to 20 % faster"; the bounds below hold those words.
+#[test]
+fn a_fan_hub_would_make_the_fan_narrower_and_faster_by_a_measured_amount() {
+    let mut lo = (f64::MAX, f64::MAX);
+    let mut hi = (0.0f64, 0.0f64);
+    for s in fan_designs() {
+        let o = sandbox::run(&s).unwrap();
+        let fs = o.fan.as_ref().unwrap().result.fan.as_ref().unwrap();
+        let gas = s.gas.gas();
+        let st2 = o.result.station("2");
+        let (gamma, cp) = face_props(&gas, st2.tt);
+        let duty = SpoolDuty { tt: st2.tt, dh: gas.h_c(fs.s13.tt) - gas.h_c(st2.tt), l: MapShape::Flow.map().l, gamma, cp };
+        let rg = cp * (gamma - 1.0) / gamma;
+        let at = |h: f64| {
+            let kn = BladeKnobs { h, ..BladeKnobs::default() };
+            let z = size(duty, kn).unwrap();
+            let r = tip_radius((1.0 + s.alpha) * s.mdot, st2.tt, st2.pt, z.m_abs, gamma, rg, h);
+            (r, rpm(z.u_tip, r))
+        };
+        let (d, f) = (at(BladeKnobs::default().h), at(0.35));
+        let (narrow, faster) = (1.0 - f.0 / d.0, f.1 / d.1 - 1.0);
+        lo = (lo.0.min(narrow), lo.1.min(faster));
+        hi = (hi.0.max(narrow), hi.1.max(faster));
+    }
+    println!("hub-to-tip 0.35 instead of 0.5: tip radius {:.1}–{:.1} % smaller, shaft {:.1}–{:.1} % faster",
+             100.0 * lo.0, 100.0 * hi.0, 100.0 * lo.1, 100.0 * hi.1);
+    assert!(lo.0 > 0.02 && hi.0 < 0.08, "the page says 2–8 % narrower: {lo:?} {hi:?}");
+    assert!(lo.1 > -0.02 && hi.1 < 0.205 && lo.1 < 0.0 && hi.1 > 0.0, "the page says from 2 % slower to 20 % faster: {lo:?} {hi:?}");
+}
+
+/// "Ideal" is the same design with every efficiency and pressure recovery at 1 — with a fan, its efficiencies and duct
+/// too; lit, the afterburner's efficiency and holder loss. A turbojet's twin leaves those (unused) knobs alone.
 #[test]
 fn ideal_is_every_loss_knob_at_one() {
-    for s in check_designs() {
-        let i = Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0,
-                           pi_n: 1.0, ..s };
+    for s in check_designs().into_iter().chain(fan_check_designs()).chain(ab_check_designs()) {
+        let mut i = Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0,
+                               pi_n: 1.0, ..s };
+        if s.alpha > 0.0 { i.eta_f = 1.0; i.e_f = 1.0; i.pi_fn = 1.0; }
+        if s.afterburner { i.eta_ab = 1.0; i.pi_fh = 1.0; }
         let r = ask(format!("{{\"op\":\"cutaway\",\"settings\":{},\"ideal\":1}}", s.to_json().dump_compact()));
+        assert_eq!(num(&r, &["ok"]), 1.0, "{}", r.dump_compact());
         assert_eq!(r.dump_compact(), sandbox::call(&req("cutaway", &i)));
+        if s.alpha == 0.0 && !s.afterburner {
+            assert_eq!(cut::ideal(&s).to_json().dump_compact(),
+                       Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0,
+                                  pi_n: 1.0, ..s }.to_json().dump_compact());
+        }
     }
 }
 
@@ -125,6 +289,27 @@ fn the_check_designs_move_every_computed_number() {
         let distinct = vals.iter().any(|&v| vals.iter().any(|&w| (v - w).abs() > 1e-6 * v.abs().max(1.0)));
         assert!(distinct, "{p:?} is the same on every check design: {vals:?}");
     }
+    // Roadmap A11: the two fan designs move every fan number the page draws, the two lit ones every afterburner number.
+    let station = |r: &Json, l: &str, k: &str| {
+        let Some(Json::List(st)) = r.get("run").and_then(|x| x.get("stations")) else { panic!("no stations") };
+        let s = st.iter().find(|x| matches!(x.get("label"), Some(Json::Str(m)) if m == l)).unwrap_or_else(|| panic!("no station {l}"));
+        num(s, &[k])
+    };
+    let moves = |replies: &[Json], f: &dyn Fn(&Json) -> f64, what: &str| {
+        let v: Vec<f64> = replies.iter().map(f).collect();
+        assert!(v.iter().any(|&a| v.iter().any(|&b| (a - b).abs() > 1e-6 * a.abs().max(1.0))), "{what} does not move: {v:?}");
+    };
+    let fans: Vec<Json> = fan_check_designs().iter().map(|s| ask(req("cutaway", s))).collect();
+    for p in [["fan", "stages"], ["fan", "rpm"], ["fan", "radius_ratio"], ["fan", "bypass_share"], ["fan", "vx"]] {
+        moves(&fans, &|r| num(r, &p), &format!("{p:?}"));
+    }
+    moves(&fans, &|r| num(r, &["fan", "throat", "t"]), "the fan throat");
+    moves(&fans, &|r| num(r, &["run", "fan", "V19"]), "V19");
+    moves(&fans, &|r| station(r, "13", "Tt"), "Tt13");
+    let abs: Vec<Json> = ab_check_designs().iter().map(|s| ask(req("cutaway", s))).collect();
+    moves(&abs, &|r| station(r, "7", "Tt"), "Tt7");
+    moves(&abs, &|r| num(r, &["ab_throat_scale"]), "the nozzle's size");
+    moves(&abs, &|r| num(r, &["throat", "t"]), "the lit throat");
 }
 
 /// THE ANCHOR for the shaft speed (rung 85 never names a radius): NASA TP 1659's Rotor 37 (Table I / II(a), as recorded
@@ -176,6 +361,19 @@ fn survey_designs() -> Vec<Settings> {
         }
         for n in NozzleMode::ALL {
             designs.push(Settings { gas: g, nozzle: n, ..Settings::defaults() });
+        }
+        // Roadmap A11: turbofans and lit afterburners across their knobs, on every gas.
+        for &pi_c in &[4.0, 10.0, 25.0, 40.0] {
+            for &tt4 in &[1200.0, 1500.0, 1800.0] {
+                for &m0 in &[0.0, 0.85, 2.0] {
+                    for &(alpha, pi_f) in &[(0.5, 1.3), (2.0, 1.8), (6.0, 1.6), (12.0, 1.4), (1.0, 3.5)] {
+                        designs.push(Settings { gas: g, pi_c, tt4, m0, alpha, pi_f, ..Settings::defaults() });
+                    }
+                    for &tt7 in &[1400.0, 2000.0, 2400.0] {
+                        designs.push(Settings { gas: g, pi_c, tt4, m0, afterburner: true, tt7, ..Settings::defaults() });
+                    }
+                }
+            }
         }
     }
     designs

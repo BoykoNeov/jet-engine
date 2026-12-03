@@ -21,8 +21,8 @@ Rules that apply to every task here (they are the project's own, from `CLAUDE.md
   nozzle, a new stage — is not done until the sandbox's **Engine** view draws it, from the model's numbers,
   with the drawn-not-computed list and the gates of `docs/plans/a9-cutaway-view-plan.md` § 6 extended to the
   new part (user, 2026-11-25). Until then the view must say in words that it cannot draw that engine, never
-  draw a wrong one. Plan the cutaway step in the task's own plan, not as an afterthought. Debt already owed:
-  task A11.
+  draw a wrong one. Plan the cutaway step in the task's own plan, not as an afterthought. (The debt this rule
+  found, the fan and the afterburner, was paid by task A11 on 2026-12-03.)
 - `CLAUDE.md` is within 20 bytes of its size budget. Do not add to it; a new rung's row is the only
   growth allowed, and that needs the budget raised in the same commit
   (`rust/tests/claude_md_reference.rs`).
@@ -397,7 +397,16 @@ for the repo root, set in BOTH `rust/sandbox-wasm/build.ps1` and `check.ps1`, or
 the blob contains no drive-letter path. Do it when `rust/src/` is clean and the gate is green (not while
 rung 110's wip sits on `main`), since the rebuilt page bakes in whatever `src/` holds.
 
-### A11. Draw the turbofan and the afterburner on the Engine view — OPEN
+### A11. Draw the turbofan and the afterburner on the Engine view — DONE 2026-12-03
+
+**Done** (`docs/plans/a11-cutaway-fan-afterburner-plan.md`). The fan is computed as the compressor is (rung 85 on its
+own work, continuity at its face for all the air): its stages, its size over the core's (the engine is drawn at that
+proportion) and its speed — a second, slower shaft (the user's choice). The bypass share, stations 13 and 19, the fan
+jet and its sonic throat are the model's. Lit, the burning zone ends at the model's `Tt7` and the nozzle throat opens
+by `√(A8 lit / A8 dry)`. A silent fault found on the way: the nozzle throat was computed on a REBUILT plain turbojet,
+so lit or with a fan it would have drawn the wrong gas's throat while every check passed (the drawing and the reply
+agreed with each other); it is now the run's own station 9 on the run's own gas, and a native test asserts it differs.
+
 
 The rule at the top of this file (user, 2026-11-25): engine modifications must reach the cutaway. Two already
 shipped without it. The Engine view (`rust/src/sandbox_cutaway.rs`, `docs/sandbox/template.html`) draws a plain
@@ -437,8 +446,8 @@ the core.
   (turbofan)* box). **Flown off design: DONE — rung 110, 2026-11-24** (`docs/rung110-spec.md`; the textbook method,
   no maps, on the two-shaft engine — model and a CLI panel, no page change). Open: rung 111 (the fan and compressor
   maps, Fly it switched to this engine for every design, and the edge-of-running message the spec leaves OPEN), a mixed
-  exhaust (and with it an afterburning turbofan), and the fan on the Engine view (task A11; each later step draws its
-  own change there too).
+  exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
+  later step draws its own change there too.
 
 ### B2. Real seconds
 

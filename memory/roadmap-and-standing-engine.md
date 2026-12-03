@@ -21,7 +21,7 @@ write plans for a lesser model. Carte blanche." What came of it:
   gated since A2); the standing engine on the Design view (sandbox plan § 48). **Since done: A1, A3
   (every view, [[standing-engine-a3]]), A4, A5, A6 ([[equivalent-jet-split-a6]]); A2, A7, A8 on 2026-11-19
   ([[small-tasks-a2-a7-a8]]). Part 2 is empty; only B1–B5 remain.** (A9, A10 done 2026-11-24/25; A11 — draw the fan and afterburner on
-the Engine view — added OPEN 2026-11-25, see [[engine-changes-reach-cutaway]].)
+the Engine view — added 2026-11-25, DONE 2026-12-03, see [[a11-engine-view-fan-afterburner]].)
 
 **Process lessons:**
 - **A refusal can be another rung's control flow.** Mach 0 failed in `try_freestream` and `try_score`; rung 41

@@ -319,13 +319,20 @@ listed on the view under **Drawn, not computed**:
   opening richness, rungs 8–9); the compressor's stage count, blade tip speed and the speed of the air entering it
   (rung 85's blade sizing at its default blade choices); the shaft speed (the airflow must pass the compressor face,
   which sets its radius; tip speed over radius — new arithmetic, checked against NASA's Rotor 37); the nozzle throat's
-  temperature (the model's sonic throat).
+  temperature (the model's sonic throat, on the run's own station 9 and gas).
 - *Drawn:* the geometry, the turbine's two stages, the blades per row, the parcel speeds between the three computed
   ones, the colours between stations, the pace (the shaft turns 600 times slower than computed), the colour ramp.
 
-**Every loss at ideal** sets every efficiency and pressure-recovery knob to 1 on the same gas. A turbofan or a lit
-afterburner is not drawn (the cutaway is a plain turbojet): the view says so in words. Like Design, it draws a design
-point, not a throttled engine. It replaced the stand-alone cutaway page (`docs/visuals/turbojet-cutaway.html`, one
+**A fan and a lit afterburner** (roadmap A11, 2026-12-03, `docs/plans/a11-cutaway-fan-afterburner-plan.md`) are drawn
+too. The fan is sized as the compressor is, on its own work (rung 85, the compressor's default blade settings): its
+stage count, its size (its face passes all the air; the engine is drawn at that proportion, shrinking to fit) and its
+speed, on a second, slower shaft; the share of parcels around the core is the bypass share, and stations 13 and 19 add
+their tiles. Lit, the afterburner's exit temperature colours its burning zone and the nozzle throat opens by the
+model's area ratio (the dry throat dashed). The flame holders, the duct and which turbine stage turns the fan are drawn.
+
+**Every loss at ideal** sets every efficiency and pressure-recovery knob to 1 on the same gas (the fan's and the
+afterburner's too). A fan with the afterburner is the Design run's own refusal. Like Design, it draws a design point,
+not a throttled engine. It replaced the stand-alone cutaway page (`docs/visuals/turbojet-cutaway.html`, one
 baked design with a drawn 2150 K flame and drawn stage count), deleted 2026-11-25. Plan:
 `docs/plans/a9-cutaway-view-plan.md`.
 
@@ -432,7 +439,7 @@ red until the page is rebuilt and committed — the numbers have not changed.
   stopped by a knob move; and the burner — the opening burner against native, the richness sweep, the jet
   sweep's notch, the lean refusal, a model failure in words, a per-pocket point and its sweep stopped by a
   knob move, pin & compare; and Cool the turbine — the opening knob form and sweep against native, pin & compare, the
-  redesigned framing, a refused year, a sweep stopped by a knob move, and the slam's metal readout; and the Engine view — on three designs what the drawing USED (rows, turn rate, flame, throat, the three speeds) is the reply's, and every one moves between them; every loss at ideal; a flame the model cannot make; a turbofan refused; and a failure whose message is not ASCII getting its words;
+  redesigned framing, a refused year, a sweep stopped by a knob move, and the slam's metal readout; and the Engine view — on three designs what the drawing USED (rows, turn rate, flame, throat, the three speeds) is the reply's, and every one moves between them; every loss at ideal; a flame the model cannot make; two turbofans and two lit afterburners drawn as the model computes them (the fan's rows, shaft speed, size, share of air, bypass temperatures and speeds; the afterburner's exit temperature and nozzle size), each moving between its pair; a fan with the afterburner, the model's own refusal; and a failure whose message is not ASCII getting its words;
   and Try this — on each view one experiment chosen through the menu moves the way its words say against the
   pinned opening, and Back to the opening settings brings the opening run back exactly; and a shared setup — three
   knobs on three levels, Copy link, the page reopened at that address shows the same results bit for bit; and an

@@ -37,7 +37,8 @@ stations (interpolated); the animation's slow-down factor.
 the cutaway draws a plain turbojet, and with either switched on the view says so instead of drawing a wrong
 engine. Off-design (Fly) and the slam are not drawn either: the view draws the design point.
 *Later (user, 2026-11-25):* this exclusion is debt, not a boundary. Every engine modification — these two first —
-must reach this view; see the rule at the top of `docs/plans/roadmap.md` and its task A11.
+must reach this view; see the rule at the top of `docs/plans/roadmap.md` and its task A11 — **done 2026-12-03**
+(`docs/plans/a11-cutaway-fan-afterburner-plan.md`): both are drawn now, and § 3's throat moved onto the run's own gas.
 
 ## 3. The model side
 

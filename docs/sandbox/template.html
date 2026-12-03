@@ -232,7 +232,7 @@ footer h2.sec { margin: 8px 0 4px; }
 .eng-speed input { width: 110px; accent-color: var(--accent); }
 .eng-stage { position: relative; background: var(--stage); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 #eng-canvas { display: block; width: 100%; aspect-ratio: 1400 / 500; height: auto; cursor: crosshair; }
-.eng-stations { position: absolute; left: 0; top: 0; width: 100%; height: 0; pointer-events: none; }
+.eng-stations { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 .eng-st { position: absolute; top: 8px; transform: translateX(-50%); text-align: center; color: var(--station); line-height: 1; }
 .eng-st .n { font-weight: 700; font-size: clamp(13px, 2vw, 22px); }
 .eng-st .l { font-size: clamp(8px, .8vw, 10px); letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2);
@@ -241,6 +241,8 @@ footer h2.sec { margin: 8px 0 4px; }
 .eng-st.end { transform: translateX(calc(-100% + .5em)); text-align: right; }
 .eng-st.end .l { margin-left: auto; }
 .eng-st.start { transform: translateX(-.5em); text-align: left; }
+/* With a fan the front is crowded (0, 2 and 13 within a short length): 0, 13 and 19 sit below the engine. */
+.eng-st.below { top: auto; bottom: 6px; }
 @media (max-width: 600px) {
   .eng-st .l { display: none; }   /* too narrow for the names: the tiles below name every station */
   .eng-st.end, .eng-st.start { transform: translateX(-50%); text-align: center; }
@@ -259,7 +261,7 @@ footer h2.sec { margin: 8px 0 4px; }
   box-shadow: 0 6px 20px rgba(0,0,0,.2); }
 .eng-probe .r { font-weight: 600; margin-bottom: 2px; }
 .eng-probe .v { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.eng-readouts { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.eng-readouts { display: grid; grid-template-columns: repeat(var(--n, 6), minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
 @media (max-width: 900px) { .eng-readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .eng-tile { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px 6px 12px; position: relative; overflow: hidden; }
 .eng-tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--sw, var(--border)); }
@@ -1276,6 +1278,18 @@ footer h2.sec { margin: 8px 0 4px; }
           <b>Burner</b> view's rule). On another gas its compressor-exit temperature differs a little from station 3 here.</li>
         <li data-drawn="blade-choices">The compressor's blade choices: rung 85's defaults (front-row hub-to-tip 0.5, front-row
           tip Mach 1.4, titanium, the <b>Fly it</b> view's opening map). <b>Blades</b> changes them on its own engine.</li>
+        <li data-drawn="fan-blades">With a fan: the fan is sized with the same compressor blade settings, hub-to-tip 0.5
+          included. Real fans have a smaller hub, about 0.3 to 0.4; at 0.35 this fan would be 2 to 8 % narrower, and its
+          shaft from 2 % slower to 20 % faster, depending on the design (the blade sizing re-picks the blade speed with the
+          hub).</li>
+        <li data-drawn="fan-shaft">With a fan: which turbine stage turns it. The model has one turbine paying for the fan and
+          the compressor together; the drawing gives the last stage to the fan's shaft.</li>
+        <li data-drawn="fan-duct">With a fan: the nacelle, the bypass duct, the splitter (placed so each stream gets its share
+          of the fan's face), the core's inlet duct behind the fan, and the fan nozzle's shape. The fan root's heating of the
+          core air is drawn inside the compressor, where the model counts it.</li>
+        <li data-drawn="fan-speeds">With a fan: the bypass air's speed between the fan and the fan nozzle (interpolated).</li>
+        <li data-drawn="ab-hardware">With the afterburner lit: the spray bars, the two rings of flame holders, the flames'
+          shape and flicker (±160 K), the burning zone's length, and the parcels' speed through it.</li>
       </ul>
     </div>
     <div id="out">
@@ -1449,9 +1463,14 @@ footer h2.sec { margin: 8px 0 4px; }
   size, and the blade tip speed over that radius is the shaft speed; NASA's Rotor 37 checks the arithmetic); the
   front-zone flame (the Burner view's, at its opening, stoichiometric front zone); and the nozzle throat's temperature (the
   model's sonic throat, where the jet reaches the speed of sound inside the nozzle). The card lists what is drawn, not
-  computed. "Every loss at ideal" sets every efficiency and pressure-loss knob to 1 on the same gas; the inlet's shock loss
-  above Mach 1 stays, as it is no knob. A turbofan or a lit afterburner is not drawn: the cutaway is a plain turbojet. Like
-  Design, it draws a design point, not an engine being throttled.</p>
+  computed. With a fan, the fan is sized the same way on its own work: its stage count, its size (its face must pass all the
+  air, so the whole engine is drawn at that proportion), and its speed, which comes out slower than the compressor's, as on a
+  real turbofan's second shaft; the share of air around the core, the bypass temperatures and the fan's jet are the Design
+  view's run. With the afterburner lit, its exit temperature and the nozzle throat it needs (opened by the model's ratio;
+  the dry throat is marked) are the Design view's run. "Every loss at ideal" sets every efficiency and pressure-loss knob to
+  1 on the same gas, the fan's and the afterburner's included; the inlet's shock loss above Mach 1 and the afterburner's
+  heat-addition loss stay, as they are no knob. A fan with the afterburner is not modelled, so not drawn. Like Design, it
+  draws a design point, not an engine being throttled.</p>
   <p data-views="fly"><b>Fly it.</b> The design's hardware is frozen: the turbine and nozzle throat areas, and the flow and
   speed it was designed for. Moving the throttle or the flight then lets the engine find its own pressure ratio,
   airflow and shaft speed (the project's rungs 31–36: a choked turbine, a fixed convergent nozzle that may
@@ -4031,14 +4050,26 @@ function wire() {
 // went over, the turn rate the animation step applied, the temperature the colour function gives at the flame, the
 // speed the parcel step uses at each of the three anchors -- and the browser check (browser.mjs) holds each to the reply.
 const ENG = (() => {
-  const W = 1400, H = 500, CY = 272;
-  const X = { s0: 90, lip: 170, tip: 176, face: 270, s3: 560, dome: 612, s4: 800, s5: 900, jp: 980, throat: 1085, s9: 1180 };
-  const C0 = 274, C1 = 556, T0X = 802, T1X = 898;   // the bladed lengths of the compressor and the turbine (drawn)
+  const W = 1400, H = 500;
+  let CY = 272;               // the axis; with a fan, the canvas's middle, so stations can be named below the engine too
+  // The turbojet's stations along the drawing; a fan and a lit afterburner move some of them (layout(), below).
+  const XB = { s0: 90, lip: 170, tip: 176, face: 270, s3: 560, dome: 612, s4: 800, s5: 900, jp: 980, throat: 1085, s9: 1180 };
+  const X = { ...XB };
+  // Roadmap A11, the fan: its face (station 2), its bladed length, its exit (13), the splitter, the fan nozzle's throat
+  // and exit (19) and the nacelle's lip. All drawn.
+  const FX = { nlip: 100, tip: 104, fan0: 150, fan1: 208, s13: 214, split: 220, face: 300, duct: 520, fthroat: 630, s19: 650 };
+  // Rung 102, the afterburner: its flame holders and its exit (7); the nozzle moves back behind it. All drawn.
+  const ABX = { hold: 1010, s7: 1140, throat: 1215, s9: 1285 };
+  const DRY_CD = 108, DRY_CONV = 112;   // the dry nozzle's drawn throat radius (convergent-divergent, convergent)
+  let C0 = 274;
+  const C1 = 556, T0X = 802, T1X = 898;   // the bladed lengths of the compressor and the turbine (drawn)
   const FLAME_X = 668;        // where the drawn temperature peaks at the front zone's flame
   const PX = 0.5;             // the parcels' pace on screen, px per second per m/s (drawn)
   const SLOW = 600;           // the shaft turns this many times slower on screen (drawn)
   const FLICKER = 160;        // the flame's colour flicker, K (drawn)
   const V_DOME = 60, V_S4 = 95, V_S5 = 260;   // parcel speeds in the burner and the turbine, m/s (drawn: the model has none)
+  const V_S7 = 330;           // the parcels' speed leaving the afterburner's burning zone, m/s (drawn)
+  const FAN_MAX = 172;        // the largest fan tip radius the canvas holds, px: a bigger fan shrinks the whole engine
   const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const seg = (x, a, b) => clamp((x - a) / (b - a), 0, 1), smooth = t => t * t * (3 - 2 * t);
   function pw(knots, x, sm) {
@@ -4048,21 +4079,30 @@ const ENG = (() => {
     }
     return knots[knots.length - 1][1];
   }
-  // The casing's radius: a convergent-divergent nozzle, or (a convergent design) a nozzle whose throat is its exit.
-  const RC_CD = [[0, 130], [170, 130], [270, 146], [560, 118], [600, 138], [760, 138], [800, 124], [900, 144], [980, 150], [1085, 108], [1180, 124], [1400, 124]];
-  const RC_CONV = [[0, 130], [170, 130], [270, 146], [560, 118], [600, 138], [760, 138], [800, 124], [900, 144], [980, 150], [1180, 112], [1400, 112]];
-  let RC_K = RC_CD;
+  // The casing's radius (unscaled knots): a convergent-divergent nozzle, or (a convergent design) one whose throat is its exit.
+  const RC_CD = [[0, 130], [170, 130], [270, 146], [560, 118], [600, 138], [760, 138], [800, 124], [900, 144], [980, 150], [1085, DRY_CD], [1180, 124], [1400, 124]];
+  const RC_CONV = [[0, 130], [170, 130], [270, 146], [560, 118], [600, 138], [760, 138], [800, 124], [900, 144], [980, 150], [1180, DRY_CONV], [1400, DRY_CONV]];
+  const RH_K0 = [[270, 70], [560, 92], [605, 62], [800, 62], [900, 70]];
+  // RS: the radial scale (1 without a fan); FT: the fan's tip radius, px; HF: its hub; RSPLIT: the splitter's radius.
+  let RS = 1, FT = 0, HF = 0, RSPLIT = 0, RC_K = RC_CD, RH_K = RH_K0, NAC = [];
   const Rc = x => pw(RC_K, x, true);
-  const RH_K = [[270, 70], [560, 92], [605, 62], [800, 62], [900, 70]];
   function Rh(x) {
     if (x < X.tip) return 0;
-    if (x < X.face) { const s = seg(x, X.tip, X.face); return 70 * Math.sqrt(1 - (1 - s) * (1 - s)); }
+    if (G && G.fan) {
+      if (x < FX.fan0) { const s = seg(x, X.tip, FX.fan0); return HF * Math.sqrt(1 - (1 - s) * (1 - s)); }
+      if (x < FX.s13) return HF;
+      if (x < X.face) return lerp(HF, RH_K[0][1], smooth(seg(x, FX.s13, X.face)));
+    } else if (x < X.face) { const s = seg(x, X.tip, X.face); return RH_K[0][1] * Math.sqrt(1 - (1 - s) * (1 - s)); }
     if (x <= 900) return pw(RH_K, x, true);
-    if (x < 1000) return 70 * (1 - seg(x, 900, 1000));
+    if (x < 1000) return RH_K[RH_K.length - 1][1] * (1 - seg(x, 900, 1000));
     return 0;
   }
-  const SKIN = 12, LIN_IN = 74, LIN_OUT = 128, LIN_X0 = 612, LIN_X1 = 792, HOLES = [[690, 700], [735, 745]];
-  let COMP = [], TURB = [], G = null, rowsDrawn = 0, turbDrawn = 0, lastRps = 0;
+  // The nacelle's inner wall (a fan only): the fan's tip, then converging to the fan nozzle's exit.
+  const nacIn = x => pw(NAC, x, true);
+  const coreOuter = x => Rc(x) + SKIN;    // the core's cowl, outside: the bypass duct's inner wall
+  const SKIN = 12, NSKIN = 14, LIN_IN0 = 74, LIN_OUT0 = 128, LIN_X0 = 612, LIN_X1 = 792, HOLES = [[690, 700], [735, 745]];
+  let LIN_IN = LIN_IN0, LIN_OUT = LIN_OUT0;
+  let COMP = [], TURB = [], FANR = [], G = null, rowsDrawn = 0, turbDrawn = 0, fanDrawn = 0, lastRps = 0, lastFanRps = 0;
   // Rows spaced to fit the count in the drawn length: a rotor, a gap, a stator per stage.
   function rows(k, a, b, rotorFirst) {
     const out = [], p = (b - a) / k, w = Math.min(rotorFirst ? 14 : 21, p * 0.42), gap = Math.min(6, p * 0.12);
@@ -4072,12 +4112,45 @@ const ENG = (() => {
     }
     return out;
   }
+  // Where everything sits for this engine: the stations, the radial scale, the casing, the hub and the nacelle.
+  function layout() {
+    Object.assign(X, XB);
+    C0 = 274; RS = 1; CY = G.fan ? H / 2 : 272;
+    let rc = G.conv ? RC_CONV : RC_CD;
+    if (G.ab) {      // the afterburner: a straight duct behind the turbine, then the nozzle, its throat opened by the model's ratio
+      Object.assign(X, { throat: ABX.throat, s9: ABX.s9 });
+      const dry = G.conv ? DRY_CONV : DRY_CD, s = G.ab.scale;
+      rc = rc.filter(([x]) => x <= 980).concat(G.conv ? [[ABX.s7, 150], [ABX.s9, dry * s], [1400, dry * s]]
+                                                      : [[ABX.s7, 150], [ABX.throat, dry * s], [ABX.s9, 124 * s], [1400, 124 * s]]);
+    }
+    if (G.fan) {     // the fan at its computed size over the core's: the whole engine shrinks radially to fit the canvas
+      RS = Math.min(1, FAN_MAX / (146 * G.fan.ratio));
+      FT = 146 * RS * G.fan.ratio;
+      HF = G.fan.h * FT;
+      // The splitter divides the fan's face by the share of the air each stream carries (equal flow per area there).
+      RSPLIT = Math.sqrt(HF * HF + (1 - G.fan.share) * (FT * FT - HF * HF));
+      Object.assign(X, { lip: FX.split, tip: FX.tip, face: FX.face });
+      C0 = FX.face + 4;
+      rc = [[0, RSPLIT / RS], [FX.split, RSPLIT / RS], [FX.face, 146]].concat(rc.filter(([x]) => x >= 560));
+      const exitR = (pw(rc, FX.s19, true) * RS + SKIN) + 0.55 * (FT - (pw(rc, FX.s19, true) * RS + SKIN));
+      NAC = [[0, FT * 0.96], [FX.nlip, FT * 0.96], [FX.fan0, FT], [FX.s13 + 10, FT], [FX.s19, exitR], [1400, exitR]];
+    }
+    RC_K = rc.map(([x, r]) => [x, r * RS]);
+    RH_K = RH_K0.map(([x, r]) => [x === 270 ? X.face : x, r * RS]);
+    LIN_IN = LIN_IN0 * RS; LIN_OUT = LIN_OUT0 * RS;
+  }
 
-  // ---- the gas along the engine
+  // ---- the gas along the engine (the core stream)
   function Tgas(x) {
     const st = G.st, Tt2 = st["2"].Tt, Tt3 = st["3"].Tt, Tt4 = st["4"].Tt, Tt5 = st["5"].Tt;
-    if (x < X.lip) return G.T0;
-    if (x < X.face) return lerp(G.T0, Tt2, seg(x, X.lip, X.face));
+    if (G.fan) {     // the core air passes the fan's root: the model counts that inside the compressor's 2 -> 3 (drawn here)
+      if (x < FX.nlip) return G.T0;
+      if (x < FX.fan0) return lerp(G.T0, Tt2, seg(x, FX.nlip, FX.fan0));
+      if (x < X.face) return Tt2;
+    } else {
+      if (x < X.lip) return G.T0;
+      if (x < X.face) return lerp(G.T0, Tt2, seg(x, X.lip, X.face));
+    }
     if (x < X.s3) return lerp(Tt2, Tt3, seg(x, X.face, X.s3));
     if (x < X.dome) return Tt3;
     if (G.flame === null) { if (x < X.s4) return lerp(Tt3, Tt4, smooth(seg(x, X.dome, X.s4))); }
@@ -4087,13 +4160,27 @@ const ENG = (() => {
     }
     if (x < X.s5) return lerp(Tt4, Tt5, seg(x, X.s4, X.s5));
     const th = G.conv ? X.s9 : X.throat;
-    if (x < X.jp) return Tt5;
-    if (x < th) return lerp(Tt5, G.throatT, smooth(seg(x, X.jp, th)));
+    if (G.ab) {      // the afterburner: the turbine's exit gas to its holders, then burning up to the model's Tt7
+      const Tt7 = st["7"].Tt;
+      if (x < ABX.hold) return Tt5;
+      if (x < ABX.s7) return lerp(Tt5, Tt7, smooth(seg(x, ABX.hold, ABX.s7)));
+      if (x < th) return lerp(Tt7, G.throatT, smooth(seg(x, ABX.s7, th)));
+    } else {
+      if (x < X.jp) return Tt5;
+      if (x < th) return lerp(Tt5, G.throatT, smooth(seg(x, X.jp, th)));
+    }
     if (x < X.s9) return lerp(G.throatT, G.T9, seg(x, th, X.s9));
     return G.T9;
   }
   function ptgas(x) {
-    const st = G.st, k = [[X.s0, st["0"].pt], [X.face, st["2"].pt], [X.s3, st["3"].pt], [X.s4, st["4"].pt], [X.s5, st["5"].pt], [X.s9, st["9"].pt]];
+    const st = G.st, k = [[X.s0, st["0"].pt]];
+    if (G.fan) k.push([FX.fan0, st["2"].pt]);
+    k.push([X.face, st["2"].pt], [X.s3, st["3"].pt], [X.s4, st["4"].pt], [X.s5, st["5"].pt]);
+    if (G.ab) k.push([ABX.s7, st["7"].pt]);
+    k.push([X.s9, st["9"].pt]);
+    return logPw(k, x);
+  }
+  function logPw(k, x) {
     if (x <= k[0][0]) return k[0][1];
     for (let i = 1; i < k.length; i++) if (x <= k[i][0]) { const t = seg(x, k[i - 1][0], k[i][0]); return Math.exp(lerp(Math.log(k[i - 1][1]), Math.log(k[i][1]), t)); }
     return k[k.length - 1][1];
@@ -4101,25 +4188,81 @@ const ENG = (() => {
   // The parcels' speed, px/s: the model's at the flight, through the compressor and at the jet; drawn in between.
   function speedAt(x) {
     const Vin = G.V0 > 0 ? G.V0 : 0.5 * G.vx;   // standing still, air is drawn in ahead of the inlet (drawn)
-    if (x < X.lip) return Vin * PX;
-    if (x < X.face) return lerp(Vin, G.vx, seg(x, X.lip, X.face)) * PX;
+    if (G.fan) {
+      if (x < FX.nlip) return Vin * PX;
+      if (x < FX.fan0) return lerp(Vin, G.fan.vx, seg(x, FX.nlip, FX.fan0)) * PX;
+      if (x < X.face) return lerp(G.fan.vx, G.vx, seg(x, FX.fan0, X.face)) * PX;
+    } else {
+      if (x < X.lip) return Vin * PX;
+      if (x < X.face) return lerp(Vin, G.vx, seg(x, X.lip, X.face)) * PX;
+    }
     if (x < X.s3) return G.vx * PX;
     if (x < X.dome) return lerp(G.vx, V_DOME, seg(x, X.s3, X.dome)) * PX;
     if (x < X.s4) return lerp(V_DOME, V_S4, seg(x, X.dome, X.s4)) * PX;
     if (x < X.s5) return lerp(V_S4, V_S5, seg(x, X.s4, X.s5)) * PX;
-    if (x < X.jp) return V_S5 * PX;
-    if (x < X.s9) return lerp(V_S5, G.V9, smooth(seg(x, X.jp, X.s9))) * PX;
+    if (G.ab) {
+      if (x < ABX.hold) return V_S5 * PX;
+      if (x < ABX.s7) return lerp(V_S5, V_S7, seg(x, ABX.hold, ABX.s7)) * PX;
+      if (x < X.s9) return lerp(V_S7, G.V9, smooth(seg(x, ABX.s7, X.s9))) * PX;
+    } else {
+      if (x < X.jp) return V_S5 * PX;
+      if (x < X.s9) return lerp(V_S5, G.V9, smooth(seg(x, X.jp, X.s9))) * PX;
+    }
     return G.V9 * PX * lerp(1, 0.8, seg(x, X.s9, W));
   }
-  function regionAt(x) {
+  // ---- the bypass stream (a fan only): its temperature, total pressure and speed along the duct and in its jet
+  function TgasBy(x) {
+    const f = G.fan, Tt2 = G.st["2"].Tt;
+    if (x < FX.nlip) return G.T0;
+    if (x < FX.fan0) return lerp(G.T0, Tt2, seg(x, FX.nlip, FX.fan0));
+    if (x < FX.s13) return lerp(Tt2, f.Tt13, seg(x, FX.fan0, FX.s13));
+    if (x < FX.duct) return f.Tt13;
+    if (x < FX.fthroat) return lerp(f.Tt13, f.throatT, smooth(seg(x, FX.duct, FX.fthroat)));
+    if (x < FX.s19) return lerp(f.throatT, f.T19, seg(x, FX.fthroat, FX.s19));
+    return f.T19;
+  }
+  const ptBy = x => logPw([[X.s0, G.st["0"].pt], [FX.fan0, G.st["2"].pt], [FX.s13, G.st["13"].pt], [FX.s19, G.st["19"].pt]], x);
+  function bySpeedAt(x) {
+    const f = G.fan, Vin = G.V0 > 0 ? G.V0 : 0.5 * f.vx;
+    if (x < FX.nlip) return Vin * PX;
+    if (x < FX.fan0) return lerp(Vin, f.vx, seg(x, FX.nlip, FX.fan0)) * PX;
+    if (x < FX.s13) return f.vx * PX;
+    if (x < FX.s19) return lerp(f.vx, f.V19, smooth(seg(x, FX.s13, FX.s19))) * PX;
+    return f.V19 * PX * lerp(1, 0.8, seg(x, FX.s19, W));
+  }
+  // The two streams' radial bands at x: [inner, outer] radius, px.
+  function coreBand(x) {
+    if (G.fan && x < FX.split) return [Rh(x), RSPLIT];
+    return [Rh(x), Rc(x)];
+  }
+  function byBand(x) {
+    if (x < FX.split) return [RSPLIT, nacIn(x)];
+    if (x <= FX.s19) return [coreOuter(x), nacIn(x)];
+    const inner = coreOuter(Math.min(x, X.s9)), outer = nacIn(FX.s19) + (x - FX.s19) * 0.1;
+    return [inner, Math.max(outer, inner + 8)];
+  }
+  function regionAt(x, y) {
+    const r = Math.abs(y - CY);
+    if (G.fan && x >= FX.split && (x <= FX.s19 ? r > coreOuter(x) : r > coreOuter(Math.min(x, X.s9)) && r < byBand(x)[1] + 20)) {
+      return x < FX.fthroat ? "Bypass duct" : x < FX.s19 ? "Fan nozzle" : "Fan jet";
+    }
+    if (G.fan && x < FX.split) {
+      if (x < FX.nlip) return "Free stream";
+      if (x < FX.fan0) return "Inlet";
+      if (x < FX.fan1) { const i = clamp(Math.floor((x - FX.fan0) / ((FX.fan1 - FX.fan0) / G.fan.K)) + 1, 1, G.fan.K); return `Fan · stage ${i} of ${G.fan.K}`; }
+      return "Fan exit";
+    }
     if (x < X.lip) return "Free stream";
-    if (x < X.face) return "Inlet";
+    if (x < X.face) return G.fan ? "Core inlet duct" : "Inlet";
     if (x < X.s3) { const i = clamp(Math.floor((x - C0) / ((C1 - C0) / G.K)) + 1, 1, G.K); return `Compressor · stage ${i} of ${G.K}`; }
     if (x < X.dome) return "Diffuser";
     if (x < 690) return "Burner · front zone";
     if (x < X.s4) return "Burner · dilution";
     if (x < X.s5) { const i = clamp(Math.floor((x - T0X) / ((T1X - T0X) / G.nT)) + 1, 1, G.nT); return `Turbine · stage ${i} of ${G.nT}`; }
-    if (x < X.jp) return "Jet pipe";
+    if (G.ab) {
+      if (x < ABX.hold + 14) return x < X.jp ? "Jet pipe" : "Afterburner · flame holders";
+      if (x < ABX.s7) return "Afterburner · burning zone";
+    } else if (x < X.jp) return "Jet pipe";
     if (G.conv) return x < X.s9 ? "Nozzle · convergent" : "Exhaust jet";
     if (x < X.throat) return "Nozzle · convergent";
     if (x < X.s9) return "Nozzle · divergent";
@@ -4152,13 +4295,20 @@ const ENG = (() => {
   }
   const colorT = T => LUT[clamp(Math.round((T - 250) / 1950 * 255), 0, 255)];
 
-  // ---- parcels
-  const N_IN = 620, N_OUT = 110, N_FUEL = 90, P = [], OUT = [], FUEL = [];
+  // ---- parcels. With a fan, a parcel's stream is fixed by its index: the first round(N·α/(1+α)) go around the core, so
+  // the share drawn is the model's to one parcel (drawn().fan.share counts them).
+  const N_IN = 620, N_IN_FAN = 900, N_OUT = 110, N_FUEL = 90, P = [], OUT = [], FUEL = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
-  function spawn(p, x) { const s = Math.random() < .5 ? -1 : 1; p.x = x; p.rn = s * rnd(.04, .97); p.rt = p.rn; p.burn = false; p.T = Tgas(p.x); p.seed = Math.random() * 6.28; }
-  const yOf = p => { const x = p.x, a = Math.abs(p.rn); return CY - Math.sign(p.rn) * (Rh(x) + a * (Rc(x) - Rh(x))); };
+  function spawn(p, x) { const s = Math.random() < .5 ? -1 : 1; p.x = x; p.rn = s * rnd(.04, .97); p.rt = p.rn; p.burn = false; p.T = p.byp ? TgasBy(p.x) : Tgas(p.x); p.seed = Math.random() * 6.28; }
+  const yOf = p => { const x = p.x, a = Math.abs(p.rn), b = p.byp ? byBand(x) : coreBand(x); return CY - Math.sign(p.rn) * (b[0] + a * (b[1] - b[0])); };
   function seed() {
-    for (let i = 0; i < N_IN; i++) { const p = {}; spawn(p, rnd(-20, W)); if (p.x > X.s4) p.burn = true; else if (p.x > X.dome) { const a = Math.abs(p.rn); p.burn = a > .16 && a < .86; } P.push(p); }
+    P.length = 0; OUT.length = 0; FUEL.length = 0;
+    const n = G.fan ? N_IN_FAN : N_IN, nByp = G.fan ? Math.round(n * G.fan.share) : 0;
+    for (let i = 0; i < n; i++) {
+      const p = { byp: i < nByp }; spawn(p, rnd(-20, W));
+      if (!p.byp) { if (p.x > X.s4) p.burn = true; else if (p.x > X.dome) { const a = Math.abs(p.rn); p.burn = a > .16 && a < .86; } }
+      P.push(p);
+    }
     for (let i = 0; i < N_OUT; i++) OUT.push({ x: rnd(-20, W), s: Math.random() < .5 ? -1 : 1, e: Math.random() });
     for (let i = 0; i < N_FUEL; i++) FUEL.push({ x: 0, y: 0, vy: 0, life: 0, dead: true, s: 1 });
   }
@@ -4166,6 +4316,12 @@ const ENG = (() => {
   function stepParticles(dt) {
     const t = tAnim, Tt3 = G.st["3"].Tt;
     for (const p of P) {
+      if (p.byp) {
+        p.x += bySpeedAt(p.x) * dt;
+        if (p.x > W + 12) { spawn(p, -12); continue; }
+        p.T += (TgasBy(p.x) - p.T) * Math.min(1, dt * 9);
+        continue;
+      }
       p.x += speedAt(p.x) * dt;
       if (p.x > W + 12) { spawn(p, -12); continue; }
       const a = Math.abs(p.rn);
@@ -4178,7 +4334,10 @@ const ENG = (() => {
         }
         Tt = p.burn ? Tgas(p.x) : Tt3;
         if (p.burn && p.x < 720 && G.flame !== null) Tt += FLICKER * Math.sin(t * 17 + p.seed) * Math.sin(t * 5.1 + p.seed * 2);
-      } else { p.burn = true; Tt = Tgas(p.x); }
+      } else {
+        p.burn = true; Tt = Tgas(p.x);
+        if (G.ab && p.x > ABX.hold && p.x < ABX.s7 - 30) Tt += FLICKER * Math.sin(t * 15 + p.seed) * Math.sin(t * 4.3 + p.seed * 2);
+      }
       p.rn += (p.rt - p.rn) * Math.min(1, dt * 7);
       p.T += (Tt - p.T) * Math.min(1, dt * 9);
     }
@@ -4186,7 +4345,7 @@ const ENG = (() => {
     for (const o of OUT) { o.x += v0 * dt; if (o.x > W + 12) { o.x = -12; o.e = Math.random(); o.s = Math.random() < .5 ? -1 : 1; } }
     let toSpawn = dt * 70;
     for (const f of FUEL) {
-      if (f.dead) { if (toSpawn >= 1 || Math.random() < toSpawn) { toSpawn -= 1; f.dead = false; f.x = X.dome + 6; f.s = Math.random() < .5 ? -1 : 1; f.y = CY - f.s * (LIN_IN + LIN_OUT) / 2 + rnd(-3, 3); f.vy = rnd(-22, 22); f.life = rnd(.35, .7); } continue; }
+      if (f.dead) { if (toSpawn >= 1 || Math.random() < toSpawn) { toSpawn -= 1; f.dead = false; f.x = X.dome + 6; f.s = Math.random() < .5 ? -1 : 1; f.y = CY - f.s * (LIN_IN + LIN_OUT) / 2 + rnd(-3, 3); f.vy = rnd(-22, 22) * RS; f.life = rnd(.35, .7); } continue; }
       f.x += 55 * dt; f.y += f.vy * dt; f.life -= dt; if (f.life <= 0) f.dead = true;
     }
   }
@@ -4199,14 +4358,18 @@ const ENG = (() => {
     if (!w) return;
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(w * H / W * dpr); scale = canvas.width / W;
   }
-  function casingPath(top) {
+  // A wall of thickness `th` outside the radius function `rIn`, from x0 to x1 (the core's casing, the nacelle).
+  function wallPath(top, rIn, th, x0, x1) {
     const s = top ? -1 : 1;
-    ctx.beginPath(); ctx.moveTo(X.lip, CY + s * (Rc(X.lip) + SKIN * .5));
-    for (let x = X.lip + 4; x <= X.s9; x += 4) ctx.lineTo(x, CY + s * (Rc(x) + SKIN));
-    ctx.lineTo(X.s9, CY + s * Rc(X.s9));
-    for (let x = X.s9 - 4; x >= X.lip; x -= 4) ctx.lineTo(x, CY + s * Rc(x));
+    ctx.beginPath(); ctx.moveTo(x0, CY + s * (rIn(x0) + th(x0) * .5));
+    for (let x = x0 + 4; x <= x1; x += 4) ctx.lineTo(x, CY + s * (rIn(x) + th(x)));
+    ctx.lineTo(x1, CY + s * rIn(x1));
+    for (let x = x1 - 4; x >= x0; x -= 4) ctx.lineTo(x, CY + s * rIn(x));
     ctx.closePath();
   }
+  const casingPath = top => wallPath(top, Rc, () => SKIN, X.lip, X.s9);
+  const nacTh = x => NSKIN * (0.55 + 0.45 * Math.sin(Math.PI * seg(x, FX.nlip, FX.s19)));
+  const nacellePath = top => wallPath(top, nacIn, nacTh, FX.nlip, FX.s19);
   function hubPath() {
     ctx.beginPath(); ctx.moveTo(X.tip, CY);
     for (let x = X.tip; x <= 1000; x += 3) ctx.lineTo(x, CY - Rh(x));
@@ -4214,9 +4377,9 @@ const ENG = (() => {
     for (let x = 1000; x >= X.tip; x -= 3) ctx.lineTo(x, CY + Rh(x));
     ctx.closePath();
   }
-  // A blade row seen from the side: blade at angle θ spans y = r·cos θ, the near half cut away.
-  function bladeRow(xa, xb, n, phase, stag, color, alphaBase) {
-    const rh0 = Rh(xa), rh1 = Rh(xb), rc0 = Rc(xa), rc1 = Rc(xb);
+  // A blade row seen from the side: blade at angle θ spans y = r·cos θ, the near half cut away; between radii rIn, rOut.
+  function bladeRow(xa, xb, n, phase, stag, color, alphaBase, rIn = Rh, rOut = Rc) {
+    const rh0 = rIn(xa), rh1 = rIn(xb), rc0 = rOut(xa), rc1 = rOut(xb);
     ctx.fillStyle = color;
     for (let i = 0; i < n; i++) {
       const th = phase + i * 2 * Math.PI / n, s = Math.sin(th);
@@ -4239,22 +4402,43 @@ const ENG = (() => {
     }
     ctx.stroke();
   }
-  function flameShape(t, top) {
-    const s = top ? -1 : 1, yc = CY + s * (LIN_IN + LIN_OUT) / 2, x0 = X.dome + 8;
-    for (const [k, col, xe] of [[1, TK.flameOut, 786], [.66, TK.flameMid, 745], [.36, TK.flameCore, 700]]) {
+  // A flame tongue: three nested layers from x0 to the lengths given, centred on yc, `hgt` high.
+  function tongue(t, x0, yc, ends, hgt, ph) {
+    for (const [k, col, xe] of [[1, TK.flameOut, ends[0]], [.66, TK.flameMid, ends[1]], [.36, TK.flameCore, ends[2]]]) {
       ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(x0, yc);
       const pts = [];
       for (let x = x0; x <= xe; x += 6) {
         const u = seg(x, x0, xe), env = Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), .7) * lerp(1, .55, u);
-        const wob = 1 + .22 * Math.sin(x * .07 + t * 9 + k * 3) * Math.sin(x * .031 - t * 6.3) + .1 * Math.sin(t * 13 + x * .11);
-        pts.push([x, 19 * k * env * wob]);
+        const wob = 1 + .22 * Math.sin(x * .07 + t * 9 + k * 3 + ph) * Math.sin(x * .031 - t * 6.3) + .1 * Math.sin(t * 13 + x * .11);
+        pts.push([x, hgt * k * env * wob]);
       }
       for (const [x, h] of pts) ctx.lineTo(x, yc - h);
       for (let i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i][0], yc + pts[i][1] * (1 + .15 * Math.sin(t * 7 + i)));
       ctx.closePath(); ctx.fill();
     }
   }
-  const ROT = { phase: 0 };
+  const flameShape = (t, top) => tongue(t, X.dome + 8, CY + (top ? -1 : 1) * (LIN_IN + LIN_OUT) / 2, [786, 745, 700], 19 * RS, 0);
+  // The afterburner (lit): spray bars, two rings of V-gutter flame holders, a flame behind each.
+  const AB_RINGS = [0.36, 0.72];   // the holders' radii, as fractions of the duct's (drawn)
+  function afterburnerFlame(t) {
+    const R = Rc(ABX.hold);
+    for (const s of [-1, 1]) for (const [i, f] of AB_RINGS.entries()) {
+      const yc = CY + s * f * R;
+      ctx.globalAlpha = .85; tongue(t, ABX.hold + 6, yc, [ABX.s7 - 8, ABX.s7 - 50, ABX.hold + 70], 11, i * 2 + (s > 0 ? 1 : 0)); ctx.globalAlpha = 1;
+    }
+  }
+  function afterburnerHardware() {
+    const R = Rc(ABX.hold);
+    ctx.strokeStyle = TK.liner; ctx.lineWidth = 2.4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (const s of [-1, 1]) for (const f of AB_RINGS) {     // a V-gutter seen in section: a chevron pointing upstream
+      const yc = CY + s * f * R;
+      ctx.beginPath(); ctx.moveTo(ABX.hold + 9, yc - 7); ctx.lineTo(ABX.hold, yc); ctx.lineTo(ABX.hold + 9, yc + 7); ctx.stroke();
+    }
+    ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(ABX.hold - 22, CY - .9 * R); ctx.lineTo(ABX.hold - 22, CY + .9 * R); ctx.stroke();   // the spray bars
+    ctx.fillStyle = TK.fuel;
+    for (let k = -4; k <= 4; k++) { ctx.beginPath(); ctx.arc(ABX.hold - 22 + 4, CY + k * .2 * R, 1.6, 0, 6.29); ctx.fill(); }
+  }
+  const ROT = { phase: 0, fan: 0 };
   function drawFrame() {
     const t = tAnim;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -4268,22 +4452,38 @@ const ENG = (() => {
       for (let x = W; x >= X.s9; x -= 10) ctx.lineTo(x, CY + (Rc(X.s9) + (x - X.s9) * .12 + 4 * Math.sin(x * .05 - t * 8 + 2)));
       ctx.closePath(); ctx.fill();
     }
+    if (G.fan) { // the bypass duct's far wall
+      const g = ctx.createLinearGradient(0, CY - FT, 0, CY + FT); g.addColorStop(0, TK.boreLo); g.addColorStop(.5, TK.bore); g.addColorStop(1, TK.boreLo);
+      ctx.fillStyle = g; ctx.globalAlpha = .55; ctx.beginPath(); ctx.moveTo(FX.nlip, CY - nacIn(FX.nlip));
+      for (let x = FX.nlip; x <= FX.s19; x += 4) ctx.lineTo(x, CY - nacIn(x));
+      for (let x = FX.s19; x >= FX.nlip; x -= 4) ctx.lineTo(x, CY + nacIn(x));
+      ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+    }
     { // the bore: the casing's far inner wall
-      const g = ctx.createLinearGradient(0, CY - 150, 0, CY + 150); g.addColorStop(0, TK.boreLo); g.addColorStop(.5, TK.bore); g.addColorStop(1, TK.boreLo);
+      const g = ctx.createLinearGradient(0, CY - 150 * RS, 0, CY + 150 * RS); g.addColorStop(0, TK.boreLo); g.addColorStop(.5, TK.bore); g.addColorStop(1, TK.boreLo);
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(X.lip, CY - Rc(X.lip));
       for (let x = X.lip; x <= X.s9; x += 4) ctx.lineTo(x, CY - Rc(x));
       for (let x = X.s9; x >= X.lip; x -= 4) ctx.lineTo(x, CY + Rc(x));
       ctx.closePath(); ctx.fill();
     }
-    // the blades, far half -- COUNTED as drawn (drawn().rows / turbineRows)
-    const phase = -ROT.phase;
-    rowsDrawn = 0; turbDrawn = 0;
+    // the blades, far half -- COUNTED as drawn (drawn().rows / turbineRows / fan.rows). With a fan the last turbine stage
+    // turns with the fan's shaft (drawn: the model lumps one turbine).
+    const phase = -ROT.phase, fphase = -ROT.fan;
+    rowsDrawn = 0; turbDrawn = 0; fanDrawn = 0;
     for (const r of COMP) { bladeRow(r.stator[0], r.stator[1], 22, 0.31, -0.42, TK.stator, .3); bladeRow(r.rotor[0], r.rotor[1], 22, phase, 0.42, TK.rotor, .35); rowsDrawn++; }
-    for (const r of TURB) { bladeRow(r.stator[0], r.stator[1], 16, 0.19, -0.7, TK.stator, .3); bladeRow(r.rotor[0], r.rotor[1], 16, phase, 0.7, TK.rotor, .35); turbDrawn++; }
+    for (const [i, r] of TURB.entries()) {
+      const ph = G.fan && i === TURB.length - 1 ? fphase : phase;
+      bladeRow(r.stator[0], r.stator[1], 16, 0.19, -0.7, TK.stator, .3); bladeRow(r.rotor[0], r.rotor[1], 16, ph, 0.7, TK.rotor, .35); turbDrawn++;
+    }
+    if (G.fan) for (const r of FANR) {
+      bladeRow(r.rotor[0], r.rotor[1], 18, fphase, 0.55, TK.rotor, .35, Rh, nacIn);
+      bladeRow(r.stator[0], r.stator[1], 26, 0.27, -0.35, TK.stator, .3, x => Math.max(Rh(x), RSPLIT), nacIn);
+      fanDrawn++;
+    }
     for (const top of [true, false]) { // the liners, the glow, the flame (when there is one), the injectors
       const s = top ? -1 : 1, yc = CY + s * (LIN_IN + LIN_OUT) / 2;
-      const gl = ctx.createRadialGradient(660, yc, 4, 660, yc, 120); gl.addColorStop(0, TK.flameGlow); gl.addColorStop(1, "rgba(0,0,0,0)");
-      ctx.fillStyle = gl; ctx.fillRect(560, yc - 120, 260, 240);
+      const gl = ctx.createRadialGradient(660, yc, 4, 660, yc, 120 * RS); gl.addColorStop(0, TK.flameGlow); gl.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gl; ctx.fillRect(560, yc - 120 * RS, 260, 240 * RS);
       if (G.flame !== null) flameShape(t, top);
       ctx.strokeStyle = TK.liner; ctx.lineWidth = 2; ctx.lineCap = "round";
       for (const r of [LIN_IN, LIN_OUT]) {
@@ -4292,8 +4492,13 @@ const ENG = (() => {
         ctx.beginPath(); ctx.moveTo(xs, y); ctx.lineTo(LIN_X1, y); ctx.stroke();
       }
       ctx.beginPath(); ctx.moveTo(LIN_X0, CY + s * LIN_IN); ctx.quadraticCurveTo(LIN_X0 - 14, yc, LIN_X0, CY + s * LIN_OUT); ctx.stroke();
-      ctx.fillStyle = TK.liner; ctx.beginPath(); ctx.moveTo(LIN_X0 - 12, yc - 4); ctx.lineTo(LIN_X0 + 6, yc - 2.5); ctx.lineTo(LIN_X0 + 6, yc + 2.5); ctx.lineTo(LIN_X0 - 12, yc + 4); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = TK.liner; ctx.beginPath(); ctx.moveTo(LIN_X0 - 12, yc - 4 * RS); ctx.lineTo(LIN_X0 + 6, yc - 2.5 * RS); ctx.lineTo(LIN_X0 + 6, yc + 2.5 * RS); ctx.lineTo(LIN_X0 - 12, yc + 4 * RS); ctx.closePath(); ctx.fill();
       ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(LIN_X0 - 12, yc); ctx.lineTo(LIN_X0 - 40, yc); ctx.stroke();
+    }
+    if (G.ab) {  // the afterburner's glow and flames, behind the parcels
+      const gl = ctx.createRadialGradient(1080, CY, 10, 1080, CY, 170); gl.addColorStop(0, TK.flameGlow); gl.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = gl; ctx.fillRect(ABX.hold - 30, CY - 160, ABX.s7 - ABX.hold + 90, 320);
+      afterburnerFlame(t);
     }
     ctx.fillStyle = TK.fuel;
     for (const f of FUEL) { if (f.dead) continue; ctx.globalAlpha = clamp(f.life * 2, 0, 1) * .9; ctx.beginPath(); ctx.arc(f.x, f.y, 1.3, 0, 6.29); ctx.fill(); }
@@ -4301,50 +4506,69 @@ const ENG = (() => {
     const pt0 = G.st["0"].pt;      // the parcels: colour = temperature, weight = total pressure, streak = speed
     ctx.lineCap = "round";
     for (const p of P) {
-      const y = yOf(p), v = speedAt(p.x), sz = 1.4 + (Math.pow(ptgas(p.x) / pt0, .35) - 1), tail = clamp(v * .045, 1.5, 30);
-      ctx.strokeStyle = colorT(p.T); ctx.lineWidth = sz * 1.5; ctx.globalAlpha = p.x < X.lip ? .75 : .95;
+      const y = yOf(p), v = p.byp ? bySpeedAt(p.x) : speedAt(p.x), pt = p.byp ? ptBy(p.x) : ptgas(p.x);
+      const sz = 1.4 + (Math.pow(pt / pt0, .35) - 1), tail = clamp(v * .045, 1.5, 30);
+      ctx.strokeStyle = colorT(p.T); ctx.lineWidth = sz * 1.5; ctx.globalAlpha = p.x < (G.fan ? FX.nlip : X.lip) ? .75 : .95;
       ctx.beginPath(); ctx.moveTo(p.x - tail, y); ctx.lineTo(p.x, y); ctx.stroke();
     }
     const tail0 = clamp(G.V0 * PX * .045, 1.5, 30);
     ctx.strokeStyle = colorT(G.T0); ctx.lineWidth = 1.6; ctx.globalAlpha = .45;
     for (const o of OUT) {
-      const y = CY + o.s * (Rc(clamp(o.x, X.lip, X.s9)) + SKIN + 10 + o.e * 50);
+      const base = G.fan ? nacIn(clamp(o.x, FX.nlip, FX.s19)) + NSKIN : Rc(clamp(o.x, X.lip, X.s9)) + SKIN;
+      const y = CY + o.s * (base + 10 + o.e * 50);
       ctx.beginPath(); ctx.moveTo(o.x - tail0, y); ctx.lineTo(o.x, y); ctx.stroke();
     }
     ctx.globalAlpha = 1;
     { // the hub, spinner and tail cone
-      const g = ctx.createLinearGradient(0, CY - 95, 0, CY + 95); g.addColorStop(0, TK.hubLo); g.addColorStop(.42, TK.hubHi); g.addColorStop(.6, TK.hub); g.addColorStop(1, TK.hubLo);
+      const g = ctx.createLinearGradient(0, CY - 95 * RS, 0, CY + 95 * RS); g.addColorStop(0, TK.hubLo); g.addColorStop(.42, TK.hubHi); g.addColorStop(.6, TK.hub); g.addColorStop(1, TK.hubLo);
       hubPath(); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = TK.metalEdge; ctx.lineWidth = 1; ctx.stroke();
       ctx.save(); hubPath(); ctx.clip();
-      helix(X.tip + 2, X.face, Rh, 2.2, ROT.phase, TK.metalEdge, 1.6);
-      helix(X.tip + 2, X.face, Rh, 2.2, ROT.phase + Math.PI, TK.metalEdge, 1.6);
+      const sp = G.fan ? ROT.fan : ROT.phase, spinEnd = G.fan ? FX.fan0 : X.face;   // the spinner turns with the fan's shaft
+      helix(X.tip + 2, spinEnd, Rh, 2.2, sp, TK.metalEdge, 1.6);
+      helix(X.tip + 2, spinEnd, Rh, 2.2, sp + Math.PI, TK.metalEdge, 1.6);
       for (let k = 0; k < 5; k++) helix(600, 800, Rh, 1.4, ROT.phase + k * 2 * Math.PI / 5, TK.hubLo, 2.2);
       ctx.strokeStyle = TK.hubLo; ctx.lineWidth = 1;
       for (const r of COMP) { ctx.beginPath(); ctx.moveTo(r.rotor[0], CY - Rh(r.rotor[0])); ctx.lineTo(r.rotor[0], CY + Rh(r.rotor[0])); ctx.stroke(); }
       ctx.restore();
     }
+    if (G.ab) afterburnerHardware();
     for (const top of [true, false]) {
-      const g = ctx.createLinearGradient(0, CY - 165, 0, CY + 165);
+      const g = ctx.createLinearGradient(0, CY - 165 * RS, 0, CY + 165 * RS);
       if (top) { g.addColorStop(0, TK.metalHi); g.addColorStop(.5, TK.metalLo); } else { g.addColorStop(.5, TK.metalLo); g.addColorStop(1, TK.metalHi); }
       casingPath(top); ctx.fillStyle = g; ctx.fill(); ctx.strokeStyle = TK.metalEdge; ctx.lineWidth = 1; ctx.lineJoin = "round"; ctx.stroke();
+      if (G.fan) {
+        const gn = ctx.createLinearGradient(0, CY - FT - NSKIN, 0, CY + FT + NSKIN);
+        if (top) { gn.addColorStop(0, TK.metalHi); gn.addColorStop(.5, TK.metalLo); } else { gn.addColorStop(.5, TK.metalLo); gn.addColorStop(1, TK.metalHi); }
+        nacellePath(top); ctx.fillStyle = gn; ctx.fill(); ctx.stroke();
+      }
+    }
+    if (G.ab) {  // the dry nozzle's throat, dashed: the lit throat is opened by the model's ratio
+      const dry = (G.conv ? DRY_CONV : DRY_CD) * RS, xt = G.conv ? X.s9 : X.throat;
+      ctx.setLineDash([2, 3]); ctx.strokeStyle = TK.station; ctx.lineWidth = 1.2; ctx.globalAlpha = .8;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(xt - 26, CY + s * dry); ctx.lineTo(xt + 26, CY + s * dry); ctx.stroke(); }
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
     }
     ctx.strokeStyle = TK.metalEdge; ctx.lineWidth = 1;
     for (const r of COMP.concat(TURB)) for (const s of [-1, 1]) { const x = (r.stator[0] + r.stator[1]) / 2; ctx.beginPath(); ctx.moveTo(x, CY + s * Rc(x)); ctx.lineTo(x, CY + s * (Rc(x) + SKIN)); ctx.stroke(); }
     ctx.setLineDash([3, 5]); ctx.strokeStyle = TK.station; ctx.globalAlpha = .55; ctx.lineWidth = 1;
-    for (const x of [X.s0, X.face, X.s3, X.s4, X.s5, X.s9]) {
-      const r = x < X.lip || x > X.s9 ? 150 : Rc(x) + SKIN;
-      ctx.beginPath(); ctx.moveTo(x, 70); ctx.lineTo(x, CY - r); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x, CY + r); ctx.lineTo(x, H - 10); ctx.stroke();
+    for (const [n, x] of STN) {
+      let r = x < X.lip || x > X.s9 ? 150 * RS : Rc(x) + SKIN;
+      if (G.fan && x >= FX.nlip && x <= FX.s19) r = nacIn(x) + nacTh(x);
+      else if (G.fan && x < FX.nlip) r = FT + NSKIN;
+      const top = 70, bottom = below(n) ? H - 62 : H - 10;
+      if (CY - r > top) { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, CY - r); ctx.stroke(); }
+      if (CY + r < bottom) { ctx.beginPath(); ctx.moveTo(x, CY + r); ctx.lineTo(x, bottom); ctx.stroke(); }
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
   }
 
-  // ---- the animation: one step turns the shaft at the computed speed (slowed) and moves the parcels
+  // ---- the animation: one step turns each shaft at its computed speed (slowed) and moves the parcels
   let running = false, playing = !window.matchMedia("(prefers-reduced-motion: reduce)").matches, lastNow = null, speedMul = 1;
   function advance(dt) {
-    const before = ROT.phase;
+    const before = ROT.phase, fbefore = ROT.fan;
     ROT.phase += dt * 2 * Math.PI * (G.rpm / 60 / SLOW);
-    if (dt > 0) lastRps = (ROT.phase - before) / (2 * Math.PI * dt);
+    if (G.fan) ROT.fan += dt * 2 * Math.PI * (G.fan.rpm / 60 / SLOW);
+    if (dt > 0) { lastRps = (ROT.phase - before) / (2 * Math.PI * dt); lastFanRps = (ROT.fan - fbefore) / (2 * Math.PI * dt); }
     tAnim += dt; stepParticles(dt);
   }
   function frame(now) {
@@ -4357,13 +4581,27 @@ const ENG = (() => {
   }
   function start() { if (running) return; running = true; lastNow = null; resize(); requestAnimationFrame(frame); }
 
-  // ---- the HTML around it
-  const STN = [["0", X.s0, "free stream"], ["2", X.face, "compressor face"], ["3", X.s3, "compressor exit"], ["4", X.s4, "turbine inlet"],
-               ["5", X.s5, "turbine exit"], ["9", X.s9, "nozzle exit"]];
-  const STN_SIDE = { "4": " end", "5": " start" };
-  $("eng-stations").innerHTML = STN.map(([n, x, l]) => `<div class="eng-st${STN_SIDE[n] || ""}" style="left:${(x / W * 100).toFixed(2)}%"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+  // ---- the HTML around it: the stations this engine has (a fan adds 13 and 19 and moves 2 to its face; a lit
+  // afterburner adds 7)
+  let STN = [];
+  const STN_SIDE = { "4": " end", "5": " start" }, BELOW = new Set(["0", "13", "19"]);
+  const below = n => !!(G && G.fan && BELOW.has(n));
+  function stations() {
+    STN = [["0", X.s0, "free stream"]];
+    if (G.fan) STN.push(["2", FX.fan0, "fan face"], ["13", FX.s13, "fan exit"]);
+    else STN.push(["2", X.face, "compressor face"]);
+    STN.push(["3", X.s3, "compressor exit"]);
+    if (G.fan) STN.push(["19", FX.s19, "fan nozzle exit"]);
+    STN.push(["4", X.s4, "turbine inlet"], ["5", X.s5, "turbine exit"]);
+    if (G.ab) STN.push(["7", ABX.s7, "afterburner exit"]);
+    STN.push(["9", X.s9, "nozzle exit"]);
+    $("eng-stations").innerHTML = STN.map(([n, x, l]) => below(n)
+      ? `<div class="eng-st below" style="left:${(x / W * 100).toFixed(2)}%"><div class="l">${l}</div><div class="n">${n}</div></div>`
+      : `<div class="eng-st${STN_SIDE[n] || ""}" style="left:${(x / W * 100).toFixed(2)}%"><div class="n">${n}</div><div class="l">${l}</div></div>`).join("");
+  }
   const K_ = v => `${Math.round(v)} K`, kPa = v => `${(v / 1000).toFixed(1)} kPa`;
   function paintReadouts() {
+    $("eng-readouts").style.setProperty("--n", String(STN.length));
     $("eng-readouts").innerHTML = STN.map(([n, , l]) => {
       const s = G.st[n];
       return `<div class="eng-tile" style="--sw:${colorT(s.Tt)}"><div class="num">${n}</div><div class="name">${l}</div><dl><dt>Tt</dt><dd>${K_(s.Tt)}</dd><dt>pt</dt><dd>${kPa(s.pt)}</dd><dt>f</dt><dd>${s.far.toFixed(4)}</dd></dl></div>`;
@@ -4372,10 +4610,12 @@ const ENG = (() => {
   const probe = $("eng-probe");
   canvas.addEventListener("mousemove", e => {
     if (!G) return;
-    const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W;
-    const f = x < X.dome ? 0 : G.st["4"].far;
+    const r = canvas.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+    const where = regionAt(x, y), by = G.fan && /^(Bypass|Fan nozzle|Fan jet)/.test(where);
+    const T = by ? TgasBy(x) : Tgas(x), pt = by ? ptBy(x) : ptgas(x);
+    const f = by || x < X.dome ? 0 : x < (G.ab ? ABX.hold : W) ? G.st["4"].far : G.st["9"].far;
     probe.hidden = false;
-    probe.innerHTML = `<div class="r">${regionAt(x)}</div><div class="v"><span>T</span><span>${K_(Tgas(x))}</span></div><div class="v"><span>pt</span><span>${kPa(ptgas(x))}</span></div><div class="v"><span>f</span><span>${f.toFixed(4)}</span></div>`;
+    probe.innerHTML = `<div class="r">${where}</div><div class="v"><span>T</span><span>${K_(T)}</span></div><div class="v"><span>pt</span><span>${kPa(pt)}</span></div><div class="v"><span>f</span><span>${f.toFixed(4)}</span></div>`;
     const px = e.clientX - r.left, py = e.clientY - r.top;
     probe.style.left = (px + 190 > r.width ? px - 210 : px) + "px"; probe.style.top = py + "px";
   });
@@ -4393,21 +4633,42 @@ const ENG = (() => {
   function set(r, flame) {
     const run = r.run, st = {};
     for (const s of run.stations) st[s.label] = s;
-    const first = !G;
+    const kind = (G && G.fan ? "fan" : "") + (G && G.ab ? "ab" : "");
     G = { st, T0: run.settings.T0, V0: r.speeds.v0, V9: r.speeds.v9, T9: run.T9, vx: r.speeds.vx, K: r.compressor.stages,
-          nT: r.turbine_stages, rpm: r.compressor.rpm, flame, throatT: r.throat.t, conv: run.settings.nozzle === "convergent" };
-    RC_K = G.conv ? RC_CONV : RC_CD;
+          nT: r.turbine_stages, rpm: r.compressor.rpm, flame, throatT: r.throat.t, conv: run.settings.nozzle === "convergent",
+          fan: r.fan ? { K: r.fan.stages, rpm: r.fan.rpm, ratio: r.fan.radius_ratio, h: r.fan.h, share: r.fan.bypass_share,
+                         vx: r.fan.vx, throatT: r.fan.throat.t, Tt13: st["13"].Tt, T19: run.fan.T19, V19: run.fan.V19 } : null,
+          ab: run.afterburner ? { scale: r.ab_throat_scale } : null };
+    layout();
     COMP = rows(G.K, C0, C1, true); TURB = rows(G.nT, T0X, T1X, false);
+    FANR = G.fan ? rows(G.fan.K, FX.fan0, FX.fan1, true) : [];
     $("eng-nturb").textContent = String(G.nT);
-    if (first) { seed(); for (let i = 0; i < 90; i++) advance(1 / 30); }
+    stations();
+    // A new engine kind (or the first) re-seeds the parcels: a fan's share, or none, is fixed per parcel.
+    const kindNow = (G.fan ? "fan" : "") + (G.ab ? "ab" : "");
+    if (!P.length || kind !== kindNow || (G.fan && P.filter(p => p.byp).length !== Math.round(P.length * G.fan.share))) {
+      seed(); for (let i = 0; i < 90; i++) advance(1 / 30);
+    }
     paintReadouts(); resize(); drawFrame(); start();
   }
   // What the drawing USED (see the head of this block): read by the browser check.
   function drawn() {
     if (!G) return null;
-    return { rows: rowsDrawn, turbineRows: turbDrawn, rps: lastRps, slow: SLOW,
-             flameT: G.flame === null ? null : Tgas(FLAME_X), throatT: G.conv ? null : Tgas(X.throat),
-             speeds: { v0: speedAt(X.s0) / PX, vx: speedAt((X.face + X.s3) / 2) / PX, v9: speedAt(X.s9) / PX } };
+    const out = { rows: rowsDrawn, turbineRows: turbDrawn, rps: lastRps, slow: SLOW,
+                  flameT: G.flame === null ? null : Tgas(FLAME_X), throatT: G.conv ? null : Tgas(X.throat),
+                  speeds: { v0: speedAt(X.s0) / PX, vx: speedAt((X.face + X.s3) / 2) / PX, v9: speedAt(X.s9) / PX },
+                  stations: STN.map(s => s[0]), fan: null, ab: null };
+    if (G.fan) {
+      const byp = P.filter(p => p.byp).length;
+      out.fan = { rows: fanDrawn, rps: lastFanRps, ratio: nacIn(FX.s13) / Rc(X.face), share: byp / P.length, parcels: P.length,
+                  T13: TgasBy((FX.s13 + FX.duct) / 2), throatT: TgasBy(FX.fthroat), T19: TgasBy(FX.s19),
+                  vx: bySpeedAt((FX.fan0 + FX.s13) / 2) / PX, v19: bySpeedAt(FX.s19) / PX };
+    }
+    if (G.ab) {
+      const dry = (G.conv ? DRY_CONV : DRY_CD) * RS;
+      out.ab = { T7: Tgas(ABX.s7), scale: Rc(G.conv ? X.s9 : X.throat) / dry };
+    }
+    return out;
   }
   return { set, drawn, advance: dt => { advance(dt); drawFrame(); }, start, SLOW };
 })();
@@ -4482,8 +4743,27 @@ function showEngine() {
     ["Jet speed", `${fmt(sp.v9)} m/s`, "the Design view's run"],
     ["Nozzle throat", th.choked ? `${fmt(th.t)} K, at the speed of sound` : `${fmt(th.t)} K, at the exit`,
      th.choked ? "the model's sonic throat on the nozzle's gas" : "the jet never reaches the speed of sound: the exit's own temperature"],
-    ["Stations", "the six tiles", "the Design view's run"],
+    ["Stations", `the ${c.run.stations.length} tiles`, "the Design view's run"],
   ];
+  if (c.fan) {    // roadmap A11: the fan, sized as the compressor is, on its own shaft
+    const fn = c.fan, rf = c.run.fan, fth = fn.throat;
+    rows.push(
+      ["Air around the core", `${fmt(100 * fn.bypass_share, 3)} % of the parcels`, `bypass ratio ${fmt(rf.alpha, 3)}: ${fmt(rf.alpha, 3)} kg around the core for each kg through it`],
+      ["Fan stages", String(fn.stages), `rung 85's blade sizing on the fan's own work: ${fmt(fn.k_star, 3)} stages' worth at the ${fn.binding} limit, rounded up`],
+      ["Fan size", `${fmt(fn.radius_ratio, 3)} × the compressor's`, `the fan's face passes all the air (core and bypass): tip radius ${fmt(fn.r_tip * 100, 3)} cm at hub-to-tip ${fn.h}; the whole engine is drawn at that proportion`],
+      ["Fan shaft speed", `${fmt(fn.rpm)} rpm`, `fan tip speed ${fmt(fn.u_tip)} m/s over its radius: a second, slower shaft than the compressor's ${fmt(c.compressor.rpm)} rpm`],
+      ["Air speed into the fan", `${fmt(fn.vx)} m/s`, `rung 85's design flow coefficient times the fan's mean blade speed (${fmt(fn.u_m)} m/s)`],
+      ["Fan jet speed", `${fmt(rf.V19)} m/s`, "the Design view's run (station 19)"],
+      ["Fan nozzle throat", fth.choked ? `${fmt(fth.t)} K, at the speed of sound` : `${fmt(fth.t)} K, at the exit`,
+       fth.choked ? "the model's sonic throat for cold air, on station 19" : "the fan's jet never reaches the speed of sound: its exit temperature"]);
+  }
+  if (c.run.afterburner) {    // rung 102: the burning zone and the opened nozzle
+    const t7 = c.run.stations.find(x => x.label === "7");
+    rows.push(
+      ["Afterburner exit", `${fmt(t7.Tt)} K`, "the Design view's run (station 7, the afterburner's exit temperature knob)"],
+      ["Nozzle throat, lit", `${fmt(c.run.afterburner.a8_ratio, 3)} × the dry area (${fmt(c.ab_throat_scale, 3)} × its radius)`,
+       "the Design view's run: the hotter gas needs a bigger hole to leave at the same flow; the dashed marks show the dry throat"]);
+  }
   $("eng-computed").querySelector("tbody").innerHTML = rows.map(([a, b, w]) =>
     `<tr><td>${a}</td><td>${b}</td><td style="text-align:left;white-space:normal">${w}</td></tr>`).join("");
 }
