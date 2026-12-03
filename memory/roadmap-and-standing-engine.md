@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 97dd3700-c972-4de6-8e1c-5ace8f6fcf10
-  modified: 2026-11-15T00:26:32.907Z
+  modified: 2026-11-25T09:49:48.264Z
 ---
 
 **User, 2026-11-12:** "improve the project — design and concepts, current and future; fix bugs; if too big,
@@ -20,7 +20,8 @@ write plans for a lesser model. Carte blanche." What came of it:
 - **Shipped:** root `README.md`; `docs/sandbox/EXPERIMENTS.md` (19 experiments, numbers read off the page,
   gated since A2); the standing engine on the Design view (sandbox plan § 48). **Since done: A1, A3
   (every view, [[standing-engine-a3]]), A4, A5, A6 ([[equivalent-jet-split-a6]]); A2, A7, A8 on 2026-11-19
-  ([[small-tasks-a2-a7-a8]]). Part 2 is empty; only B1–B5 remain.**
+  ([[small-tasks-a2-a7-a8]]). Part 2 is empty; only B1–B5 remain.** (A9, A10 done 2026-11-24/25; A11 — draw the fan and afterburner on
+the Engine view — added OPEN 2026-11-25, see [[engine-changes-reach-cutaway]].)
 
 **Process lessons:**
 - **A refusal can be another rung's control flow.** Mach 0 failed in `try_freestream` and `try_score`; rung 41
