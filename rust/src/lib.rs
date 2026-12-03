@@ -185,6 +185,7 @@ pub mod sandbox_cooling;
 pub mod sandbox_cutaway;
 pub mod sandbox_transient;
 pub mod sandbox_two_shaft;
+pub mod sandbox_two_slam;
 pub mod sensed_cap;
 pub mod shared_actuator;
 pub mod split_wall;

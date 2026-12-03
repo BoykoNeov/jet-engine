@@ -1738,12 +1738,15 @@ pub fn check_grid() -> Vec<Settings> {
 /// The fly points the browser check runs natively AND in the browser build: every gas, three flights
 /// (the design's own, cruise at 11 km, supersonic at 11 km), the three map shapes in turn. Every one
 /// runs (a native panic would stop the check's native side).
-pub fn check_fly_grid() -> Vec<FlySettings> {
+pub fn check_fly_grid() -> Vec<FlySettings> { check_fly_grid_on(FlySettings::defaults()) }
+
+/// [`check_fly_grid`] on another base engine (rung 111: the one-shaft copies).
+pub fn check_fly_grid_on(base: FlySettings) -> Vec<FlySettings> {
     let mut out = Vec::new();
     for g in GasModel::ALL {
         for (i, &(tt4, m0, t0, p0)) in [(1500.0, 0.85, 250.0, 50_000.0), (1200.0, 0.85, 216.65, 22_632.1),
                                         (1700.0, 1.6, 216.65, 22_632.1)].iter().enumerate() {
-            out.push(FlySettings { gas: g, tt4, m0, t0, p0, map: MapShape::ALL[(out.len() + i) % 3], ..FlySettings::defaults() });
+            out.push(FlySettings { gas: g, tt4, m0, t0, p0, map: MapShape::ALL[(out.len() + i) % 3], ..base });
         }
     }
     out
@@ -1775,6 +1778,8 @@ pub fn check_requests() -> Vec<String> {
     out.extend(check_fan_requests());
     out.extend(crate::sandbox_cutaway::check_requests());
     out.extend(check_one_shaft_requests());
+    out.extend(check_one_shaft_copies());
+    out.extend(check_two_slam_requests());
     out
 }
 
@@ -1794,6 +1799,39 @@ pub fn check_one_shaft_requests() -> Vec<String> {
         fly(lit),
         fly(FlySettings { a8_match: true, ..lit }),
     ]
+}
+
+/// RUNG 111: one-shaft COPIES of every earlier group built on the default design (the fly grid, its map lines and
+/// running-line points, the slams, the afterburner flown), appended last. Since the default design flies two shafts,
+/// those groups check the two-shaft engine — or, where it refuses, compare two refusals; these keep the one-shaft engine
+/// checked as widely as before rung 111.
+pub fn check_one_shaft_copies() -> Vec<String> {
+    let one = FlySettings::one_shaft();
+    let mut out: Vec<String> =
+        check_fly_grid_on(one).iter().map(|s| jobj! { "op" => "fly", "fly" => s.to_json() }.dump_compact()).collect();
+    for m in MapShape::ALL {
+        out.push(jobj! { "op" => "map_lines", "fly" => FlySettings { map: m, ..one }.to_json() }.dump_compact());
+    }
+    for tt4 in [900.0, 1300.0] {
+        out.push(jobj! { "op" => "running_point", "fly" => FlySettings { tt4, ..one }.to_json() }.dump_compact());
+    }
+    out.extend(crate::sandbox_transient::check_requests_on(one));
+    out.extend(check_ab_fly_requests_on(one));
+    out
+}
+
+/// RUNG 111 step 4: the two-shaft slam's measured stops on the opening design (`tests/sandbox_two_slam.rs`'s census):
+/// a fast fuel-metered cut stops lean, a fast fuel-metered slam from low stops rich.
+pub fn check_two_slam_requests() -> Vec<String> {
+    let d = crate::sandbox_transient::SlamSettings::defaults();
+    let fly = FlySettings { gas: GasModel::Perfect, ..d.fly };
+    [(1500.0, 640.0, 0.06), (800.0, 1500.0, 0.02)].iter()
+        .map(|&(from, to, ramp)| {
+            let s = crate::sandbox_transient::SlamSettings { fly, from, to, ramp, settle: 3.0,
+                                                            mode: crate::sandbox_transient::ThrottleMode::Fuel };
+            jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact()
+        })
+        .collect()
 }
 
 /// RUNG 109's Design-view requests, appended LAST (every earlier request keeps its number): a turbofan on every gas at
@@ -1840,8 +1878,11 @@ pub fn check_ab_requests() -> Vec<String> {
 /// held, opened partway, and matched; fitted unlit with the nozzle opened; lit on every gas but equilibrium (one point
 /// there, matched, the cheaper solve); off its design flight; a running-line point; and the refusals in words — too
 /// hot, a throat out of range, the slam with the afterburner fitted.
-pub fn check_ab_fly_requests() -> Vec<String> {
-    let d = FlySettings::defaults();
+pub fn check_ab_fly_requests() -> Vec<String> { check_ab_fly_requests_on(FlySettings::defaults()) }
+
+/// [`check_ab_fly_requests`] on another base engine (rung 111: the one-shaft copies).
+pub fn check_ab_fly_requests_on(d: FlySettings) -> Vec<String> {
+
     let fly = |s: FlySettings| jobj! { "op" => "fly", "fly" => s.to_json() }.dump_compact();
     let lit = FlySettings { ab: Some(AbMode::Lit), tt7: 1900.0, ..d };
     let mut out = vec![

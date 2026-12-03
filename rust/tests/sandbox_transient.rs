@@ -17,8 +17,12 @@ use turbojet::sandbox_transient::{replay_step, slam, slam_precheck, stop_reason,
 use turbojet::components::ram_recovery;
 use turbojet::visuals::Json;
 
+/// The one-shaft slam's own design (rung 111: the opening design, fan pressure ratio 1.6, flies two shafts — its slam
+/// is `tests/sandbox_two_slam.rs`'s).
+fn one() -> SlamSettings { SlamSettings { fly: FlySettings::one_shaft(), ..SlamSettings::defaults() } }
+
 fn slam_on(gas: GasModel, mode: ThrottleMode, from: f64, to: f64, ramp: f64, settle: f64) -> SlamSettings {
-    let d = SlamSettings::defaults();
+    let d = one();
     SlamSettings { fly: FlySettings { gas, ..d.fly }, from, to, ramp, settle, mode }
 }
 
@@ -246,7 +250,13 @@ const FLAME_OUT: &str = r#"{"fly":{"design":{"T0":223.00297488710027,"p0":7120.1
 
 #[test]
 fn every_kind_of_stop_the_crash_map_found_is_driven_and_worded() {
-    let of = |j: &str| SlamSettings::from_json(&Json::parse(j)).unwrap();
+    // Rung 111: these crash-map requests predate the fan knob, so they read the default fan pressure ratio (1.6, two
+    // shafts); they are ONE-shaft cases (a turbojet's slam does not read the ratio), so it is pinned to 1.
+    let of = |j: &str| {
+        let mut s = SlamSettings::from_json(&Json::parse(j)).unwrap();
+        s.fly.design.pi_f = 1.0;
+        s
+    };
     // A stiff shaft at Mach 3.3: an RK stage lands at zero speed or below.
     let (_, stop) = stop_of(&of(OVERSTEP));
     assert_eq!(stop.kind, StopKind::Overstep, "{stop:?}");
@@ -294,7 +304,7 @@ fn every_kind_of_stop_the_crash_map_found_is_driven_and_worded() {
 
 #[test]
 fn each_slam_precheck_fires_on_its_case() {
-    let ok = SlamSettings::defaults();
+    let ok = one();
     assert!(slam_precheck(&ok).is_ok());
     let refused = |s: SlamSettings, needle: &str| {
         let m = slam_precheck(&s).err().unwrap_or_else(|| panic!("{s:?} should be refused")).0;
@@ -324,10 +334,10 @@ fn slam_settings_round_trip_and_the_entry_point_answers() {
     assert_eq!(back, s);
     let d = Json::parse(&call(r#"{"op":"slam_defaults"}"#));
     assert!(d.get("slam").is_some() && d.get("ds").is_some());
-    let r = Json::parse(&call(&format!(r#"{{"op":"slam","slam":{}}}"#, SlamSettings::defaults().to_json().dump_compact())));
+    let r = Json::parse(&call(&format!(r#"{{"op":"slam","slam":{}}}"#, one().to_json().dump_compact())));
     assert!(matches!(r.get("ok"), Some(Json::Int(1))), "{r:?}");
     let n = match r.get("s") { Some(Json::List(l)) => l.len(), _ => 0 };
-    assert_eq!(n, SlamSettings::defaults().expected_points());
+    assert_eq!(n, one().expected_points());
     assert!(matches!(r.get("stop"), Some(Json::Null)));
     let no = Json::parse(&call(r#"{"op":"slam","slam":{"ramp":0.05}}"#));
     assert!(matches!(no.get("ok"), Some(Json::Int(0))), "a refusal, not a crash");
@@ -335,7 +345,7 @@ fn slam_settings_round_trip_and_the_entry_point_answers() {
 
 #[test]
 fn slam_results_leave_at_full_precision() {
-    let o = slam(&SlamSettings::defaults()).unwrap();
+    let o = slam(&one()).unwrap();
     let j = Json::parse(&turbojet::sandbox_transient::slam_json(&o).dump_compact());
     let Some(Json::List(nu)) = j.get("nu") else { panic!("no nu column") };
     for (v, p) in nu.iter().zip(&o.points) {

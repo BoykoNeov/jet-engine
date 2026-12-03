@@ -145,15 +145,11 @@ pub fn slam_precheck(s: &SlamSettings) -> Result<(), DoesNotRun> {
         return no("The throttle slam flies the engine without an afterburner. Set the afterburner to \"not fitted\" \
                    to slam the throttle; an afterburner lit during a slam is on the Controls view.");
     }
-    // Rung 111: a design with a fan pressure ratio above 1 flies two shafts; the slam is rung 34's one shaft.
-    if crate::sandbox_two_shaft::two_shafts(&s.fly) {
-        return no(if s.fly.design.alpha > 0.0 {
-            "The throttle slam on a turbofan is not modelled yet (it comes with the next rung). Set the bypass ratio \
-             to 0 on the Design view."
-        } else {
-            "The throttle slam on two shafts (a fan pressure ratio above 1) is not wired on Fly it yet. Set the fan \
-             pressure ratio to 1 on the Design view to slam the one-shaft engine."
-        });
+    // Rung 111: a design with a fan pressure ratio above 1 flies two shafts — at bypass 0 the slam is the two-shaft
+    // march (`sandbox_two_slam`); on a turbofan it waits for rung 112.
+    if crate::sandbox_two_shaft::two_shafts(&s.fly) && s.fly.design.alpha > 0.0 {
+        return no("The throttle slam on a turbofan is not modelled yet (it comes with the next rung). Set the bypass \
+                   ratio to 0 on the Design view.");
     }
     let named = [("from", s.from), ("to", s.to), ("ramp", s.ramp), ("settle", s.settle)];
     if let Some((k, _)) = named.iter().find(|(_, v)| !v.is_finite()) {
@@ -258,6 +254,10 @@ impl SlamSolver {
     /// Capture the hardware, solve both endpoints (a below-idle endpoint PANICS, as slice 3's `fly`
     /// does — the page reads it with `explain_fly`), and build the schedule for the mode.
     pub fn new(s: &SlamSettings) -> Self {
+        // Rung 111: a two-shaft design's slam is `sandbox_two_slam`'s (`call_op` dispatches); this one would quietly
+        // build the ONE-shaft engine from it.
+        assert!(!crate::sandbox_two_shaft::two_shafts(&s.fly),
+                "the one-shaft slam on a two-shaft design (fan pressure ratio above 1): use sandbox_two_slam");
         let st = fly_solver(&s.at(s.to));
         // The march past rung 34's low-speed wall (plan § 42): a step the old march ended on is solved below choke.
         st.march_below_choke.set(true);
@@ -492,6 +492,9 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
             let empty = Json::Obj(Vec::new());
             match SlamSettings::from_json(req.get("slam").unwrap_or(&empty)) {
                 Err(e) => refusal(&e),
+                // Rung 111: two shafts at bypass 0 slam on the two-shaft march, one shaft on rung 34's.
+                Ok(s) if crate::sandbox_two_shaft::two_shafts(&s.fly) => crate::sandbox_two_slam::slam(&s)
+                    .map(|o| crate::sandbox_two_slam::slam_json(&o)).unwrap_or_else(|DoesNotRun(m)| refusal(&m)),
                 Ok(s) => slam(&s).map(|o| slam_json(&o)).unwrap_or_else(|DoesNotRun(m)| refusal(&m)),
             }
         }
@@ -506,11 +509,17 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
 /// march walked that wall in (it now runs through the marched closure).
 pub fn check_requests() -> Vec<String> {
     let mut out = vec![r#"{"op":"slam","slam":{}}"#.to_string()];
-    let d = SlamSettings::defaults();
+    out.extend(check_requests_on(SlamSettings::defaults().fly));
+    out
+}
+
+/// [`check_requests`] on another base engine (rung 111: the one-shaft copies) — the opening `{}` request aside.
+pub fn check_requests_on(base: FlySettings) -> Vec<String> {
+    let mut out = Vec::new();
     for gas in [GasModel::Perfect, GasModel::ThermallyPerfect, GasModel::Reacting, GasModel::ForkB] {
         for mode in ThrottleMode::ALL {
             for (from, to, ramp) in [(1100.0, 1500.0, 0.5), (1500.0, 1000.0, 0.1)] {
-                let s = SlamSettings { fly: FlySettings { gas, ..d.fly }, from, to, ramp, settle: 1.5, mode };
+                let s = SlamSettings { fly: FlySettings { gas, ..base }, from, to, ramp, settle: 1.5, mode };
                 out.push(jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact());
             }
         }
@@ -518,7 +527,7 @@ pub fn check_requests() -> Vec<String> {
     let stops = [(GasModel::ThermallyPerfect, ThrottleMode::Fuel, 1000.0, 1500.0, 0.1),
                  (GasModel::Perfect, ThrottleMode::Temperature, 1500.0, 640.0, 0.06)];
     for (gas, mode, from, to, ramp) in stops {
-        let s = SlamSettings { fly: FlySettings { gas, ..d.fly }, from, to, ramp, settle: 3.0, mode };
+        let s = SlamSettings { fly: FlySettings { gas, ..base }, from, to, ramp, settle: 3.0, mode };
         out.push(jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact());
     }
     out
