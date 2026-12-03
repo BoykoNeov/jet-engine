@@ -16,15 +16,14 @@ the one engine (steady) and the edge's real reason; **rung 112** brings the thro
 shape and one stall line EACH for the fan and the HP compressor; a bypass-0 engine with a fan ratio above 1 flies on
 two shafts (rung 110's rule).
 
-> **THE HEADLINE — a fan opens the street rung 39 kept one-way, and a fan moving away from stall still loses margin.**
-> On charts, a 0.01 weaker fan LOWERS the HP compressor's pressure ratio at every fan point that runs (1 439 of 1 439;
-> 6e−5 to 1.4e−3 of itself) at a fixed turbine entry — the anchor's reasoning: the LP turbine's fixed work is shared, a
-> weaker fan blows less bypass air, each kilogram of core air takes more of it, the HP compressor starts hotter. Rung
-> 39's bypass-0 engine hears its LP compressor only through the turbine charts' slope (≤ 2.4e−7; exactly 0 without it). And in
-> cruise the fan's flow coefficient walks AWAY from its stall line as the throttle comes back (to 1.14–1.30 at 900 K,
-> every α ≥ 6 line: 54 of 54) while its stall margin FALLS (e.g. 0.113 → 0.068): a margin measured as pressure headroom on a speed line
-> shrinks with the speed squared — rung 53's "a margin is a distance" on the fan. The charts also move the standing
-> low-throttle edge UP at high bypass, where the fan reaches its stall line.
+> **THE HEADLINE — a fan opens the street rung 39 kept one-way.** On charts, a 0.01 weaker fan LOWERS the HP
+> compressor's pressure ratio at every fan point that runs (1 439 of 1 439; 6e−5 to 1.4e−3 of itself) at a fixed
+> turbine entry — the anchor's reasoning: the LP turbine's fixed work is shared, a weaker fan blows less bypass air,
+> each kilogram of core air takes more of it, the HP compressor starts hotter. Rung 39's bypass-0 engine hears its LP
+> compressor only through the turbine charts' slope (≤ 2.4e−7; exactly 0 without it). And the charts move the
+> standing low-throttle edge UP at high bypass (19 points the flat-chart engine still runs); at (10, 1.48), 900 K, the
+> three chart pairs that still run have the fan past its stall line. **Not a headline:** the fan's cruise margin falls while its flow moves away from stall — the chart's
+> form, measured (§ 3, P3).
 
 ## The device (anchor § 1)
 
@@ -122,7 +121,8 @@ Vacuity guards (P2a, P2b and both of P3's flights score cells): passed.
   throttles. **Its bypass-0 half MISSED on the anchor's own oversight:** the changes (1e−8 to 2.4e−7) come through
   the TURBINE charts' efficiency slope — rung 39's spec already says its one-way street is exact only with flat turbine
   charts. A test (`p1_at_bypass_zero_the_arrow_is_the_turbine_chart`, 72 points) sets that slope to 0 and the change is
-  exactly 0.0; with it, worst 2.4e−7. So a fan opens the LP → HP arrow ~10⁴ times wider than the turbine charts do.
+  exactly 0.0; with it, worst 2.4e−7 — against the fan's 6.3e−5 to 1.45e−3 (different designs; at least
+  two decades apart).
 * **P2a's 108 are all design (2, 3.46):** its fan's `φ` falls in cruise even with its nozzle choked — the fan face
   carries the core air too, and at bypass 2 the core's falling flow outweighs the bypass's held flow (the fan behaves
   like a booster; rung 110's P6 met the same design). At α ≥ 6 the fan's `φ` RISES in cruise (to 1.14–1.30 at 900 K),
@@ -130,11 +130,15 @@ Vacuity guards (P2a, P2b and both of P3's flights score cells): passed.
 * **P3's cruise half is a coordinate trap, not a finding about the engine.** In cruise the FAN always has the smaller
   margin; the HP compressor never binds. But the two margins sit on different charts: the same 0.65 stall line gives the
   fan 0.076–0.113 at design and the HP compressor 0.31–0.34 (the flow-shaped charts). Comparing a margin LEVEL across
-  two compressors compares the knob settings (rung 53: a margin is a distance in a coordinate). What survives is a
-  TREND inside each chart: **at every α ≥ 6 design, in cruise the fan's flow coefficient moves AWAY from its stall line
-  (`φ` 1.0 → 1.14–1.30 at 900 K, on all 54 lines: 2 gases × 3 designs × 9 pairs) while its margin FALLS (e.g. (6, 1.81): 0.113 → 0.068).** The margin is a pressure-ratio
-  headroom on the fan's own speed line, and a speed line's pressure rise shrinks with the speed squared; slowing the
-  fan flattens the line faster than the growing flow distance gains. Standing, the fan has the smaller margin at every
+  two compressors compares the knob settings (rung 53: a margin is a distance in a coordinate). Inside the fan's chart
+  there is a TREND, and it is **the chart's form, not the fan's doing:** at every α ≥ 6 design, in cruise the fan's `φ`
+  moves AWAY from its stall line (1.0 → 1.14–1.30 at 900 K, on all 54 lines: 2 gases × 3 designs × 9 pairs) while its
+  margin FALLS (e.g. (6, 1.81): 0.113 → 0.068). The chart's whole rise scales with `ψ(φ)·n²` (rung 32), so at a held
+  `φ` the pressure headroom to the stall line shrinks with `n²`: held at design `φ`, the 900 K margin is within 0.03 of
+  `n²` times the design margin on every line. The fan's move in `φ` then wins back 27–66 % of what slowing alone costs
+  (`p3_the_cruise_margin_fall_is_the_speed_lines_n_squared`, 54 lines; the advisor's check). So moving away from stall
+  DOES buy margin; the speed line's flattening costs more. On a measured map the race could go either way.
+  Standing, the fan has the smaller margin at every
   point that runs (179 of 179). At bypass 0 the LP binds everywhere (216 of 216), as rung 41.
 * **P4's 72 flow misses** are (10, 1.48) and (6, 1.6) in cruise and climb, every shape pair and gas: the fan's
   corrected flow falls only to 0.74–0.76 (cruise) while the HP's falls to 0.64–0.69 — the choked fan nozzle holds the
@@ -153,6 +157,9 @@ Vacuity guards (P2a, P2b and both of P3's flights score cells): passed.
 * **D1–D2 are conventions:** one island for both fan streams; the speed line on the mass-averaged work.
 * **Stall margins are not comparable across the two compressors** (§ 3, P3): the same stall-line setting sits at a
   different distance on each chart, so "which compressor is nearest stall" reads the settings.
+* **A margin's trend with the throttle is mostly the chart family's `n²`** (§ 3, P3): rung 32's speed line makes the
+  pressure headroom scale with the speed squared, so on these charts every margin falls as the throttle comes back,
+  whatever the flow does. The "which way it moves" readings are representative, not the engine's.
 * **No turbofan slam** (rung 112); no afterburner with a fan; separate exhausts only.
 * **The edge rule names the next refusal down, in that refusal's own words** — 14 of the 169 are solver words for a
   stop (13 the LP turbine's flow law, 1 the chart's speed floor). A page reading them must word them plainly.

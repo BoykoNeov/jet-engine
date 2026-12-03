@@ -7,8 +7,8 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use turbojet::engine::{FlightCondition, Losses};
-use turbojet::flown_turbofan::{fly_rung109, split_rung109, FlownPoint, FlownStall, FlownTurbofan, EDGE_TAG,
-                               NOT_SETTLED};
+use turbojet::flown_turbofan::{fly_rung109, split_rung109, FlownPoint, FlownStall, FlownTurbofan, StallMargin,
+                               EDGE_TAG, NOT_SETTLED};
 use turbojet::gas::{FlowState, Gas};
 use turbojet::map::ComponentMap;
 use turbojet::turbofan::{build_turbofan, Fan, Turbofan};
@@ -841,7 +841,7 @@ fn predictions_section_3_scored() {
 /// P1's bypass-0 MISS, located (spec § 3): the HP compressor hears the booster only through the TURBINE charts — the
 /// booster's efficiency moves the LP shaft's speed, which moves the LP turbine's efficiency off its chart (`a_t`). With
 /// `a_t` 0 on both charts the arrow is exactly zero (rung 39's finding A, bit for bit); with the shapes' own `a_t` it
-/// is a residue some four decades under the fan's arrow.
+/// is a residue at least two decades under the fan's arrow (≤ 2.4e−7 against ≥ 6.3e−5, spec § 3).
 #[test]
 fn p1_at_bypass_zero_the_arrow_is_the_turbine_chart() {
     let mut n = 0;
@@ -869,4 +869,41 @@ fn p1_at_bypass_zero_the_arrow_is_the_turbine_chart() {
     }
     println!("P1@0: {n} points; with the turbine charts the worst residue {worst:.2e}");
     assert!(worst > 0.0 && worst < 1e-6);
+}
+
+/// § 3 P3, the cruise half read (the advisor's check, 2026-12-03): in cruise at α ≥ 6 the fan's `φ` moves AWAY from its
+/// stall line while its margin falls. How much of that fall is the speed alone? The chart's whole rise scales with
+/// `ψ(φ)·n²` (rung 32), so at a held `φ` the pressure headroom to the stall line shrinks about with `n²`: on every
+/// line, the margin at the 900 K speed with `φ` held at design is within 0.03 of `n²` times the design margin, and
+/// the fan's actual move in `φ` wins part of it BACK (its real margin is above the held-`φ` one). So the fall is the
+/// representative chart's form plus the margin's definition, not something the fan does.
+#[test]
+fn p3_the_cruise_margin_fall_is_the_speed_lines_n_squared() {
+    let (mut n, mut back) = (0, (f64::MAX, f64::MIN));
+    for g in [Gas::thermally_perfect as fn() -> Gas, Gas::reacting_equilibrium] {
+        for (alpha, pi_f) in [(6.0, 1.81), (10.0, 1.48), (6.0, 1.6)] {
+            for (_, fm) in shapes() { for (_, hm) in shapes() {
+                let ft = fly(g, alpha, pi_f, fm, hm);
+                let m = ft.map_core().expect("two shafts");
+                let (d, s) = (ft.try_stall(&cruise(), TT4_D).expect("design"), ft.try_stall(&cruise(), 900.0).expect("900 K"));
+                let marg = |nn: f64, phi: f64, al: f64, t: f64| m.pi_fan_at(nn, PHI_STALL, al, t) / m.pi_fan_at(nn, phi, al, t) - 1.0;
+                let p = &s.point;
+                let m_design = marg(1.0, 1.0, d.point.alpha, d.point.station("2").tt);
+                let m_held = marg(p.n_fan_corr, 1.0, p.alpha, p.station("2").tt);
+                let m_real = marg(p.n_fan_corr, p.phi_fan, p.alpha, p.station("2").tt);
+                let StallMargin::Margin(shipped) = s.fan else { panic!("past the stall line in cruise") };
+                assert!(rel(m_real, shipped) < 1e-9, "the probe reads the shipped margin");
+                assert!(p.phi_fan > 1.0 && m_real < m_design, "the trend itself (φ up, margin down)");
+                assert!((m_held / m_design - p.n_fan_corr.powi(2)).abs() < 0.03,
+                        "held-φ margin {:.3} of design vs n² {:.3}", m_held / m_design, p.n_fan_corr.powi(2));
+                assert!(m_real > m_held, "the move in φ wins margin back");
+                let won = (m_real - m_held) / (m_design - m_held);
+                back = (back.0.min(won), back.1.max(won));
+                n += 1;
+            } }
+        }
+    }
+    println!("P3 read: {n} lines; the move in φ wins back {:.0}–{:.0} % of what slowing alone costs", 100.0 * back.0,
+             100.0 * back.1);
+    assert_eq!(n, 54);
 }
