@@ -101,6 +101,85 @@ fn probe_fly_two_census() {
     }
 }
 
+/// The census again, one line per request to `CENSUS_OUT` (key, class, thrust, TSFC, seconds) — to compare two builds
+/// (how `fast_joint` was measured against the plain loop: `sandbox_two_shaft::build`'s note).
+#[test]
+#[ignore]
+fn probe_census_dump() {
+    let out = std::env::var("CENSUS_OUT").expect("CENSUS_OUT");
+    let d = Settings::defaults();
+    let designs = [(0.0, 1.6), (2.0, 3.46), (6.0, 1.81), (10.0, 1.48), (6.0, 1.6)];
+    let flights = [("design", d.t0, d.p0, d.m0), ("standing", 288.15, 101_325.0, 0.0), ("climb", 268.65, 70_108.0, 0.5),
+                   ("high", 220.0, 25_000.0, 0.9), ("supersonic", 216.65, 22_632.1, 1.6)];
+    let mut jobs = Vec::new();
+    for g in [GasModel::Perfect, GasModel::ThermallyPerfect, GasModel::Equilibrium] {
+        for built in ["cruise", "standing"] {
+            for &(alpha, pi_f) in &designs {
+                jobs.push((g, built, alpha, pi_f));
+            }
+        }
+    }
+    let rows = std::sync::Mutex::new(Vec::<String>::new());
+    std::thread::scope(|sc| {
+        for chunk in jobs.chunks(jobs.len().div_ceil(14)) {
+            let rows = &rows;
+            sc.spawn(move || for &(g, built, alpha, pi_f) in chunk {
+                let mut design = Settings { gas: g, alpha, pi_f, ..d };
+                if built == "standing" { design = Settings { t0: 288.15, p0: 101_325.0, m0: 0.0, ..design } }
+                let step = if g == GasModel::Equilibrium { 200.0 } else { 100.0 };
+                for &(fname, t0, p0, m0) in &flights {
+                    let mut tt4 = 600.0;
+                    while tt4 <= 2400.0 {
+                        let s = FlySettings { gas: g, t0, p0, m0, tt4, ..FlySettings::at_design(design) };
+                        let req = format!(r#"{{"op":"fly","fly":{}}}"#, s.to_json().dump_compact());
+                        let t = Instant::now();
+                        let r = quiet(|| call(&req));
+                        let secs = t.elapsed().as_secs_f64();
+                        let (class, thrust, tsfc) = match &r {
+                            Err(_) => ("PANIC".to_string(), f64::NAN, f64::NAN),
+                            Ok(txt) => {
+                                let j = Json::parse(txt);
+                                if matches!(j.get("ok"), Some(Json::Int(1))) {
+                                    let two = j.get("two").cloned().unwrap_or(Json::Null);
+                                    let k = |x: &str| str_of(two.get(x).unwrap_or(&Json::Null), "kind");
+                                    (format!("ok fan:{} hp:{}", k("stall_fan"), k("stall_hp")), num(&j, "thrust"),
+                                     num(&j, "tsfc"))
+                                } else {
+                                    let m = str_of(&j, "reason");
+                                    let head: String = m.chars().take(70).collect();
+                                    (format!("refused {head}"), f64::NAN, f64::NAN)
+                                }
+                            }
+                        };
+                        rows.lock().unwrap().push(format!("{g:?}|{built}|{alpha}|{pi_f}|{fname}|{tt4:.0}\t{class}\t{thrust:e}\t{tsfc:e}\t{secs:.3}"));
+                        tt4 += step;
+                    }
+                }
+            });
+        }
+    });
+    let mut rows = rows.into_inner().unwrap();
+    rows.sort();
+    std::fs::write(&out, rows.join("\n") + "\n").unwrap();
+    println!("{} rows to {out}", rows.len());
+}
+
+/// One request, timed, from `PROBE_POINT` = "alpha pi_f built(cruise|standing) t0 p0 m0 tt4" on the thermally perfect gas.
+#[test]
+#[ignore]
+fn probe_one_point() {
+    let v: Vec<String> = std::env::var("PROBE_POINT").expect("PROBE_POINT").split_whitespace().map(String::from).collect();
+    let x = |i: usize| v[i].parse::<f64>().unwrap();
+    let mut d = Settings { gas: GasModel::ThermallyPerfect, alpha: x(0), pi_f: x(1), ..Settings::defaults() };
+    if v[2] == "standing" { d = Settings { t0: 288.15, p0: 101_325.0, m0: 0.0, ..d } }
+    let s = FlySettings { gas: GasModel::ThermallyPerfect, t0: x(3), p0: x(4), m0: x(5), tt4: x(6), ..FlySettings::at_design(d) };
+    turbojet::two_spool::counters::reset();
+    let t = Instant::now();
+    let r = call(&format!(r#"{{"op":"fly","fly":{}}}"#, s.to_json().dump_compact()));
+    println!("{:.0} ms, joint passes {}: {}", 1e3 * t.elapsed().as_secs_f64(),
+             turbojet::two_spool::counters::cascade_calls(), &r[..r.len().min(400)]);
+}
+
 #[test]
 #[ignore]
 fn probe_one_equilibrium_point() {

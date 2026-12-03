@@ -921,6 +921,11 @@ pub struct TwoSpoolCore {
     /// RUNG 110: the fan, captured off the design engine ([`TwoSpoolEngine::fan`]). Read by rung 39's body alone; every
     /// other body refuses one ([`refuse_fan`](Self::refuse_fan)).
     pub fan: Option<FanHw>,
+    /// RUNG 111 (the page's speed): rung 39's joint `(f, pt4)` loop, fast. `false` by default — every shipped path, the
+    /// oracle and rungs 38–111's gates keep the plain loop bit for bit; only the sandbox's two-shaft *Fly it* turns it
+    /// on. On: the fan's bar (`FAN_TOL`, `FAN_MAX`, the rounding-floor stop) with or without a fan, and the loop jumps
+    /// to where its passes are heading once three plain steps shrink by one ratio ([`TwoSpoolCore::JUMP_FROM`]).
+    pub fast_joint: std::cell::Cell<bool>,
 }
 
 /// RUNG 105: a closure trial's warm start, set for the length of the trial and cleared on every exit, panics included.
@@ -957,6 +962,11 @@ impl TwoSpoolCore {
     /// RUNG 110: the step below which a sign-flipping, non-shrinking joint loop is at its rounding floor (the equilibrium
     /// gas's ~1.4e-10, measured), 7× that.
     pub const FAN_FLOOR: f64 = 1e-9;
+    /// RUNG 111 (`fast_joint`): the largest relative `pt4` step the loop jumps from — past it the loop is still finding
+    /// its way from the design guess (a first step is ~1 relative), and a ratio read there is not the loop's own.
+    pub const JUMP_FROM: f64 = 1e-2;
+    /// RUNG 111 (`fast_joint`): the slowest shrink jumped along (a jump is `1/(1 − ratio)` steps, here at most 50).
+    pub const JUMP_RATIO_MAX: f64 = 0.98;
 
     /// RUNG 92: does this core carry a shaft load that takes any power? `None` and zero demands
     /// on both shafts are INACTIVE — and an inactive one dispatches to the earlier code.
@@ -1241,6 +1251,7 @@ impl TwoSpoolCore {
             hp_warm: std::cell::Cell::new(f64::NAN),
             hp_last: std::cell::Cell::new(f64::NAN),
             fan,
+            fast_joint: std::cell::Cell::new(false),
         }
     }
 
@@ -2411,17 +2422,40 @@ fn r39_body(
     let mut c: Option<CascadeMap> = None;
     let mut split: Option<FanChart> = None;
     let mut converged = false;
-    let cap = if b.fan.is_some() { TwoSpoolCore::FAN_MAX } else { TwoSpoolCore::MAX };
+    // RUNG 111: `fast_joint` (off by default) runs the fan's bar with or without a fan, and jumps.
+    let fast = b.fast_joint.get();
+    let fan_bar = b.fan.is_some() || fast;
+    let cap = if fan_bar { TwoSpoolCore::FAN_MAX } else { TwoSpoolCore::MAX };
     let mut prev_dpt4 = f64::NAN;
+    // The jump's state: the plain steps since the last jump (newest last), the plain point a jump left (where a jump
+    // that lands somewhere the cascade refuses goes back to), and whether a refused jump has turned jumping off.
+    let mut steps: Vec<f64> = Vec::new();
+    let mut fallback: Option<(f64, f64)> = None;
+    let mut jumps_off = false;
     for _ in 0..cap {
         crate::steady_unchoked::track_pt4(b, pt4);
-        let owned = b.try_working_gas(f, tt4, pt4)?;
-        let wgas = owned.as_ref().unwrap_or(b.gas());
-        let (cm, sp) = core.try_cascade_map_at(wgas, tt2, pt2, tt4, f, b.fan.map(|_| FanFace { pt4, p0: flight.p0 }))?;
+        let pass = (|| -> Result<_, Abort> {
+            let owned = b.try_working_gas(f, tt4, pt4)?;
+            let wgas = owned.as_ref().unwrap_or(b.gas());
+            let (cm, sp) = core.try_cascade_map_at(wgas, tt2, pt2, tt4, f,
+                                                   b.fan.map(|_| FanFace { pt4, p0: flight.p0 }))?;
+            let pt4_new = b.pi_b * cm.c.pi_hpc * cm.c.pi_lpc * pt2;
+            let f_new = b.try_solve_f(cm.c.tt3, pt4_new, tt4)?;
+            Ok((cm, sp, pt4_new, f_new))
+        })();
+        let (cm, sp, pt4_new, f_new) = match (pass, fallback.take()) {
+            (Ok(x), _) => x,
+            // A jump landed where the cascade refuses: back to the plain point it left, and no more jumps — the plain
+            // loop's own refusals are the only ones this loop gives.
+            (Err(_), Some((ff, pp))) => {
+                (f, pt4, jumps_off) = (ff, pp, true);
+                steps.clear();
+                continue;
+            }
+            (Err(e), None) => return Err(e),
+        };
         split = sp;
-        let pt4_new = b.pi_b * cm.c.pi_hpc * cm.c.pi_lpc * pt2;
-        let f_new = b.try_solve_f(cm.c.tt3, pt4_new, tt4)?;
-        let tol = if b.fan.is_some() { TwoSpoolCore::FAN_TOL } else { TwoSpoolCore::TOL };
+        let tol = if fan_bar { TwoSpoolCore::FAN_TOL } else { TwoSpoolCore::TOL };
         let done = (f_new - f).abs() <= tol * (f_new + 1e-30)
             && (pt4_new - pt4).abs() <= tol * pt4_new;
         // RUNG 110: with a fan, the loop at its rounding floor. On the equilibrium gas the cascade's table inversions can
@@ -2429,17 +2463,36 @@ fn r39_body(
         // π_f 1.2, α 1, design Tt4 1500 at standing, flown to cruise at Tt4 1300), just over FAN_TOL. A step that is
         // below FAN_FLOOR, flips sign, and has not shrunk is that floor, not a crawl (a crawl keeps its sign).
         let dpt4 = (pt4_new - pt4) / pt4_new;
-        let floor = b.fan.is_some() && dpt4.abs() <= TwoSpoolCore::FAN_FLOOR
+        let floor = fan_bar && dpt4.abs() <= TwoSpoolCore::FAN_FLOOR
             && (f_new - f).abs() <= TwoSpoolCore::FAN_FLOOR * f_new
             && dpt4 * prev_dpt4 < 0.0 && dpt4.abs() >= 0.5 * prev_dpt4.abs();
         prev_dpt4 = dpt4;
         c = Some(cm);
-        f = f_new;
-        pt4 = pt4_new;
         if done || floor {
-            converged = true;
+            (f, pt4, converged) = (f_new, pt4_new, true);
             break;
         }
+        // RUNG 111 (`fast_joint`): the jump. Far from the root the loop's step shrinks by one ratio `ρ` a pass (measured
+        // 0.70–0.84 on the page's standing engines, steady to 3–4 digits), so the plain passes are heading for
+        // `pt4 + step/(1 − ρ)`. Jump there once three plain steps agree on `ρ` (to a tenth of `1 − ρ`); `f` rides the same
+        // `1/(1 − ρ)`, as it is slaved to `pt4`. The stop test above is unchanged — it reads a plain step, never a jump.
+        if fast && !jumps_off {
+            steps.push(dpt4);
+            if let [.., s0, s1, s2] = steps[..] {
+                let (rho, rho_before) = (s2 / s1, s1 / s0);
+                if s2.abs() <= TwoSpoolCore::JUMP_FROM && rho > 0.0 && rho < TwoSpoolCore::JUMP_RATIO_MAX
+                    && (rho - rho_before).abs() <= 0.1 * (1.0 - rho)
+                {
+                    let w = 1.0 / (1.0 - rho);
+                    fallback = Some((f_new, pt4_new));
+                    (f, pt4) = (f + w * (f_new - f), pt4 + w * (pt4_new - pt4));
+                    steps.clear();
+                    continue;
+                }
+            }
+        }
+        f = f_new;
+        pt4 = pt4_new;
     }
     let c = c.expect("the joint loop runs at least once");
     // RUNG 110: with a fan the bypass ratio rides this loop (it reads pt4), so an exhausted loop is REFUSED rather than

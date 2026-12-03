@@ -71,6 +71,10 @@ pub fn build(s: &FlySettings) -> Result<TwoShaftFly, DoesNotRun> {
     if s.hp_vane != HpVane::default() {
         ft.core().expect("two shafts").set_hp_vane(s.hp_vane);
     }
+    // The page's speed: the joint loop jumps along its own shrink and stops at the fan's bar (`TwoSpoolCore::fast_joint`).
+    // Measured (2026-12-03, the 2 400-request census on and off): no reply changes class; thrust moves ≤ 9e-8 relative
+    // (micronewtons, just above idle), ≤ 1e-9 at 1 853 of 1 872 points; the census's compute 779 s → 309 s.
+    ft.core().expect("two shafts").fast_joint.set(true);
     Ok(TwoShaftFly { tf, ft, design })
 }
 
