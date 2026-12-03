@@ -168,3 +168,9 @@ the PowerShell tool, and read the log's first line before trusting a "completed"
 `<<'EOF'` a doubled backslash arrived as ONE (a Windows path in a generated script became a TAB; a Rust string's line
 continuation in a patch script stopped matching), and inside `node -e "…"` every backtick span was RUN by bash as a
 command. For text that contains either, use the Write/Edit tools; in generated scripts write paths with forward slashes.
+
+**Windows PowerShell under PowerShell 7 cannot load `Get-FileHash`** (2026-12-03): `powershell -File` started from
+the agent's shell inherits PowerShell 7's module folders first, so a built-in cmdlet from a module is "not
+recognized" and check.ps1's page compare failed before the browser ran. Fixed in check.ps1 with .NET's SHA256; in any
+script the gate runs, prefer .NET calls to module cmdlets. And the heredoc hazard struck again: a `'\r?\n'` in a
+python heredoc became real CR/LF in browser.mjs — write JS regexes and `\t` with the Edit tool.
