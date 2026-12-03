@@ -218,21 +218,41 @@ fn the_entry_point_answers_every_fly_op() {
     let d = Json::parse(&call(r#"{"op":"fly_defaults"}"#));
     assert_eq!(FlySettings::from_json(&d).unwrap(), FlySettings::defaults());
 
-    let ran = Json::parse(&call(r#"{"op":"fly","fly":{"Tt4":1300}}"#));
+    // RUNG 111: the opening design (fan ratio 1.6) flies two shafts, with both stall margins; fan ratio 1 flies one.
+    let two = Json::parse(&call(r#"{"op":"fly","fly":{"Tt4":1300}}"#));
+    assert_eq!(two.get("ok"), Some(&Json::Int(1)), "{two:?}");
+    for k in ["stall_fan", "stall_hp"] {
+        assert!(matches!(two.get("two").and_then(|t| t.get(k)).and_then(|s| s.get("kind")), Some(Json::Str(m)) if m == "margin"));
+    }
+    let ran = Json::parse(&call(r#"{"op":"fly","fly":{"Tt4":1300,"design":{"pi_f":1}}}"#));
     assert_eq!(ran.get("ok"), Some(&Json::Int(1)), "{ran:?}");
+    assert!(ran.get("two").is_none());
     assert!(matches!(ran.get("stall").and_then(|s| s.get("kind")), Some(Json::Str(k)) if k == "margin"));
 
-    let pt = Json::parse(&call(r#"{"op":"running_point","fly":{"Tt4":1300}}"#));
+    let pt = Json::parse(&call(r#"{"op":"running_point","fly":{"Tt4":1300,"design":{"pi_f":1}}}"#));
     let (Some(Json::Float(a)), Some(Json::Float(b))) = (pt.get("nu"), ran.get("nu")) else { panic!("nu") };
     assert_eq!(a.to_bits(), b.to_bits(), "the running line's point is the fly point");
+    // Two shafts: the running line's point is the fly point on BOTH charts.
+    let pt2 = Json::parse(&call(r#"{"op":"running_point","fly":{"Tt4":1300}}"#));
+    for k in ["m_fan", "pi_f", "m_hp", "pi_hpc"] {
+        let g = |j: &Json| match j.get("two").and_then(|t| t.get(k)) { Some(Json::Float(x)) => *x, o => panic!("{k}: {o:?}") };
+        assert_eq!(g(&pt2).to_bits(), g(&two).to_bits(), "{k}");
+    }
 
     let Json::List(grid) = Json::parse(&call(r#"{"op":"running_grid","fly":{}}"#)) else { panic!("grid") };
     assert!(grid.len() > 10);
 
-    let lines = Json::parse(&call(r#"{"op":"map_lines","fly":{}}"#));
+    let lines = Json::parse(&call(r#"{"op":"map_lines","fly":{"design":{"pi_f":1}}}"#));
     let Some(Json::List(speed)) = lines.get("speed_lines") else { panic!("speed lines") };
     let Some(Json::List(stall)) = lines.get("stall_line") else { panic!("stall line") };
     assert!(speed.len() >= 6 && stall.len() >= 6);
+    let lines2 = Json::parse(&call(r#"{"op":"map_lines","fly":{}}"#));
+    for chart in ["fan", "hp"] {
+        let c = lines2.get(chart).unwrap_or_else(|| panic!("{chart} chart"));
+        let Some(Json::List(speed)) = c.get("speed_lines") else { panic!("speed lines") };
+        let Some(Json::List(stall)) = c.get("stall_line") else { panic!("stall line") };
+        assert!(speed.len() >= 6 && stall.len() >= 6, "{chart}");
+    }
 
     let refused = Json::parse(&call(r#"{"op":"fly","fly":{"phi_surge":2}}"#));
     assert_eq!(refused.get("ok"), Some(&Json::Int(0)));
@@ -241,7 +261,7 @@ fn the_entry_point_answers_every_fly_op() {
 /// A fly point measured (plan § 10.4's sweep) to fail inside the solver: the perfect gas, the given
 /// design pressure ratio and turbine-inlet temperature, flown at sea level.
 fn failing(pi_c: f64, tt4d: f64, m0: f64, tt4: f64) -> FlySettings {
-    FlySettings { design: Settings { pi_c, tt4: tt4d, ..Settings::defaults() }, gas: GasModel::Perfect, tt4,
+    FlySettings { design: Settings { pi_c, tt4: tt4d, pi_f: 1.0, ..Settings::defaults() }, gas: GasModel::Perfect, tt4,
                   t0: 288.15, p0: 101_325.0, m0, phi_surge: 0.3, ..FlySettings::defaults() }
 }
 
@@ -287,7 +307,7 @@ fn a_fly_point_with_no_positive_thrust_is_refused_below_idle_in_words() {
     use turbojet::afterburner::AbMode;
     for ab in [None, Some(AbMode::Unlit)] {
         let s = FlySettings { gas: GasModel::Perfect, map: MapShape::ALL[0], t0: 288.15, p0: 101_325.0, m0: 0.6,
-                              tt4: 450.0, ab, ..FlySettings::defaults() };
+                              tt4: 450.0, ab, ..FlySettings::one_shaft() };
         let st = fly_solver(&s);
         let eq = st.equilibrium(&s.flight(), s.tt4, Some(&s.map.map().with_phi_surge(s.phi_surge)));
         if ab.is_none() {

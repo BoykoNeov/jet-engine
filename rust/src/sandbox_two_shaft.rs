@@ -1,0 +1,256 @@
+//! RUNG 111 — *Fly it* on TWO SHAFTS (`docs/plans/rung111-anchor-fan-charts.md` § 1 D6). A design with a fan pressure
+//! ratio above 1, or a bypass stream, flies rung 110's split engine (`flown_turbofan::split_rung109`) on rung 111's two
+//! charts (`FlownTurbofan::with_charts`): the fan (with no bypass stream, the LP compressor) on its own chart shape and
+//! stall line, the HP compressor on `FlySettings::map` / `phi_surge`. A design with bypass 0 and fan ratio 1 keeps the
+//! one-shaft path in `sandbox.rs`, untouched (gate 3). One engine for every design: the user's decision
+//! (memory `rung111-decisions`).
+//!
+//! The reply carries slice 1's keys (the station table, T–s chart and pin & compare read it unchanged; with a bypass
+//! stream, rung 109's `fan` object and `ts_fan`), plus `two` — where each compressor sits on its chart, both shaft speeds,
+//! both stall margins. A margin past its stall line is the word `past_stall_line`, never a number.
+
+use crate::engine::EngineResult;
+use crate::flown_turbofan::{split_rung109, FlownStall, FlownTurbofan, StallMargin, EDGE_TAG, NOT_SETTLED};
+use crate::gas::Abort;
+use crate::hp_vane::HpVane;
+use crate::jobj;
+use crate::sandbox::{finite, or_null, outcome_json, ts_curves, ts_fan_points, ts_points, DoesNotRun, FanOutcome,
+                     FlySettings, NozzleMode, Outcome, Settings};
+use crate::turbofan::{build_turbofan, FanStream, Turbofan, TurbofanResult};
+use crate::two_spool::TwoSpoolMapCore;
+use crate::visuals::Json;
+
+/// Which engine *Fly it* flies (anchor D6): two shafts when the design has a bypass stream or a fan pressure ratio above
+/// 1 (rung 110's rule); otherwise the one-shaft path.
+pub fn two_shafts(s: &FlySettings) -> bool { s.design.alpha > 0.0 || s.design.pi_f > 1.0 }
+
+/// The two-shaft engine's own refusals, in words (anchor D9). Called first by `sandbox::fly_precheck`; nothing here on
+/// one shaft.
+pub fn precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
+    if !two_shafts(s) {
+        return Ok(());
+    }
+    let no = |m: &str| Err(DoesNotRun(m.to_string()));
+    if s.design.alpha > 0.0 && s.design.pi_f <= 1.0 {
+        return no("A bypass stream needs a fan pressure rise: with a fan pressure ratio of 1 nothing drives air around \
+                   the core. Set the fan pressure ratio above 1, or the bypass ratio to 0.");
+    }
+    if s.ab.is_some() && s.design.alpha > 0.0 {
+        return no("The afterburner is not modelled on a turbofan (it would need the two streams mixed first). Set the \
+                   bypass ratio to 0, or remove the afterburner.");
+    }
+    if s.ab.is_some() {
+        return no("The afterburner on two shafts (a fan pressure ratio above 1) is not wired on Fly it yet. Set the fan \
+                   pressure ratio to 1 on the Design view to fly the one-shaft engine with it.");
+    }
+    if s.hp_vane != HpVane::default() && s.design.alpha > 0.0 {
+        return no("The HP turbine vanes' reaction law is not built with a fan yet. Set the HP turbine vanes back to \
+                   choked, or the bypass ratio to 0.");
+    }
+    Ok(())
+}
+
+/// The frozen two-shaft engine and the design it was captured from.
+pub struct TwoShaftFly {
+    pub tf: Turbofan,
+    pub ft: FlownTurbofan,
+    /// The captured design's own run (convergent nozzle, the fly gas) — the "before" the page compares.
+    pub design: TurbofanResult,
+}
+
+/// Capture the design's hardware on two shafts and freeze it on the two charts (each with its stall line).
+pub fn build(s: &FlySettings) -> Result<TwoShaftFly, DoesNotRun> {
+    let d = s.capture();
+    let tf = build_turbofan(d.gas.gas(), d.pi_c, d.tt4, d.p0, d.losses(), d.fan());
+    let fl_d = d.flight();
+    let design = tf.try_run(&fl_d, d.mdot).map_err(|e| words(e, "The design does not run: "))?;
+    let c = split_rung109(&tf, &fl_d, d.mdot).map_err(|e| words(e, "The design does not split onto two shafts: "))?;
+    let ft = FlownTurbofan::with_charts(&tf.engine.gas, c, &fl_d, d.mdot,
+                                        s.fan_map.map().with_phi_surge(s.phi_surge_fan),
+                                        s.map.map().with_phi_surge(s.phi_surge));
+    if s.hp_vane != HpVane::default() {
+        ft.core().expect("two shafts").set_hp_vane(s.hp_vane);
+    }
+    Ok(TwoShaftFly { tf, ft, design })
+}
+
+/// Plain words for a two-shaft refusal, the model's own message kept after them. The edge of running (D7) leads with
+/// the physical refusal it found a little lower; its location is said in words too.
+pub fn words(e: Abort, lead: &str) -> DoesNotRun {
+    let m = &e.0;
+    let plain = if m.starts_with("rung-97:") || m.starts_with("rung-104:") {
+        "The exhaust nozzle cannot pass the low-pressure turbine's flow against the outside air's pressure, however \
+         little the turbine expands: the engine has no running point here. This is below idle; raise the throttle."
+    } else if m.starts_with("rung-103:") {
+        "At this throttle and flight the engine makes more drag than thrust: the jets' push no longer pays for the drag \
+         of the air the engine takes in. This is below idle; raise the throttle."
+    } else if m.starts_with("speed-line bracket fails") {
+        "The high-pressure compressor would have to turn slower than a tenth of its design speed, below the lowest speed \
+         its chart covers: the engine has no running point here. Raise the throttle."
+    } else if m.contains(NOT_SETTLED) {
+        "The engine's joint solve stopped settling here, at the edge of running. Raise the throttle a little."
+    } else if m.starts_with("The ") || m.starts_with("A ") {
+        return DoesNotRun(format!("{lead}{m}")); // already words (rung 109's refusals)
+    } else {
+        return DoesNotRun(format!("{lead}{} Model message: {m}", crate::sandbox::explain(m)));
+    };
+    let edge = if m.contains(EDGE_TAG) {
+        let k = m.split("for this reason ").nth(1).and_then(|r| r.split(" K below").next()).unwrap_or("?");
+        format!(" (Found {k} K below this throttle: at this throttle itself the solve stopped settling, at the very \
+                 edge of running.)")
+    } else {
+        String::new()
+    };
+    DoesNotRun(format!("{lead}{plain}{edge} Model message: {m}"))
+}
+
+/// One two-shaft fly run: the frozen engine and its point with both stall margins.
+pub fn fly(s: &FlySettings) -> Result<(TwoShaftFly, FlownStall), DoesNotRun> {
+    crate::sandbox::fly_precheck(s)?;
+    let t = build(s)?;
+    let st = t.ft.try_stall(&s.flight(), s.tt4).map_err(|e| words(e, ""))?;
+    if !(st.point.thrust > 0.0) {
+        return Err(DoesNotRun(format!(
+            "At this throttle and flight the engine makes more drag than thrust (net {:.0} N): this is below idle. \
+             Raise the throttle.", st.point.thrust)));
+    }
+    Ok((t, st))
+}
+
+fn margin_json(m: StallMargin) -> Json {
+    match m {
+        StallMargin::Margin(x) => jobj! { "kind" => "margin", "sm_n" => x },
+        StallMargin::PastStallLine => jobj! { "kind" => "past_stall_line" },
+    }
+}
+
+/// The flown point as rung 109's design-run shape (core result + bypass stream), so slice 1's and rung 109's reply
+/// writers read it unchanged.
+fn as_turbofan(p: &crate::flown_turbofan::FlownPoint) -> TurbofanResult {
+    let core = EngineResult { stations: p.stations.clone(), performance: p.performance, v0: p.v0,
+                              v9: p.core_exit.v9, m9: p.core_exit.m9, t9: p.core_exit.t9, p9: p.core_exit.p9 };
+    let (fan, fan_thrust) = match &p.fan {
+        Some(f) => (Some(FanStream { s13: f.s13, exit: f.exit }), f.fan_thrust),
+        None => (None, 0.0),
+    };
+    TurbofanResult { alpha: p.alpha, core, fan, core_thrust: p.core_thrust, fan_thrust }
+}
+
+/// The page's view of a two-shaft fly run, FULL precision.
+pub fn fly_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
+    let (t, st) = fly(s)?;
+    let p = &st.point;
+    let fl = s.flight();
+    // A fresh gas with THIS point's station-4 mixture frozen, as the burner froze it (the afterburner's scratch-gas
+    // route): a clone of the equilibrium gas is a fresh one with no mixture frozen (roadmap A11's lesson), and the solve's
+    // own gas is not reachable from here.
+    let gas = &s.gas.gas();
+    if gas.is_equilibrium() {
+        let s4 = p.station("4");
+        gas.try_freeze_equilibrium(s4.far, s4.tt, s4.pt).map_err(|e| words(e, ""))?;
+    }
+    let tr = as_turbofan(p);
+    let ts = ts_points(gas, &tr.core, &fl);
+    let curves = ts_curves(gas, &tr.core, &ts);
+    let fan = if tr.fan.is_some() {
+        let ts_fan = ts_fan_points(gas, &tr, &fl);
+        Some(FanOutcome { result: tr.clone(), best: None, chart: Vec::new(), ts_fan })
+    } else {
+        None
+    };
+    // Slice 1's view: the operating point, with the CORE air the engine chose (an output) and the pressure ratio overall.
+    let settings = Settings { t0: s.t0, p0: s.p0, m0: s.m0, tt4: s.tt4, pi_c: p.pi_f * p.pi_hpc, mdot: p.mdot_core,
+                              gas: s.gas, nozzle: NozzleMode::Convergent, afterburner: false, alpha: p.alpha,
+                              pi_f: p.pi_f, ..s.design };
+    let op = Outcome { settings, result: tr.core.clone(), ts, curves, ab: None, fan };
+    let mut j = outcome_json(&op)?;
+    let m = t.ft.map_core().expect("two shafts");
+    let d = &t.design;
+    let d_thrust = d.thrust_per_core() * s.design.mdot;
+    let fan_choked = p.fan_choked(s.p0).map(|c| Json::Int(c as i64)).unwrap_or(Json::Null);
+    let extra = jobj! {
+        "fly" => s.to_json(),
+        "two" => jobj! {
+            "alpha" => p.alpha, "pi_f" => p.pi_f, "pi_hpc" => p.pi_hpc,
+            "nu_fan" => finite(p.n_fan_map, "fan speed")?, "nu_hp" => finite(p.n_hp_map, "HP shaft speed")?,
+            "n_fan" => p.n_fan_corr, "phi_fan" => p.phi_fan, "m_fan" => p.n_fan_corr * p.phi_fan,
+            "n_hp" => p.n_hp_corr, "phi_hp" => p.phi_hp, "m_hp" => p.n_hp_corr * p.phi_hp,
+            "stall_fan" => margin_json(st.fan), "stall_hp" => margin_json(st.hp),
+            "phi_surge_fan" => m.map_lp().phi_surge, "phi_surge_hp" => m.map_hp().phi_surge,
+            "fan_map" => s.fan_map.key(), "hp_map" => s.map.key(),
+            "core_choked" => Json::Int(p.core_choked(s.p0) as i64), "fan_choked" => fan_choked,
+            "mdot_core" => p.mdot_core, "mdot_total" => p.mdot_core * (1.0 + p.alpha),
+            "mdot_ratio" => p.mdot_core / s.design.mdot,
+        },
+        "design_point" => jobj! {
+            "pi_c" => s.design.pi_c, "Tt4" => s.design.tt4, "mdot" => s.design.mdot,
+            "alpha" => s.design.alpha, "pi_f" => s.design.pi_f,
+            "thrust" => finite(d_thrust, "design thrust")?, "tsfc" => finite(d.core.performance.tsfc, "design TSFC")?,
+            "M9" => d.core.m9,
+        },
+    };
+    if let (Json::Obj(a), Json::Obj(b)) = (&mut j, extra) { a.extend(b); }
+    Ok(j)
+}
+
+/// One running-line point on both charts, without the reply's full rebuild. A throttle where the engine does not run
+/// panics, as the one-shaft `running_point_json` does — the page reads that as "the running line ends here".
+pub fn running_point_json(s: &FlySettings) -> Json {
+    let t = build(s).unwrap_or_else(|DoesNotRun(m)| panic!("{m}"));
+    let st = t.ft.try_stall(&s.flight(), s.tt4).unwrap_or_else(|e| panic!("{}", e.0));
+    let p = &st.point;
+    let sm = |m: StallMargin| match m { StallMargin::Margin(x) => Json::Float(x), _ => Json::Null };
+    jobj! {
+        "ok" => Json::Int(1), "Tt4" => s.tt4, "thrust" => p.thrust, "alpha" => p.alpha,
+        "two" => jobj! {
+            "m_fan" => p.n_fan_corr * p.phi_fan, "pi_f" => p.pi_f, "phi_fan" => p.phi_fan, "sm_fan" => sm(st.fan),
+            "m_hp" => p.n_hp_corr * p.phi_hp, "pi_hpc" => p.pi_hpc, "phi_hp" => p.phi_hp, "sm_hp" => sm(st.hp),
+            "nu_fan" => or_null(p.n_fan_map), "nu_hp" => or_null(p.n_hp_map),
+        },
+    }
+}
+
+/// A chart's pressure ratio at `(n, φ)` for drawing, `None` where its speed line does no work (`ψ(φ) ≤ 0`).
+fn chart_pi(m: &TwoSpoolMapCore, fan: bool, n: f64, phi: f64, alpha: f64) -> Option<f64> {
+    let cmap = if fan { m.map_lp() } else { m.map_hp() };
+    if !(cmap.psi(phi) > 0.0) {
+        return None;
+    }
+    let pi = if !fan {
+        m.pi_c_spool(&cmap, m.tau_hpc_d, m.base.eta_hpc, n, phi, m.tt25_d)
+    } else if m.base.fan.is_some() {
+        m.pi_fan_at(n, phi, alpha, m.tt2_d)
+    } else {
+        m.pi_c_spool(&cmap, m.tau_lpc_d, m.base.eta_lpc, n, phi, m.tt2_d)
+    };
+    Some(pi).filter(|x| x.is_finite())
+}
+
+/// Both charts for drawing: speed lines `(n, [(m, π)])` and the stall line `[(m, π)]` of each, read through the same
+/// chart arithmetic the operating point and its margins use, at the design inlet of each compressor (the fan's at the
+/// design bypass ratio).
+pub fn map_lines(s: &FlySettings) -> Json {
+    let t = build(s).unwrap_or_else(|DoesNotRun(m)| panic!("{m}"));
+    let m = t.ft.map_core().expect("two shafts");
+    let alpha_d = t.ft.components.alpha;
+    let chart = |fan: bool| {
+        let phi_s = if fan { m.map_lp().phi_surge } else { m.map_hp().phi_surge };
+        let (mut speed, mut stall) = (Vec::new(), Vec::new());
+        for k in 0..=7 {
+            let n = 0.5 + 0.1 * k as f64;
+            let mut line = Vec::new();
+            for i in 0..=24 {
+                let phi = 0.4 + 1.0 * i as f64 / 24.0;
+                if let Some(pc) = chart_pi(m, fan, n, phi, alpha_d) {
+                    line.push(Json::List(vec![Json::Float(phi * n), Json::Float(pc)]));
+                }
+            }
+            speed.push(jobj! { "n" => n, "points" => Json::List(line) });
+            if let Some(pc) = chart_pi(m, fan, n, phi_s, alpha_d) {
+                stall.push(Json::List(vec![Json::Float(phi_s * n), Json::Float(pc)]));
+            }
+        }
+        jobj! { "speed_lines" => Json::List(speed), "stall_line" => Json::List(stall) }
+    };
+    jobj! { "fan" => chart(true), "hp" => chart(false) }
+}

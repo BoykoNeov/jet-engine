@@ -144,8 +144,11 @@ fn the_refusals_are_in_words() {
         assert!(r.contains(words), "{settings}: {r}");
         assert!(!r.contains("Model message"), "{settings}: a refusal fell through to the panic words: {r}");
     }
+    // RUNG 111: a turbofan now FLIES (two shafts on two charts); only the afterburner with a fan stays refused there.
     let fly = Json::parse(&call(r#"{"op":"fly","fly":{"design":{"alpha":4}}}"#));
-    assert_eq!(fly.get("ok"), Some(&Json::Int(0)));
-    let Some(Json::Str(r)) = fly.get("reason") else { panic!() };
+    assert_eq!(fly.get("ok"), Some(&Json::Int(1)), "{fly:?}");
+    assert!(fly.get("two").is_some() && fly.get("fan").is_some());
+    let fly = Json::parse(&call(r#"{"op":"fly","fly":{"design":{"alpha":4},"ab":"lit"}}"#));
+    let Some(Json::Str(r)) = fly.get("reason") else { panic!("{fly:?}") };
     assert!(r.contains("turbofan"), "{r}");
 }

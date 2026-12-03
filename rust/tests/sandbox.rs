@@ -327,7 +327,7 @@ fn fly_it_standing_still_is_the_limit_of_slow_flight() {
     for gas in [GasModel::Perfect, GasModel::ThermallyPerfect] {
         for ab in [None, Some(AbMode::Unlit), Some(AbMode::Lit)] {
             for tt4 in [Settings::defaults().tt4, 1300.0] {
-                let at = |m0: f64| fly(&FlySettings { gas, m0, tt4, ab, ..FlySettings::defaults() })
+                let at = |m0: f64| fly(&FlySettings { gas, m0, tt4, ab, ..FlySettings::one_shaft() })
                     .unwrap_or_else(|e| panic!("{gas:?} {ab:?} {tt4} K at Mach {m0}: {}", e.0));
                 let (still, slow) = (at(0.0), at(1e-6));
                 let what = format!("fly {gas:?} {ab:?} {tt4} K");

@@ -454,15 +454,18 @@ fn part_b_held_lit_gives_less_thrust_and_eats_the_stall_margin() {
     assert!(held.detail.m6 < 0.2 && (dry.detail.m6 - 0.2).abs() < 1e-9);
 }
 
+/// RUNG 111: these pin rung 102's ONE-shaft afterburner, so the design's fan ratio is 1 (the opening design, 1.6, flies
+/// two shafts).
 fn fly_reply(extra: &str) -> Json {
-    Json::parse(&call(&format!(r#"{{"op":"fly","fly":{{{extra}}}}}"#)))
+    let one = if extra.contains("\"design\"") { String::new() } else { r#""design":{"pi_f":1},"#.to_string() };
+    Json::parse(&call(&format!(r#"{{"op":"fly","fly":{{{one}{extra}}}}}"#)))
 }
 
 #[test]
 fn part_b_the_fly_reply() {
     // Not fitted is the shipped reply byte for byte, whatever the afterburner keys say.
-    let plain = call(r#"{"op":"fly","fly":{}}"#);
-    assert_eq!(call(r#"{"op":"fly","fly":{"ab":"none","Tt7":2000,"a8_ratio":1.0,"a8_match":0}}"#), plain);
+    let plain = call(r#"{"op":"fly","fly":{"design":{"pi_f":1}}}"#);
+    assert_eq!(call(r#"{"op":"fly","fly":{"design":{"pi_f":1},"ab":"none","Tt7":2000,"a8_ratio":1.0,"a8_match":0}}"#), plain);
     let lit = fly_reply(r#""ab":"lit","Tt7":1900"#);
     let a = lit.get("afterburner").expect("the afterburner block");
     for k in ["mode", "match", "f_main", "f_ab", "pi_ab", "pi_heat", "M6", "M7", "passes", "a8_ratio", "dry"] {
@@ -487,13 +490,13 @@ fn part_b_refusals_are_in_words() {
     let why = |extra: &str| fly_reply(extra).get("reason").map(|r| r.dump_compact()).unwrap_or_default();
     assert!(why(r#""ab":"lit","Tt7":2600"#).contains("cannot reach 2600 K"));
     assert!(why(r#""ab":"lit","a8_ratio":2.5"#).contains("twice"));
-    assert!(why(r#""ab":"lit","design":{"M6":0.5}"#).contains("burning zone's entry speed"));
+    assert!(why(r#""ab":"lit","design":{"pi_f":1,"M6":0.5}"#).contains("burning zone's entry speed"));
     assert!(why(r#""ab":"maybe""#).contains("must be"));
-    let slam = call(r#"{"op":"slam","slam":{"fly":{"ab":"unlit"}}}"#);
+    let slam = call(r#"{"op":"slam","slam":{"fly":{"design":{"pi_f":1},"ab":"unlit"}}}"#);
     assert!(slam.contains("without an afterburner"), "{slam}");
     // A running-line point the afterburner refuses ends the line as any non-running point does (a panic the page
     // reads as "the line ends here") — with the afterburner's own words.
-    let hot = std::panic::catch_unwind(|| call(r#"{"op":"running_point","fly":{"ab":"lit","Tt7":2600}}"#)).unwrap_err();
+    let hot = std::panic::catch_unwind(|| call(r#"{"op":"running_point","fly":{"design":{"pi_f":1},"ab":"lit","Tt7":2600}}"#)).unwrap_err();
     assert!(hot.downcast_ref::<String>().is_some_and(|m| m.contains("cannot reach 2600 K")));
 }
 

@@ -732,12 +732,12 @@ pub fn explain_fly(message: &str) -> String {
     }.to_string()
 }
 
-fn finite(x: f64, what: &str) -> Result<f64, DoesNotRun> {
+pub(crate) fn finite(x: f64, what: &str) -> Result<f64, DoesNotRun> {
     if x.is_finite() { Ok(x) } else { Err(DoesNotRun(format!("The model gave a non-finite {what}."))) }
 }
 
 /// A value the page may show as "–": a non-finite one goes out as null instead of refusing the run.
-fn or_null(x: f64) -> Json {
+pub(crate) fn or_null(x: f64) -> Json {
     if x.is_finite() { Json::Float(x) } else { Json::Null }
 }
 
@@ -1025,12 +1025,20 @@ pub fn call(request: &str) -> String {
                 Ok(s) => match fly_precheck(&s) {
                     Err(DoesNotRun(m)) => refusal(&m),
                     Ok(()) => match op {
+                        // RUNG 111: a fan ratio above 1 or a bypass stream flies two shafts on two charts.
+                        "fly" if crate::sandbox_two_shaft::two_shafts(&s) => match crate::sandbox_two_shaft::fly_json(&s) {
+                            Ok(j) => j,
+                            Err(DoesNotRun(m)) => refusal(&m),
+                        },
                         "fly" => match fly(&s).and_then(|o| fly_json(&o)) {
                             Ok(j) => j,
                             Err(DoesNotRun(m)) => refusal(&m),
                         },
+                        "running_point" if crate::sandbox_two_shaft::two_shafts(&s) =>
+                            crate::sandbox_two_shaft::running_point_json(&s),
                         "running_point" => running_point_json(&s),
                         "running_grid" => Json::List(running_line_grid(&s).into_iter().map(Json::Float).collect()),
+                        _ if crate::sandbox_two_shaft::two_shafts(&s) => crate::sandbox_two_shaft::map_lines(&s),
                         _ => map_lines(&s),
                     },
                 },
@@ -1118,6 +1126,11 @@ pub struct FlySettings {
     /// RUNG 105: what sets the HP turbine vane's flow — the old choked vane (the default) or the reaction law. Written to
     /// a reply only off its default.
     pub hp_vane: HpVane,
+    /// RUNG 111 — on TWO shafts (`sandbox_two_shaft::two_shafts`), the fan's chart shape and stall line; `map` and
+    /// `phi_surge` are then the HP compressor's (on one shaft, the one compressor's, as before). Written to a reply only
+    /// off their defaults (every earlier reply keeps its bytes).
+    pub fan_map: MapShape,
+    pub phi_surge_fan: f64,
 }
 
 /// Where the page's stall-line knob opens: rung 36's own panel value.
@@ -1129,11 +1142,19 @@ impl FlySettings {
         Self::at_design(Settings::defaults())
     }
 
+    /// RUNG 111: the opening design with the fan ratio at 1 — the ONE-shaft engine (`fly`, rung 34's spool on a rung-32
+    /// map), the page's only engine before rung 111 and still its engine for such a design. The opening design itself
+    /// (fan ratio 1.6) flies two shafts (`sandbox_two_shaft`).
+    pub fn one_shaft() -> Self {
+        Self::at_design(Settings { pi_f: 1.0, ..Settings::defaults() })
+    }
+
     /// Flying `design` at its own design point (the reduce: shaft speed 1, `π_c` = design).
     pub fn at_design(design: Settings) -> Self {
         FlySettings { design, gas: GasModel::ThermallyPerfect, tt4: design.tt4, t0: design.t0,
                       p0: design.p0, m0: design.m0, map: MapShape::Flow, phi_surge: PHI_SURGE_DEFAULT,
-                      ab: None, tt7: design.tt7, a8_ratio: 1.0, a8_match: false, hp_vane: HpVane::default() }
+                      ab: None, tt7: design.tt7, a8_ratio: 1.0, a8_match: false, hp_vane: HpVane::default(),
+                      fan_map: MapShape::Flow, phi_surge_fan: PHI_SURGE_DEFAULT }
     }
 
     /// The afterburner flown: the design's hardware knobs, this flight's temperature.
@@ -1175,6 +1196,11 @@ impl FlySettings {
         }
         // Rung 105's, likewise.
         self.hp_vane.push_json(&mut j);
+        // Rung 111's two, likewise.
+        if let Json::Obj(kv) = &mut j {
+            if self.fan_map != MapShape::Flow { kv.push(("fan_map".into(), Json::Str(self.fan_map.key().into()))); }
+            if self.phi_surge_fan != PHI_SURGE_DEFAULT { kv.push(("phi_surge_fan".into(), Json::Float(self.phi_surge_fan))); }
+        }
         j
     }
 
@@ -1196,6 +1222,7 @@ impl FlySettings {
         num("p0", &mut s.p0)?;
         num("M0", &mut s.m0)?;
         num("phi_surge", &mut s.phi_surge)?;
+        num("phi_surge_fan", &mut s.phi_surge_fan)?;
         num("Tt7", &mut s.tt7)?;
         num("a8_ratio", &mut s.a8_ratio)?;
         match j.get("ab") {
@@ -1220,6 +1247,11 @@ impl FlySettings {
             Some(Json::Str(m)) => s.map = MapShape::from_key(m)?,
             Some(o) => return Err(format!("setting \"map\" must be text, got {o:?}")),
         }
+        match j.get("fan_map") {
+            None => {}
+            Some(Json::Str(m)) => s.fan_map = MapShape::from_key(m)?,
+            Some(o) => return Err(format!("setting \"fan_map\" must be text, got {o:?}")),
+        }
         s.hp_vane = HpVane::from_json(j, s.hp_vane)?;
         Ok(s)
     }
@@ -1229,16 +1261,15 @@ impl FlySettings {
 /// the captured design), and the off-design solver's own limits are named in plain words.
 pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
-    if s.design.alpha > 0.0 {
-        return no("Flying a turbofan off its design point is not modelled yet (rung 109 is the design point only). \
-                   Set the bypass ratio to 0 on the Design view to fly the turbojet.");
-    }
+    // RUNG 111: a turbofan flies (two shafts, `sandbox_two_shaft`); that engine's own refusals are there.
+    crate::sandbox_two_shaft::precheck(s)?;
     if s.design.compressor_polytropic || s.design.turbine_polytropic {
         return no("Flying the engine uses the isentropic efficiencies: the off-design solver reads the \
                    compressor and turbine through them. Switch both efficiency knobs to isentropic.");
     }
     precheck(&s.capture()).map_err(|DoesNotRun(m)| DoesNotRun(format!("The design does not run: {m}")))?;
-    let named = [("Tt4", s.tt4), ("T0", s.t0), ("p0", s.p0), ("M0", s.m0), ("phi_surge", s.phi_surge)];
+    let named = [("Tt4", s.tt4), ("T0", s.t0), ("p0", s.p0), ("M0", s.m0), ("phi_surge", s.phi_surge),
+                 ("phi_surge_fan", s.phi_surge_fan)];
     if let Some((k, _)) = named.iter().find(|(_, v)| !v.is_finite()) {
         return Err(DoesNotRun(format!("Setting {k} is not a number.")));
     }
@@ -1261,6 +1292,9 @@ pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     if !(s.phi_surge > 0.0 && s.phi_surge < 1.0) {
         return no("The stall line must sit between 0 and 1 in flow coefficient: below the design \
                    flow (1), above no flow (0).");
+    }
+    if crate::sandbox_two_shaft::two_shafts(s) && !(s.phi_surge_fan > 0.0 && s.phi_surge_fan < 1.0) {
+        return no("The fan's stall line must sit between 0 and 1 in flow coefficient: below the design flow (1),                    above no flow (0).");
     }
     if s.ab.is_some() {
         ab_precheck(&s.afterburner())?;

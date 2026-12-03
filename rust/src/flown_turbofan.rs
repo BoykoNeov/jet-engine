@@ -178,6 +178,8 @@ pub struct FlownPoint {
     pub thrust: f64,
     /// Core airflow, kg/s.
     pub mdot_core: f64,
+    /// The flight speed, m/s (RUNG 111: the page's T–s chart and equivalent jet read it).
+    pub v0: f64,
     /// Core net thrust per kilogram of CORE air, N·s/kg (it can be negative: the fan then carries the engine).
     pub core_thrust: f64,
     pub core_exit: NozzleExit,
@@ -328,7 +330,7 @@ impl FlownTurbofan {
                 let s9 = *b.stations.iter().find(|(l, _)| *l == "9").map(|(_, s)| s).expect("station 9");
                 Ok(FlownPoint {
                     tt4, m0: flight.m0, alpha: 0.0, pi_f: 1.0, pi_hpc: b.pi_c, stations: b.stations.clone(), fan: None,
-                    performance: b.performance, thrust: b.thrust, mdot_core: b.mdot_air,
+                    performance: b.performance, thrust: b.thrust, mdot_core: b.mdot_air, v0: b.v0,
                     core_thrust: b.performance.specific_thrust,
                     core_exit: NozzleExit { state: s9, m9: b.m9, t9: b.t9, v9: b.v9, p9: b.p9 },
                     n_fan: f64::NAN,
@@ -354,7 +356,7 @@ impl FlownTurbofan {
                     core_thrust: b.fan.map_or(b.performance.specific_thrust, |f| f.core_thrust),
                     core_exit: NozzleExit { state: s9, m9: b.m9, t9: b.t9, v9: b.v9, p9: b.p9 },
                     stations: b.stations, fan: b.fan, performance: b.performance, thrust: b.thrust,
-                    mdot_core: b.mdot_air, n_fan, n_hp, n_fan_map: r.n_lp_ratio, n_hp_map: r.n_hp_ratio,
+                    mdot_core: b.mdot_air, v0: b.v0, n_fan, n_hp, n_fan_map: r.n_lp_ratio, n_hp_map: r.n_hp_ratio,
                     n_fan_corr: r.n_lp, phi_fan: r.phi_lp, n_hp_corr: r.n_hp, phi_hp: r.phi_hp,
                 })
             }

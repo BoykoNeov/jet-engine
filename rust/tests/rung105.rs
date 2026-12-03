@@ -698,9 +698,9 @@ fn r8_the_setting_reaches_each_views_engine() {
                   turbojet::sandbox_cooling::cooling_point(&CoolingSettings { hp_vane: R30, ..k }, 1100.0).unwrap().dump_compact());
     assert_ne!(x, y, "the law moves a cooled point (the coolants move the HP turbine's expansion even choked)");
     // The range, in words.
-    let e = fly(&FlySettings { hp_vane: HpVane::Rows { reaction: 0.9 }, ..FlySettings::defaults() }).err().expect("refused");
+    let e = fly(&FlySettings { hp_vane: HpVane::Rows { reaction: 0.9 }, ..FlySettings::one_shaft() }).err().expect("refused");
     assert!(e.0.contains("reaction must be between"), "{}", e.0);
-    let e = fly(&FlySettings { hp_vane: R30, ab: Some(turbojet::afterburner::AbMode::Lit), ..FlySettings::defaults() })
+    let e = fly(&FlySettings { hp_vane: R30, ab: Some(turbojet::afterburner::AbMode::Lit), ..FlySettings::one_shaft() })
         .err().expect("refused");
     assert!(e.0.contains("afterburner on Fly it runs with the HP turbine's vanes choked"), "{}", e.0);
 }
