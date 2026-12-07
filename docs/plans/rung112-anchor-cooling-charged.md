@@ -27,7 +27,7 @@ memory still point at the right line.
 | D19 staging (O9.iv) | **SPLIT, COOLING FIRST** (user, 2026-12-07, as recommended) — **rung 112 = the cooling air charged on every over-limit view; rung 113 = real seconds (this anchor's §§ 0–6); the turbofan slam moves to rung 114.** The renumbering edits are O10 |
 | D20 overheating (O11) | **BOTH, ON A SWITCH** (user, 2026-12-07) — "cooling air: re-set at every point / fixed at design"; **re-set the default** (D15 stands); fixed-at-design sizes the shares at the design point and holds them, the metal temperature then a READING that can exceed its limit (rung 93's fixed-engine framing B, off design). Every engine D13/D16 reaches carries both |
 | D21 blade air on ONE shaft | **A TURBINE-STAGES KNOB, DEFAULT 3** (user, 2026-12-07: "what is closer to reality", then "why not research first", then 3 over my 2) — on the one-shaft engine the blade air rejoins after the FIRST wheel and works in the remaining stages; 1 stage = no work (the upper bound on cooling's cost) exactly. Sources (§ 2): Masci & Sciubba 2019's cooled first stage + uncooled rest; Yin & Gangoli Rao 2017's "50 % of the cooling air for the first stage HPT rotor participates in the work output" (their own compromise, citing Walsh & Fletcher 2004); real one-shaft turbojets near our pressure ratio 10 — J85 (8.3, 2 stages), Atar 9 (2), J79 (about 12, 3). The Engine view draws the knob's count (today 2, a fixed drawing choice). The two-shaft HP turbine stays ONE stage (its blade air works in the LP turbine) — named, not widened. Which variable splits the stages (work, temperature drop or pressure ratio) is a § 3 derivation choice, not a user one |
-| D22 the spin-up (pumping) power | **INCLUDE IT, RESEARCH FIRST** (user, 2026-12-07, prompted by a side note: the stage knob makes cooling cheaper, the left-out spin-up dearer). Blade air must be brought to the wheel's speed before it enters it — shaft power of order blade speed squared per kg of blade air (the Euler work equation). The model has no TURBINE blade speed: derive it from the stage count (D21) and a published stage-loading figure, sourced before any bar. A rough size before research (a recalled loading range, NOT a source): a quarter to a third of the work D21 gives back. Pre-swirl nozzles, which cut it, would be a further user choice |
+| D22 the spin-up (pumping) power | **INCLUDE IT, RESEARCH FIRST** (user, 2026-12-07, prompted by a side note: the stage knob makes cooling cheaper, the left-out spin-up dearer). Blade air must be brought to the wheel's speed before it enters it — shaft power of order blade speed squared per kg of blade air (the Euler work equation). The model has no TURBINE blade speed: derive it from the stage count (D21) and a published stage-loading figure, sourced before any bar. ~~A rough size before research: a quarter to a third of the work D21 gives back~~ — **SUPERSEDED, never a bar**: that was the GROSS spin-up, counted as lost. By the Euler work equation the shaft power goes INTO the blade air's total enthalpy (it rejoins hotter, and the later stages and the nozzle recover part), so § 3 charges BOTH halves — the shaft debit and the same energy added to the blade air at the mixer after wheel 1 — or the mixer's energy assertion checks something false. Pre-swirl nozzles, which cut it, would be a further user choice |
 
 ## 0. What it adds, in one paragraph
 
@@ -62,8 +62,15 @@ source is needed for the charge itself; D18's re-equilibration uses the equilibr
   nine-stage compressor and two-stage turbine (Wikipedia; Polish Aviation Museum, Atar 09C). J79 pressure ratio "about
   12" is a design goal found in one source, not a confirmed rating.
 - D22's stage loading: NOT yet sourced — searches found a 1.5–2.5 range (Cohen et al. 1987, as quoted second-hand)
-  and 1.7–1.85 in a definition with 2U² in the denominator (an HPT design review); the convention must be settled from
-  a primary text before it feeds a bar.
+  and 1.7–1.85 in a definition with 2U² in the denominator (an HPT design review, unreadable to automated fetch); the
+  convention must be settled from a primary text before it feeds a bar.
+- **Primary text found:** Glassman, A. J. (ed.), *Turbine Design and Application*, NASA SP-290 (full text
+  https://archive.org/stream/nasa_techdoc_19950015924/19950015924_djvu.txt). Ch. 2, eq. (2-66): the speed-work parameter
+  `λ = U²/(gJ·Δh)` (US units; `λ = U²/Δh` in SI), its reciprocal the "loading factor or loading coefficient" (2-67).
+  Ch. 3 (Stewart): "For each diagram type, the highest efficiency occurs at a speed-work parameter, λ, value of 1 …
+  Between λ=1 and λ=0.5, the efficiency curves are rather flat. As λ is reduced below 0.5, efficiency decreases more
+  rapidly. High total efficiencies, therefore, are achievable with any of these diagram types for λ values greater than
+  about 0.5." So the stage loading `Δh/U²` of an efficient stage lies in 1–2 — the value within it is NOT yet chosen.
 
 ## 3. The physics to build (to DERIVE before code — headings only for now)
 
