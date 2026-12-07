@@ -1,0 +1,11 @@
+# Rung 112 — scratch scripts and their outputs
+
+Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-probe112`, deleted after use).
+
+- `onset_step.rs` → `onset_step.txt` — anchor § 3.1: the step D18 (re-equilibrate at each mixer) brings at the onset of
+  blade air on the equilibrium gas. The rotor-exit gas, frozen since station 4, re-equilibrated with ZERO air added
+  (absolute scale-B enthalpy and pressure held, T solved), on the page's default design (`Settings::defaults()`,
+  `build_turbojet`), at two mixer places: after the whole turbine (station 5) and after one third of its temperature
+  drop (D21's three stages; interstage pressure from the frozen isentropic relation — sizing only).
+- `e3_*.py` (+ `e3_shell_output.txt`) — earlier, from commit `7bc67f5`: the turbine blade thickness sourced from NASA
+  CR-165608 (the E3 HP turbine) for the anchor's O7 cooling-air choices.

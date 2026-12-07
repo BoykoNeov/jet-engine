@@ -134,7 +134,12 @@ after the rotor's expansion: as its share → 0⁺ it still re-equilibrates the 
 lower `Tt44`, so recombination warms it with no air added, while at zero share the mixer is skipped (the reduce). So on
 the equilibrium gas the page's thrust and fuel STEP where blade air begins (≈ 1111 K on the Design view, § 7 O8 (c)).
 Expected small there (rung 6: equilibrium vs Fork B moved `f` by +0.02 % at 1500 K) and growing with `Tt4`; a frozen
-blend (my earlier option) has no step. To measure with a probe, then ask.
+blend (my earlier option) has no step. **MEASURED 2026-12-08** (`docs/plans/scratch-archive/rung112/onset_step.*`, the
+page's default design, zero air added; after one third of the turbine's drop / after all of it): `Tt4` 1111 K +0.0009 /
++0.0013 K · 1500 K +0.07 / +0.13 K · 1800 K +0.56 / +1.20 K · 2000 K +1.74 / +3.92 K. At the onset (≈ 1000–1200 K on
+any engine) the step is about a thousandth of a kelvin, invisible; above it the warming is D18's physics (recombination
+at the mixer), smooth in `Tt4`. **Not put to the user** — no visible step exists. The § 4 bars must not read the
+equilibrium gas's cooled point to better than this warming unless they model it.
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
