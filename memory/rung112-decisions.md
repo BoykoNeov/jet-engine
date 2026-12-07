@@ -92,3 +92,10 @@ knob (user over my "none"), default to be researched. D26 Gauntner as published 
 Lesson: the spin-up is NOT lost power — Euler puts it into the blade air's enthalpy; charge both halves (I first told
 the user the gross figure as the cost; corrected).
 D25 default 0.5 (user over my 0; chosen, not published — SR 1 at ~70 % radius).
+**2026-12-08 cont.: D27, D28; 3.1 and 3.4 derived.** D27 cool EVERY stage of the one-shaft turbine as needed (a probe
+showed stages 2–3 need 5.1 % air vs stage 1's 4.8 % at 1500 K — first-stage-only undercharged by half); the two-shaft
+LP turbine stays uncooled (rung 93's concession, told, not widened). D28 the Cool the turbine view pays the spin-up
+too. D18's onset step measured negligible (0.001 K at the 1111 K onset). § 3.4 carries a "TO REWRITE per D27" box.
+Next: rewrite § 3.4 per stage, then (c) the off-design pins, (d) the rung-93 mapping, then § 4. Lesson: a "realistic"
+choice (3 stages) can expose a simplification nearby (uncooled later stages) — run the model's own correlation on the
+new parts before building on them.

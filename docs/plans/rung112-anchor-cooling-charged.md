@@ -32,6 +32,8 @@ memory still point at the right line.
 | D24 which engines pay the spin-up | **EVERY ENGINE** (user, 2026-12-08, as recommended) — the two-shaft HP turbine gets its blade speed the same way (its own work, ONE stage — D21 — and the same loading), so the spin-up is charged by one rule everywhere |
 | D25 pre-swirl | **A PRE-SWIRL KNOB** (user, 2026-12-08, over my "none") — `k`, **the share of the spin-up the pre-swirl saves**: the blade air's angular momentum on arrival as a share of what it leaves the blade with, `k = SR·(r_p/r_b)²` (SR the nozzle's swirl over disc speed, `r_p` the nozzle's radius, `r_b` where the air leaves the blade; Euler, § 3), so the charge is `U_b²(1−k)`. 0 = no pre-swirl, the full spin-up; **capped at 1** (above it the coolant would drive the rotor); `k = 1` is an exact reduce (no debit, no enthalpy added — D22 off). Researched: SR near 1 is sourced (losses least near 1; a patent gives 1.15–1.25); `r_p/r_b` is engine geometry, NOT sourced, so any default above 0 is chosen. Per D26 it moves shaft power only — it does NOT lower the blade's air demand (a concession). **Default 0.5** (user, 2026-12-08, over my 0): a CHOSEN middle, not published — about SR = 1 from nozzles at roughly 70 % of the blade radius; the spec says so |
 | D26 the coolant temperature the metal sees | **GAUNTNER AS PUBLISHED** (user, 2026-12-08, as recommended) — the blade's coolant stays the extraction temperature (`Tt3`, rung 93's `TC`, the temperature his fit was made with); the rotor-frame heating of an unswirled coolant (≈ `U²/2cp`, 25–50 K at these speeds, rough) is NOT added, so nothing is counted twice. Stated in the spec's concessions |
+| D27 the later stages (O13) | **COOL EVERY STAGE AS NEEDED** (user, 2026-12-08, as recommended) — every row of every stage of the one-shaft turbine takes the air Gauntner says its metal needs (later rows: pattern factor 0.13, rung 93's rules), each stream rejoins after its own row, and each stage's blade air pays its own spin-up. § 3.4 is restructured from "cooled first stage + uncooled rest" to per-stage cooling. The two-shaft LP turbine stays uncooled — rung 93's existing concession, told to the user, not widened |
+| D28 the spin-up on *Cool the turbine* (O12) | **YES, CHARGE IT THERE TOO** (user, 2026-12-08, as recommended) — one rule on every view; that view's page numbers move (rungs 91/93's own tests and oracles do not) |
 
 ## 0. What it adds, in one paragraph
 
@@ -142,6 +144,14 @@ equilibrium gas's cooled point to better than this warming unless they model it.
 
 ### 3.4 The stages, the blade speed and the spin-up
 
+> **TO REWRITE per D27 (2026-12-08): every stage cooled as needed.** Below is written for a cooled first stage and
+> uncooled rest. What carries over unchanged: equal specific work per stage (one `ω`, one radius, one `ψ`), the
+> spin-up's two halves, the blade speed off design from the shaft, the polytropic split, the reduces. What changes:
+> stage `j` has its own vane stream `ε_vj` (in before rotor `j`) and blade stream `ε_bj` (in after it, with its own
+> spin-up), so the shaft balance becomes `Δh_s·Σ_j (G + Σ_{i<j}(ε_vi + ε_bi) + ε_vj) = P_c/η_m + Σ_j ε_bj(1 − k)U²`,
+> each row's need is Gauntner's on its own inlet gas (later rows: pattern factor 0.13), and the limited shares become
+> a fixed point over `2n` streams (rung 93's `try_limited_design`, widened). The rewrite comes before § 4.
+
 **The stage split (D21) — equal specific work, forced.** One shaft turns every stage at one `ω`; a repeating design
 keeps one mean radius, so every stage has the same blade speed `U`; D23 gives every stage the same loading `ψ`. So
 every stage takes the same work PER KILOGRAM OF THE GAS PASSING IT, `Δh_s = ψU²` — work per kg, not temperature drop
@@ -208,7 +218,7 @@ draws the cooling air (user rule, memory `engine-changes-reach-cutaway`).
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O13 — OPEN (2026-12-08, advisor check, measured): the LATER stages need cooling too.** By the model's own
+- **O13 — SETTLED 2026-12-08 as D27 (every stage cooled as needed).** Was OPEN (2026-12-08, advisor check, measured): the LATER stages need cooling too.** By the model's own
   correlation (Gauntner's 0.13 pattern factor for every row after the first stator; `scratch-archive/rung112/
   later_rows.*`, uncooled default engine, three stages of equal temperature drop, page limits), stage 2 rows need air
   from `Tt4` ≈ 1200 K and stage 3's from ≈ 1300 K; at the 1500 K default stage 1 needs 3.00 % vane + 1.84 % blade, stages
@@ -217,7 +227,7 @@ draws the cooling air (user rule, memory `engine-changes-reach-cutaway`).
   needed (Gauntner per row, a mixer per stream, each stage's blade air its own spin-up), or first stage only, stated
   as a lower bound with the later rows' metal shown as an over-limit reading (D20's way). The two-shaft LP turbine has
   the same gap — rung 93's existing concession (named, not widened unless asked). Put to the user with O12.
-- **O12 — OPEN (2026-12-08): does the spin-up reach the *Cool the turbine* view?** That view already pays for cooling
+- **O12 — SETTLED 2026-12-08 as D28 (yes, charged there too).** Was: does the spin-up reach the *Cool the turbine* view? That view already pays for cooling
   (rungs 91/93, framings A and B). D24 says every engine pays the spin-up, so with the knob at its default (`k` 0.5)
   that view's numbers would move on the page (rungs 91/93's own tests and oracles do not: they never call the page).
   Put to the user with the predictions.
