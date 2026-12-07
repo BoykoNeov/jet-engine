@@ -1,4 +1,4 @@
-# Plain-language notes, rungs 25–110
+# Plain-language notes, rungs 25–111
 
 `NOTES.md` at the repository root tells rungs 1–22 in everyday words. This folder carries the story on, one
 file per family of rungs (the families of `CLAUDE.md`'s rung table). Each rung gets: what it found, in one
@@ -28,6 +28,7 @@ note is a bug.
 | 106–108 governor beside the limiters | [106-108-governor-beside-limiters.md](106-108-governor-beside-limiters.md) | written 2026-11-12 |
 | 109 turbofan (design point) | [109-turbofan.md](109-turbofan.md) | written 2026-11-19 |
 | 110 turbofan flown | [110-turbofan-flown.md](110-turbofan-flown.md) | written 2026-11-24 |
+| 111 turbofan on charts | [111-turbofan-on-charts.md](111-turbofan-on-charts.md) | written 2026-12-07 |
 
 Every family from 25 to 108 is written (roadmap A4, done 2026-11-14). A later rung that corrects one of these notes
 should add a "Later" line to it.

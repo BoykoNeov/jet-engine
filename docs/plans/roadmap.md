@@ -444,9 +444,10 @@ the core.
 - *Then:* flying it off design, and the fan's own stall line.
 - **Status: the smallest step is DONE — rung 109, 2026-11-19** (`docs/rung109-spec.md`; the Design view's *Fan
   (turbofan)* box). **Flown off design: DONE — rung 110, 2026-11-24** (`docs/rung110-spec.md`; the textbook method,
-  no maps, on the two-shaft engine — model and a CLI panel, no page change). Open: rung 111 (the fan and compressor
-  maps, Fly it switched to this engine for every design, and the edge-of-running message the spec leaves OPEN), a mixed
-  exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
+  no maps, on the two-shaft engine — model and a CLI panel, no page change). **On charts, on the page: DONE — rung 111,
+  2026-12-07** (`docs/rung111-spec.md`; the fan and HP-compressor charts with a stall line each, *Fly it* switched to
+  this engine for every design (two shafts at bypass 0, with the slam and the afterburner), the edge of running named).
+  Open: rung 112 (the throttle slam on a turbofan), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
   later step draws its own change there too.
 
 ### B2. Real seconds

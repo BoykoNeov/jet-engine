@@ -45,8 +45,9 @@ rule's size. At the rule's size the core runs exactly where it runs unlit, and t
 more than the plain square-root rule's 1.16–1.32.
 
 **On the page.** *Fly it → Afterburner*: *Lit*, then *Open the nozzle by the rule*. *Try this → Afterburner lit,
-nozzle held at its dry size* and *…nozzle opened by the rule* (experiment 11: 14.92 kN unlit, 10.97 kN lit behind
-the held throat, 20.71 kN opened).
+nozzle held at its dry size* and *…nozzle opened by the rule* (experiment 11: 14.92 kN unlit, 11.13 kN lit behind
+the held throat, 20.71 kN opened). Since rung 111 the opening design flies on two shafts, so both shafts slow
+behind the held throat.
 
 ## Part C — Lit during a slam
 

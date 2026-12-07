@@ -50,7 +50,8 @@ mixture changing as less fuel is burned.
 
 **On the page.** *Fly it* freezes the hardware of the engine you designed and lets you move the throttle and the
 flight. Its first point is your design point; move the throttle and the engine moves along its running line.
-*Try this → Throttle back to 900 K* (experiment 9 in `docs/sandbox/EXPERIMENTS.md`).
+*Try this → Throttle back to 900 K* (experiment 9 in `docs/sandbox/EXPERIMENTS.md`). Since rung 111 the opening design
+flies on two shafts; set the fan pressure ratio to 1 on the Design view to fly the one-shaft engine of these rungs.
 
 ---
 

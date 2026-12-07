@@ -365,11 +365,27 @@ fn experiments() -> Vec<Exp> {
              || { let d = defaults("defaults", None); vec![num(d.at("eta_f")) * num(d.at("eta_t"))] }),
         ], exempt: &[("6", "the knob the experiment sets"), ("2026", "the date of rung 109"), ("11", "the date"), ("19", "the date"),
                      ("109", "the rung's number")] },
+        // Rung 111: the opening design (fan pressure ratio above 1, no bypass air) flies two shafts.
+        Exp { key: "Fly it", table: None, prose: vec![
+            ("The opening design splits its compressor at a pressure ratio of {}, so it flies on",
+             || { let r = fly(&[]);
+                  assert!(r.get("two").is_some(), "Fly it: the opening design does not fly two shafts");
+                  vec![num(defaults("defaults", None).at("pi_f"))] }),
+        ], exempt: &[("1", "the knob value that means one shaft"), ("9", "experiment numbers"), ("11", "experiment numbers"),
+                     ("2026", "the date the Fly it numbers were re-read"), ("12", "the date"), ("07", "the date")] },
         Exp { key: "9", table: Some(|row, col| {
             let r = fly(&[("Tt4", f(knob(col)))]);
+            let two = r.at("two");
+            // A reading past the stall line is a word on the page, never a number: no number can agree with it.
+            let margin = |k: &str| two.at(k).get("sm_n").map(|m| Model::Num(num(m) * 100.0))
+                .or_else(|| Some(Model::Text("past the stall line".into())));
             match row {
-                "Thrust, kN" => n(kn(&r)), "Shaft speed, % of design" => n(pct(&r, "nu")),
-                "Stall margin, %" => n(num(r.at("stall").at("sm_n")) * 100.0), _ => None,
+                "Thrust, kN" => n(kn(&r)),
+                "Low-pressure shaft speed, % of design" => n(num(two.at("nu_fan")) * 100.0),
+                "High-pressure shaft speed, % of design" => n(num(two.at("nu_hp")) * 100.0),
+                "Low-pressure stall margin, %" => margin("stall_fan"),
+                "HP compressor stall margin, %" => margin("stall_hp"),
+                _ => None,
             }
         }), prose: vec![], exempt: &[] },
         Exp { key: "10", table: Some(|row, col| {

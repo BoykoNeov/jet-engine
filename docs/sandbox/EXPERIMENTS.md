@@ -15,8 +15,8 @@ to the model, within one unit of the last digit shown (`rust/tests/sandbox_exper
 model change that moves a number further fails the tests until this guide is updated.
 
 Units used on the page: thrust in kN; "fuel per thrust" (TSFC) in grams of fuel per kN of thrust per
-second — lower is better; τ is the shaft's own response time (the model has no rotor weight, so it
-cannot give seconds).
+second — lower is better; τ is the shaft's own response time (on two shafts, the high-pressure
+shaft's; the model has no rotor weight, so it cannot give seconds).
 
 ---
 
@@ -132,31 +132,44 @@ a share in the turbine and again in the fan, and the fan's efficiency times the 
 
 Press **Fly it**. The design's hardware is now frozen; you move the throttle and the flight.
 
-### 9. Throttle back: the compressor drifts toward stall
+The opening design splits its compressor at a pressure ratio of 1.6, so it flies on **two shafts**: the
+low-pressure compressor on its own turbine and shaft, the high-pressure compressor on the other. Set the
+fan pressure ratio to 1 on the Design view and the one-shaft engine flies instead. Experiments 9–11 were
+re-read on 2026-12-07, when *Fly it* moved to two shafts.
 
-Move the **Throttle** down and watch the *Stall margin* tile.
+### 9. Throttle back: both compressors drift toward stall
+
+Move the **Throttle** down and watch the shaft-speed and stall-margin tiles.
 
 | Throttle, K | 1500 | 1300 | 1100 | 900 | 800 | 700 |
 |---|---|---|---|---|---|---|
-| Thrust, kN | 14.92 | 10.69 | 7.19 | 4.37 | 3.17 | 2.12 |
-| Shaft speed, % of design | 100 | 91.0 | 82.1 | 73.2 | 68.6 | 64.0 |
-| Stall margin, % | 39.5 | 25.7 | 16.3 | 10.4 | 8.5 | 7.3 |
+| Thrust, kN | 14.92 | 10.73 | 7.27 | 4.45 | 3.26 | 2.19 |
+| Low-pressure shaft speed, % of design | 100 | 90.9 | 82.1 | 73.2 | 68.7 | 64.0 |
+| High-pressure shaft speed, % of design | 100 | 92.0 | 83.8 | 75.4 | 71.1 | 66.6 |
+| Low-pressure stall margin, % | 9.08 | 5.91 | 3.75 | 2.37 | 1.92 | 1.60 |
+| HP compressor stall margin, % | 32.7 | 25.2 | 19.7 | 15.9 | 14.6 | 13.7 |
 
-**Why.** A compressor is a row of small wings. At low speed the front stages get the air at too steep
-an angle. The margin against stall is thinnest at low power, not high — which is why real engines carry
-bleed valves and variable stators for starting and idling. (The stall line is a number you choose on
-this page, so read the trend, not the size.)
+**Why.** Both shafts slow as the turbine cools, the low-pressure one a little more, and both
+compressors move toward their stall lines. A compressor is a row of small wings. At low speed the front
+stages get the air at too steep an angle. The margin against stall is thinnest at low power, not high —
+which is why real engines carry bleed valves and variable stators for starting and idling. Two cautions.
+Do not compare the two margins with each other: the same stall-line setting sits at a different distance
+on each compressor's chart, so the low-pressure column reads smaller because of the settings, not because
+that compressor is nearer stall. And on this page's invented charts part of every fall is the chart's
+own shape: the pressure a speed line can still add shrinks with the speed squared, whatever the flow does.
+The stall lines are numbers you choose, so read the trend, not the size.
 
 ### 10. Slam the throttle: the temperature overshoots
 
 In *Slam the throttle*, keep **Both**: the move from 1100 K to 1500 K in half a shaft response time.
+Both shafts are given the same response time: the model has no rotor weights to tell them apart.
 
 | The move takes | Peak turbine inlet, temperature commanded | Peak, fuel metered |
 |---|---|---|
-| 0.5 τ | 1500 K | 1756 K |
-| 0.1 τ | 1500 K | 1971 K |
+| 0.5 τ | 1500 K | 1738 K |
+| 0.1 τ | 1500 K | 1935 K |
 
-**Why.** A real throttle meters *fuel*, not temperature. Fuel arrives at once; the shaft needs time to
+**Why.** A real throttle meters *fuel*, not temperature. Fuel arrives at once; the shafts need time to
 spin up and bring more air. For a moment there is full fuel in part-speed airflow, and the mixture burns
 hotter than the engine was designed for. The faster the slam, the worse. This overshoot is the reason
 the fuel limiters in the next view exist.
@@ -164,11 +177,11 @@ the fuel limiters in the next view exist.
 ### 11. Afterburner against a nozzle that does not open
 
 In the *Afterburner* panel choose **Lit**, leaving the nozzle throat at its dry size: thrust *falls*
-from 14.92 kN (14.83 with the afterburner fitted but unlit) to 10.97 kN. Now tick **Open the nozzle by
+from 14.92 kN (14.83 with the afterburner fitted but unlit) to 11.13 kN. Now tick **Open the nozzle by
 the rule**: 20.71 kN.
 
 **Why.** Hotter gas is thinner and needs a bigger hole. Behind a throat that stays shut it backs up
-into the turbine; the turbine does less work, the shaft slows and the compressor is pushed toward
+into the turbine; the turbine does less work, both shafts slow and both compressors are pushed toward
 stall. Every afterburning engine has a variable nozzle for this reason.
 
 ---

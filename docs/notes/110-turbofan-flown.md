@@ -29,5 +29,7 @@ compressors, each part keeps its design efficiency, and a shaft's speed is read 
   model and lands on the book's own equations to eleven digits. With no bypass air the engine is rung 38's two-shaft
   turbojet, number for number.
 
-**On the page.** Not yet: this rung is the model and a command-line table (`-- panel print_flown_turbofan_table`).
-The sandbox page gets the flown turbofan with the compressor maps, in the next rung.
+**On the page.** Not in this rung: it is the model and a command-line table (`-- panel print_flown_turbofan_table`).
+
+**Later.** Rung 111 gave the fan and the core's compressor their own charts and stall lines, and put this engine on the
+page's *Fly it* view for every design (see the rung 111 note).

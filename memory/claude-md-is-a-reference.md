@@ -57,5 +57,10 @@ entries; put everything else in the spec. The mechanical backstop is
 `rust/tests/claude_md_reference.rs` (byte + line budget; it was `tests/test_claude_md_reference.py`
 until 2026-10-05). If it trips because content was written as an essay, move it to the spec —
 do NOT raise the budget; bump the budget only for genuine one-line-per-rung growth.
+
+**User ruling, 2026-12-07 (rung 111):** "there is no problem in raising the limit, as long as the size
+stays reasonable." So a new rung's row is paid by a budget raise (row + family label + scope lines, slack
+kept at 20 B, a history line in the guard file), NOT by shaving older rows. The banner's "do not raise
+the budget" means: do not raise it to fit ESSAY content. Don't re-ask this.
 The facts that live ONLY in CLAUDE.md (OPEN seams, NEGATIVE-result docs) must keep
 their doc pointer when compressing. See [[session-end-routine]], [[always-commit-and-push]].

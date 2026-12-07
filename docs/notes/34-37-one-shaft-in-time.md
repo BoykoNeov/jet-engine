@@ -48,7 +48,8 @@ temperature directly) underestimated how far toward stall a real engine goes. Ru
 34's simplifications, "every other part is fast", holds for one effect and fails for another.
 
 **On the page.** *Fly it → Slam the throttle* moves the throttle over the time you set and draws the engine
-following. *Try this → Slam the throttle faster* (experiment 10 in `docs/sandbox/EXPERIMENTS.md`).
+following. *Try this → Slam the throttle faster* (experiment 10 in `docs/sandbox/EXPERIMENTS.md`). Since rung 111 the
+opening design slams on two shafts (rungs 40 and 43), both given the same response time.
 
 ---
 
@@ -117,7 +118,8 @@ In the spec's example, a slam from 700 K uses 0.098 of margin; with the stall li
   split into stages, these margins turn out to describe the front stage only.
 
 **On the page.** *Fly it*'s *Stall margin* tile and the stall line on the map (you set it). *Try this → Throttle
-back to 900 K* shows the margin shrinking (experiment 9).
+back to 900 K* shows the margin shrinking (experiment 9). Since rung 111 the opening design flies on two shafts, with a
+tile and a stall line for each compressor; set the fan pressure ratio to 1 on the Design view for the one-shaft engine.
 
 ---
 

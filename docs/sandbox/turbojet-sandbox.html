@@ -359,8 +359,8 @@ footer h2.sec { margin: 8px 0 4px; }
           <input type="range" id="fly-a8-r" min="1" max="2" step="0.01" aria-label="Nozzle throat slider"></div>
         <div class="knob"><label for="fly-a8-match" style="grid-column: 1 / -1"><input type="checkbox" id="fly-a8-match"> Open the nozzle by the rule: the size that keeps the engine running where it runs unlit</label></div>
         <p class="note">Lighting the afterburner behind a nozzle held at its dry size makes LESS thrust than not lighting it: the hot
-          gas needs a bigger throat, so it backs up into the turbine, the turbine does less work, the shaft slows and the
-          compressor is pushed toward stall. Open the throat and both come back; at the rule's size the engine core runs
+          gas needs a bigger throat, so it backs up into the turbine, the turbine does less work, the shafts slow and the
+          compressors are pushed toward stall. Open the throat and both come back; at the rule's size the engine core runs
           exactly as it does unlit, and all the extra heat goes into the jet. The flame holders, the combustion efficiency
           and the burning zone's speed are the design's (Design view); the duct and the dry throat are sized there.</p>
       </div>
@@ -374,7 +374,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <input type="range" id="slam-ramp-r" min="0.02" max="5" step="0.02" aria-label="Move length slider"></div>
       <div class="knob"><label for="slam-settle">Then keep running for <small>τ</small></label><input type="number" id="slam-settle" step="0.5">
         <input type="range" id="slam-settle-r" min="0.5" max="10" step="0.5" aria-label="Settling time slider">
-        <div class="derived">τ is the shaft's own response time. The model has no rotor weight, so it cannot give seconds; what matters is how long the move takes compared with τ.</div></div>
+        <div class="derived">τ is the shaft's own response time (on two shafts, the high-pressure shaft's; both are given the same one). The model has no rotor weight, so it cannot give seconds; what matters is how long the move takes compared with τ.</div></div>
       <div class="toggle" role="group" aria-label="How the throttle moves">
         <button type="button" id="slam-both" aria-pressed="true">Both</button>
         <button type="button" id="slam-temperature" aria-pressed="false">Temperature commanded</button>
@@ -1392,8 +1392,8 @@ footer h2.sec { margin: 8px 0 4px; }
       <div class="scroll"><table id="slam-table"><thead><tr><th>Quantity</th><th>Temperature commanded</th><th>Fuel metered</th></tr></thead><tbody></tbody></table></div>
       <p class="note"><b>Temperature commanded</b> makes the turbine-inlet temperature follow the move exactly, as textbooks do.
         <b>Fuel metered</b> moves the fuel flow instead, between the two steady fuel flows; the temperature is then whatever the
-        burner gives. On a slam the shaft cannot yet pump the extra air, so the temperature overshoots. A real engine meters fuel.
-        The map below shows each run's path; on a slam it swings toward the stall line. The stall margin tile reads the
+        burner gives. On a slam the shafts cannot yet pump the extra air, so the temperature overshoots. A real engine meters fuel.
+        The map below shows each run's path; on a slam it swings toward the stall line. On one shaft the stall margin tile reads the
         steady point only while the nozzle is choked (rung 36); here the flow coefficient itself is shown at every
         moment, beside the stall line you set, and the stretches where the nozzle is unchoked are drawn thin and dashed.</p>
     </div>
@@ -1819,9 +1819,9 @@ const EXPERIMENTS = /* JSON */ [
   {"view": "fly", "title": "Throttle back to 900 K", "patch": {"Tt4": 900},
    "text": "Both shafts slow, and both compressors' stall margins shrink. A compressor is a row of small wings: at low speed its front stages meet the air at too steep an angle. The margin against stall is thinnest at low power, not high, which is why real engines carry bleed valves and variable stators for starting and idling. (The stall line is a number you choose, so read the trend, not the size.)"},
   {"view": "fly", "title": "Slam the throttle faster", "patch": {"slam": {"ramp": 0.1}},
-   "text": "In the slam below, the throttle now moves in a fifth of the time (the pinned run is the opening one). Watch the fuel-metered line: it peaks hotter. A real throttle meters fuel, and fuel arrives at once, while the shaft needs time to spin up and bring more air. For a moment full fuel burns in part-speed airflow. The temperature-commanded line, as textbooks draw it, cannot show this. This overshoot is why fuel limiters exist (see Controls)."},
+   "text": "In the slam below, the throttle now moves in a fifth of the time (the pinned run is the opening one). Watch the fuel-metered line: it peaks hotter. A real throttle meters fuel, and fuel arrives at once, while the shafts need time to spin up and bring more air. For a moment full fuel burns in part-speed airflow. The temperature-commanded line, as textbooks draw it, cannot show this. This overshoot is why fuel limiters exist (see Controls)."},
   {"view": "fly", "title": "Afterburner lit, nozzle held at its dry size", "patch": {"ab": "lit"},
-   "text": "Lighting the afterburner LOWERS thrust here. Hotter gas is thinner and needs a bigger hole. Behind a throat held at its dry size it backs up into the turbine: the turbine does less work, the shaft slows and the compressor is pushed toward stall. Now try the next entry, with the nozzle opened."},
+   "text": "Lighting the afterburner LOWERS thrust here. Hotter gas is thinner and needs a bigger hole. Behind a throat held at its dry size it backs up into the turbine: the turbine does less work, both shafts slow and both compressors are pushed toward stall. Now try the next entry, with the nozzle opened."},
   {"view": "fly", "title": "Afterburner lit, nozzle opened by the rule", "patch": {"ab": "lit", "a8_match": 1},
    "text": "The nozzle throat now opens to the size that keeps the engine running where it runs unlit, and thrust rises well above the opening engine's. Every afterburning engine has a variable nozzle for this reason."},
   {"view": "burner", "title": "Burn lean: richness 0.6", "patch": {"phi_p": 0.6},

@@ -85,8 +85,18 @@ Stations as rung 110. The fan's chart is rung 39's LP chart; the HP compressor's
    design speed), on a lossless thermally perfect engine at 559 K, far below the page's throttles. Census frozen
    (`probe_edge_census`, ignored, ~18 min); four recorded lines, one per kind of reason plus one on the page's gas
    and losses, re-walked on every gate run (`gate9_recorded_edges_name_their_reason`).
-10. **Refusals in words** — **not yet built** (this commit is the model half; the page half follows, and this line is replaced by its gates).
-11. **The page** — **not yet built** (this commit is the model half; the page half follows, and this line is replaced by its gates).
+10. **Refusals in words** — through the page's own request, each naming its reason
+   (`tests/sandbox_two_shaft.rs` `gate10_two_shaft_refusals_in_words`, 5 cases): the afterburner on a turbofan, on the
+   equilibrium gas, and fitted-unlit with the throat opened; the HP vane law with a fan; a fan stall line past the
+   fan's chart. The slam on a turbofan (rung 112's) is refused in words while its bypass-0 twin slams two shafts
+   (`tests/sandbox_two_slam.rs`). A fan past its stall line is a word, never a number (`a_fan_past_its_stall_line_is_a_word`).
+11. **The page** — *Fly it* opens on the Design run's point (`gate11_two_shafts_open_on_the_design_point`: 3 gases ×
+   3 designs, thrust, TSFC, every station, both charts at speed and flow 1, within 1e−6). The browser check flies the
+   opening design on two shafts and compares to native (the tiles read the reply; throttling back slows both shafts and
+   draws the running line on both charts; the two-shaft slam and the lit afterburner), and still flies the one-shaft
+   engine at a fan pressure ratio of 1 (`check_one_shaft_copies`). The guide's experiments 9–11
+   (`docs/sandbox/EXPERIMENTS.md`) were re-read on the two-shaft engine and are held to the model by
+   `tests/sandbox_experiments.rs`.
 
 ## Scored (anchor § 3) — 4 642 HIT of 5 872; 378 of the misses are points that do not run
 

@@ -286,3 +286,25 @@ fn probe_request() {
         for (i, _) in r.match_indices(k) { println!("{}", &r[i..(i + 160).min(r.len())]); }
     }
 }
+
+/// Gate 10's slam half (D9): a turbofan's slam is refused in words, through the page's own request (the slam on a
+/// turbofan is rung 112's), and its bypass-0 twin runs: the refusal is the bypass air's, not the two shafts'.
+#[test]
+fn a_turbofan_slam_is_refused_in_words_and_its_bypass_0_twin_runs() {
+    use turbojet::sandbox::call;
+    use turbojet::visuals::Json;
+    for (alpha, refused) in [(6.0, true), (0.0, false)] {
+        let d = Settings { gas: GasModel::ThermallyPerfect, alpha, ..Settings::defaults() };
+        let fly = FlySettings { gas: GasModel::ThermallyPerfect, ..FlySettings::at_design(d) };
+        let req = format!(r#"{{"op":"slam","slam":{{"fly":{},"from":1100.0,"to":1500.0,"ramp":0.5,"settle":3.0,"mode":"fuel"}}}}"#,
+                          fly.to_json().dump_compact());
+        let r = Json::parse(&call(&req));
+        let ok = matches!(r.get("ok"), Some(Json::Int(1)));
+        let why = match r.get("reason") { Some(Json::Str(s)) => s.clone(), _ => String::new() };
+        if refused {
+            assert!(!ok && why.contains("slam on a turbofan is not modelled yet"), "bypass {alpha}: {why}");
+        } else {
+            assert!(ok && r.get("two").is_some(), "bypass {alpha} does not slam two shafts: {why}");
+        }
+    }
+}

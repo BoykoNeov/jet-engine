@@ -512,5 +512,23 @@ throat is a bisection on the tables). The best-fan search alone is 0.4–0.8 ms,
 runs, so it runs on every change at its full resolution; the chart's twelve searches are most of the rest.
 
 Refused in words: a turbine that cannot pay for the fan, a fan too weak to cover the inlet and duct losses standing
-still, an afterburner beside a fan, a knob out of range, and *Fly it* (or the throttle slam) with a fan on the design —
-the fixed turbofan flown off design is a later rung (`docs/rung109-spec.md`).
+still, an afterburner beside a fan, and a knob out of range. (*Fly it* with a fan was refused here until rung 111.)
+
+## Rung 111 — *Fly it* on two shafts (shipped 2026-12-07)
+
+*Fly it* flies rung 110's two-shaft engine, now on charts (`docs/rung111-spec.md`), for every design whose fan pressure
+ratio is above 1 — the opening design included (1.6, no bypass air). A fan pressure ratio of 1 with no bypass air still
+flies the one-shaft engine of slices 3–4, and the browser check keeps it checked (`check_one_shaft_copies`).
+
+**Readouts:** both shaft speeds, both stall margins (the low-pressure compressor's or fan's, and the HP compressor's; a
+point past a stall line says so in words), the overall pressure ratio split in two, the core airflow (and the bypass air),
+and a map for each compressor, chosen by a toggle. **Knobs added:** the fan's chart shape and stall line.
+
+With no bypass air the **throttle slam** runs on two shafts (the Controls view's rung 40 and 43 marches on the engine you
+fly, both shafts given the same response time; `src/sandbox_two_slam.rs`) and so does the **afterburner** (rung 102
+Part C's plant held lit or fitted unlit). Refused in words: a turbofan's slam (rung 112), the afterburner on a turbofan or
+on the equilibrium gas, and fitted-unlit with the throat opened.
+
+**Cost (native):** 20–170 ms a point with no bypass air, 0.1–0.7 s with a fan; a refusal at the very edge of running
+~1.7 s (a real search for a root that is not there). A page-only solver switch (`fast_joint`) makes this possible; off,
+every other caller stays bit for bit.
