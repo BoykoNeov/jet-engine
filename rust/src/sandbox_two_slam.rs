@@ -12,7 +12,7 @@
 //! the one-shaft keys that do not name a shaft (`s`, `Tt4`, `fuel`, `thrust`, `choked`, …) and carries each shaft's own
 //! under `two` — never the one-shaft `nu` / `pi_c` / `phi` for one of them.
 //!
-//! On a turbofan the slam waits for rung 112 (refused in words by `sandbox_transient::slam_precheck`).
+//! On a turbofan the slam waits for rung 113 (refused in words by `sandbox_transient::slam_precheck`).
 
 use crate::afterburner::{lp_exit, try_score_total_or_static, AbAt, AbMode, TwoShaftFit};
 use crate::components::NozzleExit;

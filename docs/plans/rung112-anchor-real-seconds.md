@@ -11,6 +11,7 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D2 discs | **FROM BLADE PULL** — a uniform-stress disc carrying its blades, material strength + a safety-factor knob (§ 3.3); NOT a thickness factor tuned to a published engine |
 | D3 two shafts | **A SWITCH "shaft weights: equal / from the rotor sizes", OFF by default** — no current result moves |
 | D4 number | **RUNG 112**; the turbofan slam (formerly "rung 112") becomes **rung 113** |
+| D5 disc sizing (O4) | **1.2 × DESIGN speed, minimum yield, safety factor 1** — delegated by the user to my recommendation (2026-12-07), § 3.3 |
 
 ## 0. What it adds, in one paragraph
 
@@ -120,7 +121,20 @@ A disc at uniform radial = hoop stress `σ_d` (Stodola's constant-strength disc)
 - `I_d = 2π·ρ_d·t_h·e^{a r_h²} · [1 − e^{−a r_h²}(1 + a r_h²)] / (2a²)`;
 - the blades: `I_b = ρ_b·A_b·(r_t³ − r_h³)/3`.
 `σ_d = σ_y/SF` — the D2 safety-factor knob, at the disc's material temperature (Ti-6Al-4V compressor; IN 718 turbine,
-its 1200 °F minimum). Sized at design speed or at the 33.27 overspeed: § 7 O4. A solid disc (no bore), no rim
+its 1200 °F minimum). **Sizing speed (D5, settled 2026-12-07 before any number):** the disc body AND the blade pull on
+its rim at the SAME `ω_s = k·ω_d`, `k` = rung 85's `overspeed` knob (1.2), with `σ_y` the specified MINIMUM and SF = 1.
+14 CFR 33.27(b)(1) (read 2026-12-07 via the Cornell LII mirror of the eCFR, Amdt. 33-31, 76 FR 42023; eCFR itself refused
+the fetch): no burst for 5 min at **120 % of the maximum permissible rotor speed** for any rating but a sub-2½-min OEI one;
+(b)(3)'s 105 % of a failure-case speed needs a failure analysis the model has not got. Three disclosures: (i) 33.27 is a
+BURST and growth rule; minimum YIELD at the overspeed is my conservative reading of it. (ii) The "maximum permissible
+speed" is taken as the DESIGN speed `N_d`, not rung 85's redline `R`: `R` is the front blade's strength CAPABILITY
+(1.395 at the default LP cell, rung 85 anchor § 6.2, because the airflow wall binds), not a declared operating limit, and
+a real certified limit sits a few percent above full-power speed; sizing to `R` would load a disc ×(1.2·R)² ≈ 2.8 vs
+1.44. The `R` variant is run once and reported as a SENSITIVITY, never a bar; a disc's margin at a physical speed `ν > 1`
+(another flight) is `k/ν` and is reported where it is read. (iii) Equivalence: the sizing speed enters only through
+`ω²`, so `k` at SF 1 ≡ design speed at SF `k²` — the knob is one number either way. Blades and discs fail DIFFERENTLY
+and are kept apart: a turbine BLADE by creep at design speed (§ 3.2, O1), a disc by burst at the overspeed. `τ` still
+uses `ω_d`. A solid disc (no bore), no rim
 dovetail mass, no shaft, no stators (they do not turn) — every omission makes `I` LOWER (P2's one-sided bar).
 
 ### 3.4 Two shafts
@@ -175,7 +189,9 @@ sizes".
 - **O2** `ψ_max` and the turbine exit axial Mach — SP-290 Ch. 3 values, read first-hand.
 - **O3** Blade cross-section `A_b`: aspect ratio, solidity, thickness/chord — Rotor 37 (TP 1659) for the compressor,
   an SP-290 example for the turbine.
-- **O4** Disc sizing speed and SF default: at design speed with `σ_y/SF`, or at the 14 CFR 33.27 overspeed with the
-  minimum yield (then SF = 1 is meaningful).
-- **O5** The renumbering edits for the turbofan slam → rung 113: `docs/plans/roadmap.md`, `docs/rung111-spec.md`,
+- **O4 — SETTLED 2026-12-07 (D5, § 3.3):** 1.2 × design speed, minimum yield, SF 1; the redline variant a sensitivity.
+  (First chosen as 1.2 × the redline; changed the same day, before any number, once the redline was read at 1.395.)
+  **O4b (disclosed, not open):** the compressor discs use Ti-6Al-4V's ROOM-temperature minimum (rung 85's), though rear
+  discs run near `Tt3`; a hotter, weaker disc would be heavier, so this omission too makes `I` LOWER (P2's one-sided bar).
+- **O5 — DONE 2026-12-07.** The renumbering edits for the turbofan slam → rung 113: `docs/plans/roadmap.md`, `docs/rung111-spec.md`,
   memory, the page's "comes with the next rung" refusal and its gate (`rust/tests/sandbox_two_slam.rs`).

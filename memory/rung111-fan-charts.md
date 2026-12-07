@@ -5,9 +5,9 @@ metadata:
   type: project
 ---
 
-Rung 111 DONE 2026-12-07 (steps 1-5 on `main`; see [[rung111-decisions]] for the user's scope). Rung 112 (the
-turbofan's slam) is the open next step of roadmap B1. The merged branch `rung111-fly-two-shafts-wip` is still there:
-deleting it needs the user's OK.
+Rung 111 DONE 2026-12-07 (steps 1-5 on `main`; see [[rung111-decisions]] for the user's scope). Rung 113 (the
+turbofan's slam; was 112, renumbered 2026-12-07) is the open next step of roadmap B1. The merged branch `rung111-fly-two-shafts-wip` was
+deleted 2026-12-07 with the user's OK.
 
 **Process lessons:**
 - **A spec's "refused in words" is a claim, so give it a gate.** The turbofan-slam refusal ("comes with the next rung")

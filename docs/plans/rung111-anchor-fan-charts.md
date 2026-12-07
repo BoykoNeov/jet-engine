@@ -1,5 +1,8 @@
 # Rung 111 anchor — the turbofan's charts, and Fly it on the one engine
 
+> **Renumbered 2026-12-07 (user):** the turbofan slam this record calls "rung 112" is now **rung 113**; rung 112 is
+> roadmap B2, real seconds. The text below is left as written.
+
 Written before any rung-111 code. Roadmap B1's third step; rung 110's concessions "no maps" and "OPEN — the edge of
 running gives a solver message".
 

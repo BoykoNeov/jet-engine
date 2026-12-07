@@ -526,7 +526,7 @@ and a map for each compressor, chosen by a toggle. **Knobs added:** the fan's ch
 
 With no bypass air the **throttle slam** runs on two shafts (the Controls view's rung 40 and 43 marches on the engine you
 fly, both shafts given the same response time; `src/sandbox_two_slam.rs`) and so does the **afterburner** (rung 102
-Part C's plant held lit or fitted unlit). Refused in words: a turbofan's slam (rung 112), the afterburner on a turbofan or
+Part C's plant held lit or fitted unlit). Refused in words: a turbofan's slam (rung 113), the afterburner on a turbofan or
 on the equilibrium gas, and fitted-unlit with the throat opened.
 
 **Cost (native):** 20–170 ms a point with no bypass air, 0.1–0.7 s with a fan; a refusal at the very edge of running
