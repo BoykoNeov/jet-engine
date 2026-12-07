@@ -12,6 +12,8 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D3 two shafts | **A SWITCH "shaft weights: equal / from the rotor sizes", OFF by default** — no current result moves |
 | D4 number | **RUNG 112**; the turbofan slam (formerly "rung 112") becomes **rung 113** |
 | D5 disc sizing (O4) | **1.2 × DESIGN speed, minimum yield, safety factor 1** — delegated by the user to my recommendation, then CONFIRMED by the user over the redline option (2026-12-07), § 3.3 |
+| D6 turbine size (O6) | **STAGE COUNT A KNOB, default 1**; the turbine is the SMALLEST that does its work at that count within `ψ_max` and whose blades reach the 10 000 h rupture life; the blade life is also shown as a READING (user, 2026-12-07; replaces D1's "blade speed from a hot-strength wall") |
+| D7 blade temperature (O1) | **CHARGE THE COOLING AIR** — the blade is cooled to Gauntner's 1985 limit by rungs 91/93's cooled design, and the engine pays for that air (user, 2026-12-07, over my "cap, do not charge"); its reach is O7 |
 
 ## 0. What it adds, in one paragraph
 
@@ -256,7 +258,7 @@ sizes".
   (First chosen as 1.2 × the redline; changed the same day, before any number, once the redline was read at 1.395.)
   **O4b (disclosed, not open):** the compressor discs use Ti-6Al-4V's ROOM-temperature minimum (rung 85's), though rear
   discs run near `Tt3`; a hotter, weaker disc would be heavier, so this omission too makes `I` LOWER (P2's one-sided bar).
-- **O6 — OPEN (found 2026-12-07 while sourcing O1): § 3.2's design rule is MIS-POSED.** § 3.2's own algebra gives the
+- **O6 — SETTLED 2026-12-07 as D6 (stage-count knob, default 1). Found while sourcing O1: § 3.2's design rule was MIS-POSED.** § 3.2's own algebra gives the
   root stress `σ = ρ_b·ω²·A/(2π)`: on the shared shaft `ω` is fixed and continuity at the exit-Mach knob fixes `A`, so
   the blade stress is set BEFORE any radius is chosen — the blade allowable cannot be "the wall that sets how far out
   the blades may sit". It can only cap `A` (a minimum exit Mach) or be a pass/fail check, and "at the strength wall ⇒
@@ -269,5 +271,11 @@ sizes".
   walls are then LOWER bounds on the radius — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
   `r_m ≥ ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·σ_allow)` — so "the SMALLEST turbine meeting both" is well-posed at a given
   stage count; the stage count is the remaining choice.
+- **O7 — OPEN (2026-12-07, from D7):** what "charge the cooling air" moves, to settle before code. (i) Rung 93's cooled
+  design runs on the PERFECT gas only (`metal_temperature.rs` header, rung 91's mixers), while the default cycle is the
+  reacting-equilibrium gas — so on the default engine either the cooled run uses the perfect gas, or rung 91's mixers
+  gain the real gas (a larger job). (ii) § 5's reduce contract ("with the switch off, every march is today's, bit for
+  bit") — the user accepted that charging the air changes the design point; WHICH results move (only the sized
+  engine's seconds, or the cycle the page shows) is to be stated, not discovered.
 - **O5 — DONE 2026-12-07.** The renumbering edits for the turbofan slam → rung 113: `docs/plans/roadmap.md`, `docs/rung111-spec.md`,
   memory, the page's "comes with the next rung" refusal and its gate (`rust/tests/sandbox_two_slam.rs`).

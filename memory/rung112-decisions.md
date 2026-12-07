@@ -33,3 +33,14 @@ the user forwarded showed why that was wrong — the redline is 1.395 × design 
 strength, not an operating limit), a 2.8× disc load vs 1.44×. **Lesson: before tying a new rule to an existing
 quantity, read that quantity's VALUE at the default, not only its definition.** O1 still OPEN: Gauntner states no
 stress; the Nickel Institute refuses fetches (403); next a NASA rupture table (anchor § 7 lists the NTRS ids).
+
+**2026-12-07, session 3:** the user CONFIRMED D5 (1.2 × design speed). O1–O3 sourced first-hand (anchor § 7): blade
+rupture = Larson–Miller on RAW rows of cast B-1900 (TP-1781 p. 30) checked by cast IN-100 (TN D-6015 p. 14), the two
+within 8 %; ψ_max = 2 and the 60° stator angle (SP-290 Vol. 1 pp. 74–78); Rotor 37 blade shape (TP 1659 p. 22);
+Zweifel 0.9 (SP-290 Vol. 2). **The advisor caught a mis-posed design rule of my own:** on a fixed shaft speed the
+blade root stress is `ρω²A/2π`, radius-free, so "blade strength sets the radius" (D1's wording) could not work.
+**User decisions:** D6 stage count a knob (default 1), smallest turbine meeting loading + 10 000 h life, life a
+reading; D7 CHARGE the cooling air (over my "cap, don't charge"; a side note flagged that I had chosen the temperature
+rule silently). O7 open: rung 93's cooled design is perfect-gas only, and what D7 moves must be stated first.
+**Lesson: when a source's limit is expressed through a formula already in the plan, re-derive which variables the
+formula leaves free before calling it a "wall" — and surface any rule I invent to close a gap, don't bury it.**
