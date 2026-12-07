@@ -86,3 +86,8 @@ while the left-out spin-up (pumping) power makes it dearer: user chose INCLUDE I
 blade speed from the stage count + a sourced stage-loading figure; convention U² vs 2U² unsettled). Sources in the
 anchor § 2. Lesson: "closer to reality" is a CRITERION, not a pick among offered options — say how far it reaches, ask
 again; and a realism fix can leave its opposite-signed twin out (ask about the twin).
+**2026-12-08: D23–D26.** D23 stage-loading knob default 2 (NASA SP-290: efficient stages 1–2), loading fixed when the
+stage count moves. D24 every engine pays the spin-up (two-shaft HP turbine = one stage, same loading). D25 a pre-swirl
+knob (user over my "none"), default to be researched. D26 Gauntner as published (coolant = Tt3, no rotor-frame heating).
+Lesson: the spin-up is NOT lost power — Euler puts it into the blade air's enthalpy; charge both halves (I first told
+the user the gross figure as the cost; corrected).
