@@ -26,6 +26,8 @@ memory still point at the right line.
 | D18 mixing on the equilibrium gas (O9.iii) | **RE-EQUILIBRATE AT EACH MIXER** (user, 2026-12-07, over my "frozen blend") — the chemistry re-balances at each mixer outlet, then is frozen downstream as today; on the reacting gas the two coincide (lean complete products blend linearly in `f`) |
 | D19 staging (O9.iv) | **SPLIT, COOLING FIRST** (user, 2026-12-07, as recommended) — **rung 112 = the cooling air charged on every over-limit view; rung 113 = real seconds (this anchor's §§ 0–6); the turbofan slam moves to rung 114.** The renumbering edits are O10 |
 | D20 overheating (O11) | **BOTH, ON A SWITCH** (user, 2026-12-07) — "cooling air: re-set at every point / fixed at design"; **re-set the default** (D15 stands); fixed-at-design sizes the shares at the design point and holds them, the metal temperature then a READING that can exceed its limit (rung 93's fixed-engine framing B, off design). Every engine D13/D16 reaches carries both |
+| D21 blade air on ONE shaft | **A TURBINE-STAGES KNOB, DEFAULT 3** (user, 2026-12-07: "what is closer to reality", then "why not research first", then 3 over my 2) — on the one-shaft engine the blade air rejoins after the FIRST wheel and works in the remaining stages; 1 stage = no work (the upper bound on cooling's cost) exactly. Sources (§ 2): Masci & Sciubba 2019's cooled first stage + uncooled rest; Yin & Gangoli Rao 2017's "50 % of the cooling air for the first stage HPT rotor participates in the work output" (their own compromise, citing Walsh & Fletcher 2004); real one-shaft turbojets near our pressure ratio 10 — J85 (8.3, 2 stages), Atar 9 (2), J79 (about 12, 3). The Engine view draws the knob's count (today 2, a fixed drawing choice). The two-shaft HP turbine stays ONE stage (its blade air works in the LP turbine) — named, not widened. Which variable splits the stages (work, temperature drop or pressure ratio) is a § 3 derivation choice, not a user one |
+| D22 the spin-up (pumping) power | **INCLUDE IT, RESEARCH FIRST** (user, 2026-12-07, prompted by a side note: the stage knob makes cooling cheaper, the left-out spin-up dearer). Blade air must be brought to the wheel's speed before it enters it — shaft power of order blade speed squared per kg of blade air (the Euler work equation). The model has no TURBINE blade speed: derive it from the stage count (D21) and a published stage-loading figure, sourced before any bar. A rough size before research (a recalled loading range, NOT a source): a quarter to a third of the work D21 gives back. Pre-swirl nozzles, which cut it, would be a further user choice |
 
 ## 0. What it adds, in one paragraph
 
@@ -45,6 +47,23 @@ extended to the real gases (D9, D18), and thrust and fuel move. The CLI, the ora
 Rung 91 (`docs/rung91-spec.md`: the two streams, Mattingly's adiabatic constant-pressure mixers) and rung 93
 (`docs/rung93-spec.md`: Gauntner, NASA TM-81453, the cooling correlation, the allowable metal temperature). No new
 source is needed for the charge itself; D18's re-equilibration uses the equilibrium gas already in the model (rung 6).
+
+**For D21/D22 (researched 2026-12-07, before any derivation):**
+- Masci, R. & Sciubba, E. (2019), "A Gas Turbine Cooled-Stage Expansion Model for the Simulation of Blade Cooling
+  Effects on Cycle Performance", Int. J. Turbomach. Propuls. Power 4(4), 36 (https://www.mdpi.com/2504-186X/4/4/36) —
+  § 3: "the turbine was divided into a HP cooled stage topping a series of uncooled ones"; § 4: the turbine's work is
+  "the sum of the cooled first stage and uncooled downstream stages work outputs", the latter "the major portion".
+- Yin, F. & Gangoli Rao, A. (2017), "Performance analysis of an Aero Engine with Interstage Turbine Burner",
+  The Aeronautical Journal 121, 1605–1626 — their stated assumptions: NGV air "completely mixes with the mainstream
+  before the expansion through the blade"; "50% of the cooling air for the first stage HPT rotor participates in the
+  work output of the turbine" (a two-stage HPT; a compromise of theirs, among methods citing Walsh & Fletcher 2004).
+- Stage counts: J79 17-stage compressor, 3-stage turbine (Smithsonian NASM; USAF Museum fact sheet); J85 8-stage
+  compressor, 2-stage turbine, overall pressure ratio 8.3 (Smithsonian NASM J85-GE-17A; Wikipedia); Atar 8/9 a
+  nine-stage compressor and two-stage turbine (Wikipedia; Polish Aviation Museum, Atar 09C). J79 pressure ratio "about
+  12" is a design goal found in one source, not a confirmed rating.
+- D22's stage loading: NOT yet sourced — searches found a 1.5–2.5 range (Cohen et al. 1987, as quoted second-hand)
+  and 1.7–1.85 in a definition with 2U² in the denominator (an HPT design review); the convention must be settled from
+  a primary text before it feeds a bar.
 
 ## 3. The physics to build (to DERIVE before code — headings only for now)
 

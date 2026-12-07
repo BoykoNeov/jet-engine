@@ -79,3 +79,10 @@ plain note, sandbox README/template/page, the refusal and its gate, memory); pag
 also checks the refusal NAMES rung 114 (the words-only check had let the stale number stand). Next: rung 112's
 predictions (anchor § 4) and § 3's derivations. Gate note: browser.mjs check 16 (a knob move stops a slow sweep) lost a race once under the
 8-at-once load (sweep finished first, kills unchanged) and passed alone — rerun it alone before calling a break.
+**Session 6 cont. (2026-12-07): D21, D22.** One-shaft blade air: the user asked for "what is closer to reality", then
+"why not research first" — so a TURBINE-STAGES knob, default 3 (user's pick over my 2; J79-like), blade air working in
+the stages after the first; 1 stage = no work exactly. A side note then pointed out the stage knob makes cooling cheaper
+while the left-out spin-up (pumping) power makes it dearer: user chose INCLUDE IT, RESEARCH FIRST (needs a turbine
+blade speed from the stage count + a sourced stage-loading figure; convention U² vs 2U² unsettled). Sources in the
+anchor § 2. Lesson: "closer to reality" is a CRITERION, not a pick among offered options — say how far it reaches, ask
+again; and a realism fix can leave its opposite-signed twin out (ask about the twin).
