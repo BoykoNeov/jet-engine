@@ -154,8 +154,8 @@ compressors move toward their stall lines. A compressor is a row of small wings.
 stages get the air at too steep an angle. The margin against stall is thinnest at low power, not high —
 which is why real engines carry bleed valves and variable stators for starting and idling. Two cautions.
 Do not compare the two margins with each other: the same stall-line setting sits at a different distance
-on each compressor's chart, so the low-pressure column reads smaller because of the settings, not because
-that compressor is nearer stall. And on this page's invented charts part of every fall is the chart's
+on each compressor's chart, so the gap between the two rows shows how the stall lines were set; it cannot
+say which compressor is nearer stall. And on this page's invented charts part of every fall is the chart's
 own shape: the pressure a speed line can still add shrinks with the speed squared, whatever the flow does.
 The stall lines are numbers you choose, so read the trend, not the size.
 
