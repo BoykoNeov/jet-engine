@@ -5,8 +5,8 @@ metadata:
   type: project
 ---
 
-Rung 111 DONE 2026-12-07 (steps 1-5 on `main`; see [[rung111-decisions]] for the user's scope). Rung 113 (the
-turbofan's slam; was 112, renumbered 2026-12-07) is the open next step of roadmap B1. The merged branch `rung111-fly-two-shafts-wip` was
+Rung 111 DONE 2026-12-07 (steps 1-5 on `main`; see [[rung111-decisions]] for the user's scope). Rung 114 (the
+turbofan's slam; was 112, renumbered twice 2026-12-07) is the open next step of roadmap B1. The merged branch `rung111-fly-two-shafts-wip` was
 deleted 2026-12-07 with the user's OK.
 
 **Process lessons:**

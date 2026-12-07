@@ -13,8 +13,10 @@ metadata:
 out that the two published notices ([[cutaway-artifact]], [[visuals-artifact]]) sent link-only readers to a file
 they could not open.
 
-**Rebuild is half the loop:** after `rust/sandbox-wasm/build.ps1` + commit, republish with that URL as `url` (from
-another session; a publish without it mints a third page). Checked 2026-11-25 in the user's Chrome: the model
+**Rebuild is half the loop:** after `rust/sandbox-wasm/build.ps1` + commit, republish with `publish_files`: slug
+`bee0ce0b-3528-4008-a138-760d8fd58122` (get_artifact on the short link gives it, with the live `version` for
+`base_version`); `list_files` first for the served path; read mode is owner, so no `shared_live`. A publish without
+the slug mints a new page. Checked 2026-11-25 in the user's Chrome: the model
 runs in the published frame (Worker + WebAssembly allowed), Design and Engine views both draw.
 
 **On the published page:** only a plain `#name` hash survives the artifact link, so the page's JSON shared-setup

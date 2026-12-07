@@ -12,7 +12,7 @@ detector only — its engine is § 3's (6, 1.6) equilibrium cell on the flow/flo
 
 Roadmap B1's last half; rung 110's first and last concessions (no maps; the edge of running gives a solver message).
 The scope was the user's (memory `rung111-decisions`): this rung brings the charts, both stall margins, *Fly it* on
-the one engine (steady) and the edge's real reason; **rung 113** brings the throttle slam on a turbofan (renumbered 2026-12-07: rung 112 is real seconds). One chart
+the one engine (steady) and the edge's real reason; **rung 114** brings the throttle slam on a turbofan (renumbered twice on 2026-12-07: rung 112 is the turbine cooling air charged, rung 113 real seconds). One chart
 shape and one stall line EACH for the fan and the HP compressor; a bypass-0 engine with a fan ratio above 1 flies on
 two shafts (rung 110's rule).
 
@@ -88,7 +88,7 @@ Stations as rung 110. The fan's chart is rung 39's LP chart; the HP compressor's
 10. **Refusals in words** — through the page's own request, each naming its reason
    (`tests/sandbox_two_shaft.rs` `gate10_two_shaft_refusals_in_words`, 5 cases): the afterburner on a turbofan, on the
    equilibrium gas, and fitted-unlit with the throat opened; the HP vane law with a fan; a fan stall line past the
-   fan's chart. The slam on a turbofan (rung 113's) is refused in words while its bypass-0 twin slams two shafts
+   fan's chart. The slam on a turbofan (rung 114's) is refused in words while its bypass-0 twin slams two shafts
    (`tests/sandbox_two_slam.rs`). A fan past its stall line is a word, never a number (`a_fan_past_its_stall_line_is_a_word`).
 11. **The page** — *Fly it* opens on the Design run's point (`gate11_two_shafts_open_on_the_design_point`: 3 gases ×
    3 designs, thrust, TSFC, every station, both charts at speed and flow 1, within 1e−6). The browser check flies the
@@ -183,7 +183,7 @@ and the browser check (`rust/sandbox-wasm/browser.mjs`).
   HP shaft's `τ`. Stops are classified by the Controls view's rules (lean, rich, low speed, flame-out). **Gates:** the
   slam's two endpoints ARE *Fly it*'s steady points (≤ 1.4e−10, both gases, cruise and standing, other chart shapes and
   the vane law); every recorded point re-read, and the replay, bit for bit. A turbofan's slam is refused in words
-  (rung 113).
+  (rung 114).
 * **The afterburner on two shafts (D8)** is rung 102 Part C's plant held lit (`w = 1`) or fitted unlit, at a steady
   point; the station table is rebuilt from the solve (rung 39's rebuild and the plant's own nozzle relation) and
   gated against it (station 7 and the thrust to 1e−8). **Gates:** lit, the nozzle opened by the rule, at its own design
@@ -206,7 +206,7 @@ and the browser check (`rust/sandbox-wasm/browser.mjs`).
 * **A margin's trend with the throttle is mostly the chart family's `n²`** (§ 3, P3): rung 32's speed line makes the
   pressure headroom scale with the speed squared, so on these charts every margin falls as the throttle comes back,
   whatever the flow does. The "which way it moves" readings are representative, not the engine's.
-* **No turbofan slam** (rung 113); no afterburner with a fan; separate exhausts only.
+* **No turbofan slam** (rung 114); no afterburner with a fan; separate exhausts only.
 * **The two shafts share one response time** in the slam (`ρ = 1`): the model has no rotor inertias, so which shaft
   lags more is not something it can say.
 * **No afterburner on two shafts on the equilibrium gas** (refused, see above).

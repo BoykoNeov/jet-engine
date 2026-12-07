@@ -77,11 +77,12 @@ draws the cooling air (user rule, memory `engine-changes-reach-cutaway`).
   costs air instead of reaching a metal wall. A real engine's cooling holes are fixed, so it CAN overheat; the
   frozen-at-design option (O8.4's other choice) shows that as a reading. To the user before the transient code: keep
   D15, switch to frozen, or both behind a switch.
-- **O10 — PART DONE (2026-12-07, from D19).** DONE: the split — this anchor (cooling, D7–D19, O7–O11) and
-  `docs/plans/rung113-anchor-real-seconds.md` (real seconds, D1–D7, D11, O1–O6), the roadmap's B2 pointer. STILL TO
-  DO, as O5 did it: `docs/plans/roadmap.md`'s numbering, `docs/rung111-spec.md`, memory, the page's "the turbofan
-  slam waits for rung 113" refusal (`sandbox_transient::slam_precheck`, `sandbox_two_slam.rs` header) and its gate
-  (`rust/tests/sandbox_two_slam.rs`) → 114. A page string changes ⇒ `build.ps1` + commit + republish.
+- **O10 — DONE 2026-12-07 (from D19).** The split — this anchor (cooling, D7–D19, O7–O11) and
+  `docs/plans/rung113-anchor-real-seconds.md` (real seconds, D1–D7, D11, O1–O6), the roadmap's B2 pointer. Then, as
+  O5 did it, the turbofan slam → rung 114: `docs/plans/roadmap.md`, `docs/rung111-spec.md`, rung 111's anchor note and
+  plain note, the sandbox README and template, memory, the page's refusal (`sandbox_transient::slam_precheck`, the
+  `sandbox_two_slam.rs` header) and its gate (`rust/tests/sandbox_two_slam.rs`, which now also checks the refusal
+  NAMES rung 114 — the words-only check let the old number stand unseen). Page rebuilt; republished after the gate.
 - **O9 — SETTLED 2026-12-07 as D16–D19 except (v)** (the per-instant cost, still to measure on the first march built).
   As put to the user, from D13 + D15: (i) do the rig views (*Controls*, *Size the blades*, all over the limit
   at 989 K) charge too, or stay held to their rungs; (ii) the Burner view's rung-14 nozzle bracket — the cooled or the

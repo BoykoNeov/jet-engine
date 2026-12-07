@@ -288,7 +288,7 @@ fn probe_request() {
 }
 
 /// Gate 10's slam half (D9): a turbofan's slam is refused in words, through the page's own request (the slam on a
-/// turbofan is rung 113's), and its bypass-0 twin runs: the refusal is the bypass air's, not the two shafts'.
+/// turbofan is rung 114's), and its bypass-0 twin runs: the refusal is the bypass air's, not the two shafts'.
 #[test]
 fn a_turbofan_slam_is_refused_in_words_and_its_bypass_0_twin_runs() {
     use turbojet::sandbox::call;
@@ -302,7 +302,7 @@ fn a_turbofan_slam_is_refused_in_words_and_its_bypass_0_twin_runs() {
         let ok = matches!(r.get("ok"), Some(Json::Int(1)));
         let why = match r.get("reason") { Some(Json::Str(s)) => s.clone(), _ => String::new() };
         if refused {
-            assert!(!ok && why.contains("slam on a turbofan is not modelled yet"), "bypass {alpha}: {why}");
+            assert!(!ok && why.contains("slam on a turbofan is not modelled yet") && why.contains("rung 114"), "bypass {alpha}: {why}");
         } else {
             assert!(ok && r.get("two").is_some(), "bypass {alpha} does not slam two shafts: {why}");
         }

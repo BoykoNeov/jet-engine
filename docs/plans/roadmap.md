@@ -447,7 +447,7 @@ the core.
   no maps, on the two-shaft engine — model and a CLI panel, no page change). **On charts, on the page: DONE — rung 111,
   2026-12-07** (`docs/rung111-spec.md`; the fan and HP-compressor charts with a stall line each, *Fly it* switched to
   this engine for every design (two shafts at bypass 0, with the slam and the afterburner), the edge of running named).
-  Open: rung 113 (the throttle slam on a turbofan; renumbered 2026-12-07, rung 112 is B2), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
+  Open: rung 114 (the throttle slam on a turbofan; renumbered twice on 2026-12-07 — rung 112 is the turbine cooling air charged, rung 113 is B2), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
   later step draws its own change there too.
 
 ### B2. Real seconds
@@ -464,7 +464,7 @@ from idle to full thrust).
   scope REPLACES the sketch above: the turbine is sized for the first time (hot-strength wall, stage count from
   loading); discs are sized from the pull of their blades (material strength + a safety factor), NOT a tuned
   thickness factor; a two-shaft switch "shaft weights: equal / from the rotor sizes", off by default. The turbofan
-  slam moved to rung 113.
+  slam moved to rung 113, then (D19) to rung 114.
 
 ### B3. Starting and stopping
 
