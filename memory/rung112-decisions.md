@@ -73,3 +73,4 @@ O7–O11, predictions NOT yet written) and `docs/plans/rung113-anchor-real-secon
 D11, O1–O6). Numbers kept so old commits still point right. O11 OPEN (a forwarded side note): D15's re-set shares
 hold the metal exactly at its limit, so the page can never show a turbine overheating — asked the user: keep, frozen,
 or both on a switch. Still to do in O10: the turbofan slam 113 → 114 (roadmap, rung111 spec, page refusal + gate).
+**O11 answered:** D20 BOTH on a switch — "cooling air: re-set at every point / fixed at design", re-set the default; fixed-at-design shows overheating as a reading. Next: O10's 113 → 114 renumbering, then rung 112's predictions.

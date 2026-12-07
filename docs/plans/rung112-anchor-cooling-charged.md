@@ -25,6 +25,7 @@ memory still point at the right line.
 | D17 the Burner view's nozzle reading (O9.ii) | **THE COOLED ENGINE** (user, 2026-12-07, as recommended) — with the switch on, rung 14's bracket reads the cooled station 9 (the diluted gas) |
 | D18 mixing on the equilibrium gas (O9.iii) | **RE-EQUILIBRATE AT EACH MIXER** (user, 2026-12-07, over my "frozen blend") — the chemistry re-balances at each mixer outlet, then is frozen downstream as today; on the reacting gas the two coincide (lean complete products blend linearly in `f`) |
 | D19 staging (O9.iv) | **SPLIT, COOLING FIRST** (user, 2026-12-07, as recommended) — **rung 112 = the cooling air charged on every over-limit view; rung 113 = real seconds (this anchor's §§ 0–6); the turbofan slam moves to rung 114.** The renumbering edits are O10 |
+| D20 overheating (O11) | **BOTH, ON A SWITCH** (user, 2026-12-07) — "cooling air: re-set at every point / fixed at design"; **re-set the default** (D15 stands); fixed-at-design sizes the shares at the design point and holds them, the metal temperature then a READING that can exceed its limit (rung 93's fixed-engine framing B, off design). Every engine D13/D16 reaches carries both |
 
 ## 0. What it adds, in one paragraph
 
@@ -70,7 +71,7 @@ draws the cooling air (user rule, memory `engine-changes-reach-cutaway`).
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O11 — OPEN (2026-12-07, a side note forwarded by the user):** D15 re-sets the shares at every point, so **the
+- **O11 — SETTLED 2026-12-07 as D20 (both, on a switch; re-set the default).** As raised by a side note forwarded by the user: D15 re-sets the shares at every point, so **the
   metal is always held exactly AT its limit — the page can never show a turbine overheating.** A fuel-metered slam's
   temperature overshoot (rung 35) becomes a short burst of extra cooling air instead of hot metal; running hotter
   costs air instead of reaching a metal wall. A real engine's cooling holes are fixed, so it CAN overheat; the
