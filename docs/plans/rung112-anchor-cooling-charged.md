@@ -78,13 +78,63 @@ source is needed for the charge itself; D18's re-equilibration uses the equilibr
 
 ## 3. The physics to build (to DERIVE before code — headings only for now)
 
-- 3.1 The mixers on the real gases (D9): thermally perfect, reacting (blend = products at the diluted `f`), equilibrium
-  (D18: re-equilibrate at each mixer outlet, then frozen downstream). Reduce: on `is_perfect_gas`, today's `mix`.
+- 3.1 The mixers on the real gases (D9, D18) — **DERIVED 2026-12-08**, below.
 - 3.2 The limited shares at a point (D10, D15): the vane and blade streams that put both metals AT their limits —
   rung 93's `try_limited_design` fixed point, now at every steady point and every slam instant; zero below the limit.
 - 3.3 Each engine (D13, D16): one shaft steady (Design, Engine, Burner's nozzle reading — D17) and flown (*Fly it*,
   slams); the turbofan (rung 109) and its flown two shafts (110/111); the afterburner (102); the rig views' two-shaft
   engine — every *Controls* fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`).
+- 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22, D25):
+  to derive next — which quantity splits the stages; both halves of the spin-up (shaft debit, the same energy into the
+  blade air at the mixer after wheel 1); `Δh` from the model's own run.
+
+### 3.1 The mixers on the real gases
+
+**The energy zero (read in `rust/src/gas.rs`).** Every non-perfect section — the cold air, rung 3's fixed products,
+rung 4's reacting products, rung 6's frozen equilibrium mixture — books `h(T) = R·∫cp dT` through the NASA polynomial
+with NO constant (`TpgSection::h`: the `a6` formation term dropped, "datum h(0) = 0"), and a mixture's coefficients are
+its species' coefficients mole-weighted (`mixture`). So every species carries the SAME zero in every section, and a
+mixture's `h` is the mass-weighted sum of its species' `h`. Only the burner adds formation (`h_t_abs`,
+`h_products_abs_b`, scale B).
+
+**Air is the same air in both sections (rung 4 on).** `products_composition(0)` is exactly the normalised air (N₂, Ar,
+O₂; CO₂ = H₂O = 0), so `h_t(T, 0) = h_c(T)` — equal up to the order the species are summed in (`AIR` is N₂, O₂, Ar;
+the products are N₂, Ar, CO₂, H₂O, O₂), i.e. to rounding. **Gate C1:** `|h_t(T,0) − h_c(T)| ≤ 1e−12·h_c(T)` over
+200–2400 K on the reacting gas.
+
+**The reacting gas (rung 4/5): today's balance is EXACT.** `products_composition` is linear in the fuel per mole of
+air, so lean complete products at `f` plus air ARE the lean complete products at the diluted `f_out` — the dilution
+conserves every species, the formation enthalpies cancel, and the sensible balance rung 91 already writes,
+`G·h_t(T_g, f) + ε·h_c(T_c) = (G+ε)·h_t(T_out, f_out)`, is the whole energy balance (no approximation). Fork B
+(scale B) reduces to it by the same cancellation. The code needs only `mixed_tt`'s perfect-gas gate lifted for this gas.
+
+**The thermally perfect gas (rung 3): the same balance, with rung 3's concession.** Its hot section is ONE fixed
+products mixture (`PRODUCTS`, `far` ≈ 0.030) that does not hear `f`, so the diluted gas is booked as those products —
+the concession rung 3 already makes for the burner's own products at every `f`. The outlet's `h` is off by about
+`ε/(G+ε)·(h_products − h_air)` (a few per cent of a few per cent); stated, not repaired.
+
+**The perfect gas:** today's `mix`, unchanged (the reduce).
+
+**The equilibrium gas (rung 6, D18): a new solve on the ABSOLUTE balance.** Station 4 is the dissociated equilibrium
+mixture, frozen. Re-equilibrating at the mixer outlet changes the species (recombination), so the formation enthalpies
+no longer cancel: the balance must carry them, on the burner's own scale B, per mole of air:
+
+  `A_g·H_p(comp_in, T_in) + A_c·H_air(T_c) = (A_g + A_c)·H_p(comp_eq(f_out, T, p), T)`
+
+(`H_p` = `h_products_abs_b`, `H_air` = `h_air_abs_b`, `A_g`, `A_c` the moles of air in the gas and the coolant), solved
+for `T` — a one-dimensional root with the composition re-solved at every trial, the burner's own pattern with `T` in
+place of `f`. `p` is the mixer's total pressure (unchanged across it), the burner's convention. The outlet section is
+then frozen at `f_out` (`try_freeze(f_out, T_out, p)`) and every property call downstream reads it, as today.
+**Implementation hazard:** the frozen-section cache is keyed by `f` alone and asserts a reused gas never sees a second
+burn condition at the same `f`, so each point must run on a fresh gas (rung 33's rule) — check in code.
+
+**A consequence D18 brings, to MEASURE and put to the user before § 4: a step at the onset of blade air.** The vane
+mixer sits at `Tt4` and `p4`, so as its share → 0 its outlet composition → station 4's: continuous. The BLADE mixer sits
+after the rotor's expansion: as its share → 0⁺ it still re-equilibrates the rotor-exit gas (frozen since `Tt4`) at the
+lower `Tt44`, so recombination warms it with no air added, while at zero share the mixer is skipped (the reduce). So on
+the equilibrium gas the page's thrust and fuel STEP where blade air begins (≈ 1111 K on the Design view, § 7 O8 (c)).
+Expected small there (rung 6: equilibrium vs Fork B moved `f` by +0.02 % at 1500 K) and growing with `Tt4`; a frozen
+blend (my earlier option) has no step. To measure with a probe, then ask.
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
