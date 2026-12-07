@@ -311,11 +311,61 @@ sizes".
   walls are then LOWER bounds on the radius — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
   `r_m ≥ ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·σ_allow)` — so "the SMALLEST turbine meeting both" is well-posed at a given
   stage count; the stage count is the remaining choice.
-- **O8 — OPEN (2026-12-07, from D8 + D9):** D8 puts the cooling bill into the cycle the page shows, so before code
-  state WHICH results move and which stay bit for bit: the CLI design run and its golden (`build_turbojet(…).run`,
-  CLAUDE.md's "bit-for-bit rung 6"), the oracle gates, every shipped rung's panel, the page's views. Also: D9's real
-  gas through the mixers must reduce to rung 91's mixers on the perfect gas (the spine), and the one-shaft engine
-  needs its own cooled run (fact (b) below). Also open: whether a switch (cooling charged on/off) keeps today's runs.
+- **O8 — WRITTEN UP 2026-12-07 (from D8 + D9); the choices below go to the user — none settled here.** D8 puts the
+  cooling bill into the cycle the page shows. Which results move is set by ONE fact first: **where the charge enters
+  the code.**
+  **Facts (read in the code, nothing run):**
+  (a) No cooling code exists in `engine.rs`, `spool.rs`, `turbofan.rs`, `flown_turbofan.rs` or `afterburner.rs`
+  (grep). Cooling exists only on the two-shaft engine, perfect gas: rung 91's steady matcher and four transient cells
+  (`bleed_transient.rs` dispatches to `r91_*`), rung 93's cooled/limited design (`try_cooled_design_run`,
+  `try_limited_design`) and fixed engine. Every other two-shaft body REFUSES active cooling (`refuse_cooling`).
+  (b) The page's Design view promises it calls `build_turbojet(…).run(…)` "exactly as the CLI does, so every golden
+  and oracle is unchanged" (`sandbox.rs` header). The charts page's data also calls `build_turbojet` directly
+  (`visuals.rs:451`), as does the Burner view (`sandbox_burner::design_run`).
+  (c) **How many runs are over the limit (rung 93's hot-spot algebra, `metal_temperature.rs:150–165`, at 1985 metals,
+  10 000 h):** uncooled, the vane needs air once `1.3·(Tt4 + 83.3) > 1227.8 + 0.3·Tt3`, the blade once
+  `1.13·(0.92·Tt4 + 83.3) > 1172.2 + 0.13·Tt3`. At the Design view's design `Tt3` = 588.7 K (CLI golden,
+  `rust/oracle/main_stdout.txt`, real losses): **the vane from `Tt4` ≈ 997 K, the blade from ≈ 1111 K.** The rig views'
+  engine: 989 K (rung 93 spec). So the page's default (1500 K), both slam ends (1100 → 1500 K) and almost every slider
+  position are over: **under D8 nearly every run the page shows moves.** Said plainly, not a reason to reopen D8.
+  **The choices (a recommendation each):**
+  1. **Where the charge enters.** *A (recommended): a NEW entry point the page dispatches to*; `build_turbojet(…).run`
+     stays rung 6 bit for bit, so the CLI golden (`cli_golden.rs`), every `*_oracle.rs`, `fingerprint.rs`, every
+     per-rung test and panel, and the charts page's data are UNCHANGED (the charts page still gains rung 112's row in
+     its rung map: `-- splice` + republish). *B: inside `build_turbojet(…).run`* — breaks the spine (rung 6 bit for
+     bit), the CLI golden, every oracle (Rust ≡ the uncooled Python), the fingerprint and the charts data. D8 named the
+     page, not the CLI.
+  2. **Which views carry the charge in rung 112** — each view either moves (with its new code) or is excluded in words
+     on the page; no silent gap. The rule proposed with it: **the rotors are sized on the engine the view flies**
+     (cooled where the view charges, uncooled where it does not), so the seconds never mix two engines.
+     | view | engine, gas | cooling code today | proposed |
+     |---|---|---|---|
+     | Design, plain turbojet | one shaft, equilibrium (all 5 gases) | none | **moves** — new one-shaft cooled design run + D9's mixers |
+     | Engine (cutaway) | draws the Design run | none | **moves** — draws the cooling air (user rule, `engine-changes-reach-cutaway`) |
+     | *Fly it*, one shaft | rung 34 spool, thermally perfect | none | **moves** — new: rung 34's equilibrium with fixed cooling shares |
+     | Slam, one shaft | rungs 34/35 marches | none | **moves** — same new code; this is where the seconds show (P1, P5) |
+     | Design with fan / afterburner | rungs 109 / 102 | none | **excluded in words** — a named seam |
+     | *Fly it* / slam, two shafts | rungs 110/111 split engine | none | **excluded in words** — a named seam; P7's `ρ` sized uncooled, stated |
+     | *Controls*, *Size the blades* | rung 43/85 rig, perfect gas | rung 91's cells, but most limiter cells refuse cooling | **unchanged** — a rung's rig, held to its rung |
+     | *Cool the turbine* | rung 93 | yes | **unchanged** (D9 could later give it the real gases) |
+     | Burner | the Design design, equilibrium | — | **unchanged**: its burner inputs (`Tt3`, `Tt4`, `f`, `pt4`) do not depend on the cooling air; its rung-14 nozzle bracket reads station 9, which DOES — it keeps the uncooled run, disclosed |
+     The wider alternative (every over-limit view, fan/afterburner/two-shaft flown engines included) needs cooled
+     code in `turbofan.rs`, `flown_turbofan.rs` and `afterburner.rs` as well — several rungs' worth.
+  3. **A switch "charge the turbine cooling air"**: it must exist (off = today's page, bit for bit — the reduce gate).
+     *Recommended default: ON on the page* (D8 said the page's cycle moves; OFF would quietly reverse it).
+  4. **Off design, the cooling shares** (fixed hardware): *recommended FROZEN at the design's limited shares* (the holes
+     are drilled; rung 93's fixed-engine framing B), the metal temperature then a READING at each point (hotter than
+     its limit above the design temperature, shown, never enforced) — or re-solved at every point (rung 93's
+     fresh-design framing A: a valve no engine has).
+  5. **Mixing on the real gases (D9).** The cycle freezes the station-4 mixture through the turbine and nozzle;
+     *recommended: a FROZEN blend* (no re-reaction), consistent with that freeze. On the reacting (lean, complete
+     combustion) gas a blend of products at `f` with air IS the products at the diluted `f` — the two options
+     coincide; they differ only on the equilibrium gas (dissociated species carried, not re-equilibrated). Reduce: on
+     `is_perfect_gas` the mixer dispatches to today's `mix`, bit for bit.
+  **What moves even under 1A (the bill):** the `tests/sandbox*.rs` pins on the moved views; the browser check's grids;
+  the try-this menu (A1) entries measured against pins; the standing-engine checks (A3); page prose quoting old
+  numbers (grep for each, the rung-102 lesson); the Engine view's drawing; `rust/sandbox-wasm/build.ps1` + commit +
+  republish.
 - **O7 — SETTLED 2026-12-07 as D8–D11** (choice 4, film + 1985 metals, stands as rung 93's knob defaults; choice 6
   stands as registered). What "charge the cooling air" moves: (i) Rung 93's cooled
   design runs on the PERFECT gas only (`metal_temperature.rs` header, rung 91's mixers), while the default cycle is the
