@@ -1,0 +1,12 @@
+root  r=34.742 cm  chord=4.242  Bx pub=3.424 tab=3.420  t_max=1.517 cm at x/Bx=0.48  t/c=0.358  A_profile=3.931 cm2  A/(c*t)=0.611
+mean  r=37.879 cm  chord=4.956  Bx pub=2.946 tab=2.944  t_max=1.100 cm at x/Bx=0.38  t/c=0.222  A_profile=2.744 cm2  A/(c*t)=0.503
+tip   r=41.018 cm  chord=5.385  Bx pub=2.545 tab=2.545  t_max=0.587 cm at x/Bx=0.37  t/c=0.109  A_profile=1.895 cm2  A/(c*t)=0.599
+root  solidity c/s = 1.049
+mean  solidity c/s = 1.124
+tip   solidity c/s = 1.128
+root: profile 3.931 cm2 | shell 1.307 (0.33) | shell+ribs 1.788 (0.45)
+mean: profile 2.743 cm2 | shell 1.125 (0.41) | shell+ribs 1.449 (0.53)
+tip: profile 1.895 cm2 | shell 0.954 (0.50) | shell+ribs 1.020 (0.54)
+solid profile: root  315.5 MPa (pub 325.4, -3.1%) | mean  194.1 MPa (pub 230.3, -15.7%)
+shell        : root  384.2 MPa (pub 325.4, +18.1%) | mean  214.9 MPa (pub 230.3, -6.7%)
+shell+ribs   : root  356.2 MPa (pub 325.4, +9.5%) | mean  199.3 MPa (pub 230.3, -13.4%)

@@ -97,6 +97,23 @@ From `I·ω·dω/dt = P_net` (no ½ — the energy balance, not a kinetic-energy
   velocity diagrams, p. 69 ff.) for the stage-loading values a designer uses — the default of the `ψ` knob (§ 7 O2).
 - **NASA TP 1659** (rung 85's): Rotor 37 — the compressor's constant-mean-line parent design (§ 3.1) and blade
   aspect ratio 1.19; still to read first-hand for solidity and thickness/chord (§ 7 O3).
+- **NASA CR-165608** (Pratt & Whitney, *Energy Efficient Engine High-Pressure Turbine Detailed Design Report*, 1984;
+  NTRS 19840020719), read first-hand from the PAGE IMAGES (the text layer is a bad OCR; no number below is taken from
+  it). A ONE-STAGE, AIR-COOLED HP turbine, 54 blades, single-crystal PWA 1480 / SC 2000 (p. 63).
+  - **Appendix A pp. 143–145:** blade section coordinates (X, suction Y, pressure Y; 53 stations) at root / mean / tip,
+    radius 34.742 / 37.879 / 41.018 cm. **Transcription check:** the axial chord read off each table reproduces the
+    published one (Figs. 4.2.2-7/-9/-11: 3.424 / 2.946 / 2.545 cm) to 0.004 cm.
+  - **Figs. 4.2.2-7/-9/-11 (pp. 16–18):** chord 4.242 / 4.956 / 5.385 cm, 54 foils. **Table 4.1-I (p. 9):** 13 232 rpm
+    at the design point, `U_rim` 481 m/s, `AN²` 4.06e10 in²·rpm², NASA work factor `Δh/U²` 1.62, reaction 43 %.
+  - **Table 7.2.2-I (p. 63):** calculated force/area stress at sea-level takeoff, **14 045 rpm**: root **325.4 MPa**,
+    quarter-root 287.5, mean **230.3**, extended neck 310.3.
+  - **Fig. 7.2.2-4 (p. 66):** the blade is a HOLLOW SHELL — nominal walls (cm) LE / suction / pressure: root 0.216 /
+    0.091 / 0.122, mean 0.178 / 0.071 / 0.117, tip 0.086 / 0.081 / 0.084; trailing-edge walls 0.0445; internal ribs.
+  - *Derived* (`docs/plans/scratch-archive/rung112/e3_blade.py`, `e3_shell.py`, output `e3_shell_output.txt`):
+    see § 7 O3. *Supplies:* a real turbine blade's `t/c`, its section-area factor, its metal share, a published root
+    stress. *Does NOT supply:* an UNCOOLED blade's thickness (a cooled blade is thicker to hold its passages), the
+    alloy's density, the blade's mass. *Not borrowed:* its solidity (`c/s` ≈ 1.05–1.13) — a 43 %-reaction, work-factor
+    1.62 design, not § 7 O2's `ψ = 2` impulse diagram; solidity stays Zweifel's at the model's own diagram.
 
 ## 3. The physics to build (derivations; each line says why it holds)
 
@@ -238,7 +255,7 @@ sizes".
     was the skeleton's). The book states no exit Mach in Vol. 1 (searched).
   - p. 56: "Often, a reasonable value of blade speed can be selected on the basis of stress considerations" — the
     book's own sizing order; which stress, see O6.
-- **O3 — COMPRESSOR SOURCED, TURBINE THICKNESS STILL OPEN (2026-12-07).**
+- **O3 — COMPRESSOR AND TURBINE SOURCED (2026-12-07); the turbine's solid-or-hollow rule is a USER choice (O7).**
   - **Compressor: Rotor 37, TP 1659 Table III(a) p. 22, read first-hand** (36 blades, aspect ratio 1.19, p. 2):
     aerodynamic chord 5.59–5.63 cm (constant along the span); maximum thickness 0.175 cm (tip) / 0.303 (50 % span) /
     0.458 (hub) ⇒ **`t/c` 0.031 / 0.054 / 0.081**; solidity **1.288 (tip) / 1.471 (50 %) / 1.766 (hub)**. The section
@@ -252,8 +269,27 @@ sizes".
     practice is to use values of 0.9 to 1.0". Default **0.9**, a knob. At O2's impulse mean section
     (`V_x = 1.155·U`, relative angles ±40.9°) the solidity parameter `σ_x·ψ_z` is **1.98**, so the axial solidity
     is **2.20** at `ψ_z` 0.9 (2.47 at 0.8) — impulse blading needs the most (fig. 4-5's impulse locus).
-  - **Turbine `t/c`: NO source yet** — Vol. 2's text gives only trailing-edge thickness. Next: a NASA cooled or
-    uncooled turbine blade report with section coordinates; no value is picked to fit.
+  - **Turbine `t/c`: SOURCED from CR-165608** (§ 2; Vol. 2 gives only trailing-edge thickness). From its Appendix A
+    coordinates (largest inscribed thickness; outline area by the shoelace rule):
+
+    | section | chord (cm) | max thickness (cm) | `t/c` | outline area (cm²) | `A/(c·t)` | metal share of outline |
+    |---|---|---|---|---|---|---|
+    | root | 4.242 | 1.517 (at 48 % axial chord) | **0.358** | 3.931 | **0.61** | 0.45 |
+    | mean | 4.956 | 1.100 (38 %) | **0.222** | 2.744 | **0.50** | 0.53 |
+    | tip | 5.385 | 0.587 (37 %) | **0.109** | 1.895 | **0.60** | 0.54 |
+
+    The turbine's section-area factor is the MEASURED `A/(c·t)` (0.50–0.61), not the compressor's biconvex 2/3. The
+    metal share is Fig. 7.2.2-4's walls laid inside the outline, plus the ribs counted from the drawing (4 / 4 / 2,
+    each as thick as the mean side wall) — a reading of a drawing, disclosed; the walls alone give 0.33 / 0.41 / 0.50.
+    **The `t/c` above is a COOLED blade's** — thick to hold its passages; an uncooled blade would be thinner.
+  - **The stress check, and what it CANNOT decide.** The root stress from the outline areas alone (quadratic area
+    law over the span, 14 045 rpm, density 8 700 kg/m³ ASSUMED for PWA 1480 — not from the report; the stress scales
+    with it): **315.5 MPa vs the published 325.4 (−3 %)**, mean 194.1 vs 230.3 (−16 %). The untapered formula of § 3.2
+    gives 447.4 at the root, so the blade's own taper factor is **0.727**. With the shell (+ ribs) areas: root +18 %
+    (+10 %), mean −7 % (−13 %). **If the metal share were the same all along the span it would CANCEL from force over
+    area** — the stress tests the taper, not the hollowness, and the tip's unmodelled mass (squealer, cap), the
+    blade's tilt and the assumed density move it as much as the shell does. So the stress table does NOT settle
+    solid vs hollow; the wall drawing's ~½ metal share does, for THIS cooled blade.
 - **O4 — SETTLED 2026-12-07 (D5, § 3.3), user-confirmed:** 1.2 × design speed, minimum yield, SF 1; the redline variant a sensitivity.
   (First chosen as 1.2 × the redline; changed the same day, before any number, once the redline was read at 1.395.)
   **O4b (disclosed, not open):** the compressor discs use Ti-6Al-4V's ROOM-temperature minimum (rung 85's), though rear
@@ -277,5 +313,33 @@ sizes".
   gain the real gas (a larger job). (ii) § 5's reduce contract ("with the switch off, every march is today's, bit for
   bit") — the user accepted that charging the air changes the design point; WHICH results move (only the sized
   engine's seconds, or the cycle the page shows) is to be stated, not discovered.
+  **Facts that decide which options exist (checked 2026-12-07, by reading the code, nothing run):**
+  (a) the page's design view defaults to the reacting-equilibrium gas (`sandbox.rs:169`), *Fly it* to the thermally
+  perfect gas (`sandbox.rs:1160`) — NEITHER is the perfect gas rung 91's mixers accept (`is_perfect_gas`,
+  `turbine_cooling.rs:98`; asserted in `try_cooled_design_run`). (b) The cooled design run is TWO-shaft only
+  (`build_two_spool_turbojet`); at `π_LPC` = 1 its LP-shaft closure check is a strict `|p_lp − 0| < 1e-6·0`, so it
+  cannot stand in for a one-shaft engine — P1/P2/P5's one-shaft engine needs NEW code to charge the air, whatever is
+  chosen. (c) CR-165608 (§ 2) shows a cooled blade is a hollow shell (~½ metal) on a thick outline — so charging the
+  cooling air also decides the blade's MASS, which § 3.3's "every omission makes `I` LOWER" (P2's one-sided bar)
+  does not survive if a solid outline is used for a cooled row.
+  **The choices (to the user, with a recommendation each; none settled here):**
+  1. **Where the charge shows.** A: only inside the rotor sizing (the turbine's size, the seconds) — the cycle the
+     page shows is unchanged and § 5's bit-for-bit rule holds. B: the page's cycle too (thrust and fuel move on every
+     run whose blade is over its limit). *Recommend A.*
+  2. **Which gas the cooled sizing run uses.** The perfect gas (rung 91's mixers as they are; disclosed — the seconds
+     of a real-gas engine read off a perfect-gas cooling bill), or the mixers extended to the real gases (a larger
+     job: rung 91's mixers and their gates). *Recommend the perfect gas, disclosed*, since the charge moves the
+     turbine's size, not a cycle number the page prints.
+  3. **Which rows are held at their limit.** The blade only (D7's wording), or vane and blade both (rung 93's
+     `try_limited_design` already does both). The vane does not turn, so it moves `I` only through the air it takes
+     from the turbine. *Recommend both* — the vane is the first row to need air (rung 93: 989 K uncooled).
+  4. **Cooling technology and metal year defaults.** Film cooling (Gauntner factor 1.0) and 1985 metals, rung 93's;
+     both stay knobs. *Recommend these.*
+  5. **Solid or hollow blades.** A cooled row a hollow shell at CR-165608's metal share (0.45 / 0.53 / 0.54 root /
+     mean / tip of the outline), an uncooled row solid — or every row solid (simpler, but heavier than the real cooled
+     blade, against P2's one-sided bar). *Recommend hollow-when-cooled.* P2's 1952 engines are uncooled ⇒ solid; P5 is
+     cooled ⇒ hollow.
+  6. **Who pays.** P5 (`Tt4` 1500 K) is where the charge bites. P2 at `π_c` 6 sits just over the blade limit
+     (1171–1179 K over `π_c` 4–6), so the sensitivity run would pay a tiny charge — stated now, before any run.
 - **O5 — DONE 2026-12-07.** The renumbering edits for the turbofan slam → rung 113: `docs/plans/roadmap.md`, `docs/rung111-spec.md`,
   memory, the page's "comes with the next rung" refusal and its gate (`rust/tests/sandbox_two_slam.rs`).

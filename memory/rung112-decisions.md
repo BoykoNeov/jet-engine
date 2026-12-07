@@ -44,3 +44,9 @@ reading; D7 CHARGE the cooling air (over my "cap, don't charge"; a side note fla
 rule silently). O7 open: rung 93's cooled design is perfect-gas only, and what D7 moves must be stated first.
 **Lesson: when a source's limit is expressed through a formula already in the plan, re-derive which variables the
 formula leaves free before calling it a "wall" — and surface any rule I invent to close a gap, don't bury it.**
+
+**2026-12-07, session 4:** O3's turbine `t/c` SOURCED — NASA CR-165608 (E3 HP turbine, cooled, 54 blades), read off
+the PAGE IMAGES (its OCR text is garbage): `t/c` 0.36/0.22/0.11, area factor 0.61/0.50/0.60, metal share ~½ (hollow).
+O7 written up as six choices with recommendations; ASKED the user — wait for the answer. **Lesson (a side note + the
+advisor):** a stress check `force/area` cannot see a metal share that is uniform along the span — it cancels; say what
+a check is blind to before quoting its match.
