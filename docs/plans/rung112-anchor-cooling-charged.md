@@ -158,8 +158,18 @@ mixer 2's assertion both close. The shaft balance (the compressor's power `P_c`,
 
 so `Δh_s = (P_c/η_m) / [(G + ε₁) + (n − 1)(G + ε) − ε₂(1 − k)/ψ]` and `U² = Δh_s/ψ` — closed form, no new loop. The
 denominator stays positive on every knob (`ψ ≥ 1`, `k ≥ 0`, `ε₂ < G`); stated as an assertion. **Two shafts (D24):**
-the HP turbine is ONE stage (`n = 1`), so the same line with `P_c` the HP compressor's; the LP turbine is unchanged.
-`Δh_s` comes from the run itself, never a hand estimate.
+the HP turbine is ONE stage (`n = 1`), so the same line with `P_c` the HP compressor's; the LP turbine's law is
+unchanged (its inlet runs hotter by the spin-up energy). `Δh_s` comes from the run itself, never a hand estimate.
+**The spin-up sits OUTSIDE `η_m`** (a choice, written down): the rotor does it aerodynamically, so it adds to the
+turbine's load beside `P_c/η_m`, not inside it.
+
+**Off design the blade speed is the SHAFT'S, not the loading's (forced).** The loading sets the blade speed ONCE, at
+the design point: `U_d² = Δh_s,d/ψ`. After that the blades are hardware, so `U = U_d·N/N_d` and the loading is an
+OUTPUT. Every flown path carries its shaft speed — the one-shaft *Fly it* and slams run rung 34's `SpoolTransient`
+(speed `ν = N/N_d`), the two-shaft paths their HP speed — so with `U` known the balance is simpler:
+`Δh_s = (P_c/η_m + ε₂(1 − k)U²) / [(G + ε₁) + (n − 1)(G + ε)]`. The design point (Design, Engine, Burner views) is
+`ν = 1`. Holding the loading fixed off design would make the blade speed follow the work, not the shaft — wrong in both
+D15's and D20's modes.
 
 **The temperatures.** Stage 1: `h_t(T_a, f₄₁) = h_t(T₄₁, f₄₁) − Δh_s`. Mixer 2 (§ 3.1's balance, its coolant term
 carrying the spin-up): `(G + ε₁)·h_t(T_a, f₄₁) + ε₂·[h_c(Tt3) + (1 − k)U²] = (G + ε)·h_t(T_m, f_out)`. Stages 2…n:
@@ -169,9 +179,12 @@ the coolant's side.
 **The pressures — the efficiency as POLYTROPIC, forced by continuity.** A turbine split in two parts, each at the
 page's isentropic `η_t`, is NOT the single block at `η_t` (the reheat factor): the page would step where blade air
 begins. A polytropic efficiency is unchanged by splitting (the expansion is an integral of `cp/T`), so: the page's
-`e_t` is used as is; when the page gives `η_t`, the point's `e_t` is the one that makes a SINGLE block from `Tt41`
-over the whole turbine's work reproduce `η_t`'s pressure ratio, and both parts expand at that `e_t`. As the shares →
-0 this IS today's block — continuous at the onset. **One shaft, one stage (`n = 1`)** places mixer 2 after the whole
+`e_t` is used as is; when the page gives `η_t`, the point's `e_t` is the one that makes a SINGLE block reproduce `η_t`'s
+pressure ratio — the block: inlet `(Tt41, pt41, f₄₁)`, the vane-mixed gas `G + ε₁`, total specific work `n·Δh_s` on
+that gas, `η_t` giving its pressure ratio, `e_t` the polytropic exponent with the same ratio over the same work — and
+both parts expand at that `e_t`. As the shares → 0 this IS today's block — continuous at the onset. **It is done at
+EVERY point** (today's off-design turbine holds `η_t`, so a design-time conversion would step at the onset): one more
+one-dimensional root inside every matcher iteration and every slam step — **a cost for O9(v)'s timing**. **One shaft, one stage (`n = 1`)** places mixer 2 after the whole
 turbine: no part 2, no split, rung 91's rule (blade air does no work), the spin-up still charged unless `k = 1`.
 
 **The reduces it adds (to § 5):** `k = 1` ⇒ no spin-up (no debit, nothing added); `n = 1` and `k = 1` ⇒ rung 91's
@@ -195,6 +208,15 @@ draws the cooling air (user rule, memory `engine-changes-reach-cutaway`).
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
+- **O13 — OPEN (2026-12-08, advisor check, measured): the LATER stages need cooling too.** By the model's own
+  correlation (Gauntner's 0.13 pattern factor for every row after the first stator; `scratch-archive/rung112/
+  later_rows.*`, uncooled default engine, three stages of equal temperature drop, page limits), stage 2 rows need air
+  from `Tt4` ≈ 1200 K and stage 3's from ≈ 1300 K; at the 1500 K default stage 1 needs 3.00 % vane + 1.84 % blade, stages
+  2 and 3 need 1.60 + 1.39 + 1.16 + 0.96 = 5.1 % — MORE than stage 1. So "cooled first stage, uncooled rest" (§ 3.4)
+  undercharges by over half at the default, against the user's "closer to reality". Options: every row cooled as
+  needed (Gauntner per row, a mixer per stream, each stage's blade air its own spin-up), or first stage only, stated
+  as a lower bound with the later rows' metal shown as an over-limit reading (D20's way). The two-shaft LP turbine has
+  the same gap — rung 93's existing concession (named, not widened unless asked). Put to the user with O12.
 - **O12 — OPEN (2026-12-08): does the spin-up reach the *Cool the turbine* view?** That view already pays for cooling
   (rungs 91/93, framings A and B). D24 says every engine pays the spin-up, so with the knob at its default (`k` 0.5)
   that view's numbers would move on the page (rungs 91/93's own tests and oracles do not: they never call the page).

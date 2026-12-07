@@ -9,3 +9,7 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   drop (D21's three stages; interstage pressure from the frozen isentropic relation — sizing only).
 - `e3_*.py` (+ `e3_shell_output.txt`) — earlier, from commit `7bc67f5`: the turbine blade thickness sourced from NASA
   CR-165608 (the E3 HP turbine) for the anchor's O7 cooling-air choices.
+- `later_rows.rs` → `later_rows.txt` — anchor § 7 O13: do the later turbine stages need cooling by the model's own
+  correlation (Gauntner's 0.13 pattern factor for every row after the first stator)? Uncooled default engine,
+  three stages of equal temperature drop, the page's default limits (full-coverage film, 1985, 10 000 h). Yes:
+  stage 2 from about 1200 K, stage 3 from about 1300 K; at 1500 K they need more air than stage 1.
