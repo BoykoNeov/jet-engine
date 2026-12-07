@@ -84,9 +84,8 @@ source is needed for the charge itself; D18's re-equilibration uses the equilibr
 - 3.3 Each engine (D13, D16): one shaft steady (Design, Engine, Burner's nozzle reading — D17) and flown (*Fly it*,
   slams); the turbofan (rung 109) and its flown two shafts (110/111); the afterburner (102); the rig views' two-shaft
   engine — every *Controls* fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`).
-- 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22, D25):
-  to derive next — which quantity splits the stages; both halves of the spin-up (shaft debit, the same energy into the
-  blade air at the mixer after wheel 1); `Δh` from the model's own run.
+- 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22,
+  D25) — **DERIVED 2026-12-08**, below.
 
 ### 3.1 The mixers on the real gases
 
@@ -141,6 +140,46 @@ any engine) the step is about a thousandth of a kelvin, invisible; above it the 
 at the mixer), smooth in `Tt4`. **Not put to the user** — no visible step exists. The § 4 bars must not read the
 equilibrium gas's cooled point to better than this warming unless they model it.
 
+### 3.4 The stages, the blade speed and the spin-up
+
+**The stage split (D21) — equal specific work, forced.** One shaft turns every stage at one `ω`; a repeating design
+keeps one mean radius, so every stage has the same blade speed `U`; D23 gives every stage the same loading `ψ`. So
+every stage takes the same work PER KILOGRAM OF THE GAS PASSING IT, `Δh_s = ψU²` — work per kg, not temperature drop
+(the mixer changes the gas's `cp` and temperature) nor pressure ratio (that follows from the work and the efficiency).
+Masci & Sciubba's turbine (§ 2): stage 1 cooled — vane air `ε₁` in before its rotor, blade air `ε₂` in after it — then
+`n − 1` uncooled stages on `G + ε`.
+
+**The blade speed and the spin-up (D22–D25) — one linear balance.** The rotor brings the blade air from the angular
+momentum it arrives with to the blade's: per kg, `U²(1 − k)` (Euler; `k` = D25's share saved). That power comes off
+the shaft, and the SAME energy enters the blade air before mixer 2 — both halves, so the engine's energy balance and
+mixer 2's assertion both close. The shaft balance (the compressor's power `P_c`, rung 2's `η_m`):
+
+  `Δh_s·[(G + ε₁) + (n − 1)(G + ε)] = P_c/η_m + ε₂(1 − k)·Δh_s/ψ`
+
+so `Δh_s = (P_c/η_m) / [(G + ε₁) + (n − 1)(G + ε) − ε₂(1 − k)/ψ]` and `U² = Δh_s/ψ` — closed form, no new loop. The
+denominator stays positive on every knob (`ψ ≥ 1`, `k ≥ 0`, `ε₂ < G`); stated as an assertion. **Two shafts (D24):**
+the HP turbine is ONE stage (`n = 1`), so the same line with `P_c` the HP compressor's; the LP turbine is unchanged.
+`Δh_s` comes from the run itself, never a hand estimate.
+
+**The temperatures.** Stage 1: `h_t(T_a, f₄₁) = h_t(T₄₁, f₄₁) − Δh_s`. Mixer 2 (§ 3.1's balance, its coolant term
+carrying the spin-up): `(G + ε₁)·h_t(T_a, f₄₁) + ε₂·[h_c(Tt3) + (1 − k)U²] = (G + ε)·h_t(T_m, f_out)`. Stages 2…n:
+`h_t(Tt5) = h_t(T_m) − (n − 1)·Δh_s`. On the equilibrium gas mixer 2 is § 3.1's absolute solve, the spin-up added to
+the coolant's side.
+
+**The pressures — the efficiency as POLYTROPIC, forced by continuity.** A turbine split in two parts, each at the
+page's isentropic `η_t`, is NOT the single block at `η_t` (the reheat factor): the page would step where blade air
+begins. A polytropic efficiency is unchanged by splitting (the expansion is an integral of `cp/T`), so: the page's
+`e_t` is used as is; when the page gives `η_t`, the point's `e_t` is the one that makes a SINGLE block from `Tt41`
+over the whole turbine's work reproduce `η_t`'s pressure ratio, and both parts expand at that `e_t`. As the shares →
+0 this IS today's block — continuous at the onset. **One shaft, one stage (`n = 1`)** places mixer 2 after the whole
+turbine: no part 2, no split, rung 91's rule (blade air does no work), the spin-up still charged unless `k = 1`.
+
+**The reduces it adds (to § 5):** `k = 1` ⇒ no spin-up (no debit, nothing added); `n = 1` and `k = 1` ⇒ rung 91's
+one-block rule; zero shares ⇒ the uncooled path (bit for bit, dispatched); the switch off ⇒ today's page.
+
+**The off-design pins it touches (§ 3(c), next):** vane air joins AFTER the turbine throat (rung 91), the nozzle passes
+`G + ε` — rung 31's one-shaft pin gains rung 91's `(G + ε)/G` factor; derived with the predictions.
+
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
 ## 5. Reduce
@@ -155,6 +194,11 @@ The switch on every view it reaches; the cooling shares and both metal temperatu
 draws the cooling air (user rule, memory `engine-changes-reach-cutaway`).
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
+
+- **O12 — OPEN (2026-12-08): does the spin-up reach the *Cool the turbine* view?** That view already pays for cooling
+  (rungs 91/93, framings A and B). D24 says every engine pays the spin-up, so with the knob at its default (`k` 0.5)
+  that view's numbers would move on the page (rungs 91/93's own tests and oracles do not: they never call the page).
+  Put to the user with the predictions.
 
 - **O11 — SETTLED 2026-12-07 as D20 (both, on a switch; re-set the default).** As raised by a side note forwarded by the user: D15 re-sets the shares at every point, so **the
   metal is always held exactly AT its limit — the page can never show a turbine overheating.** A fuel-metered slam's
