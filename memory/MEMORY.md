@@ -26,7 +26,7 @@ One line per entry — the **hook only** (a process lesson, never the physical h
 - [Back-pressure repair](back-pressure-repair.md) — 2026-10-16: a census logger in a threaded test process must write each record in ONE call; red-check by stashing src only
 - [Sandbox altitude](sandbox-altitude.md) — a step-checked limit holds only at its flight; a ×2 similarity cannot see a re-capture; empty-vs-empty cmp says IDENTICAL
 - [Rung 111 done](rung111-fan-charts.md) — 2026-12-07: a spec's "refused in words" needs a gate; a default-engine change hides claims in page PROSE; check a checker's misses on HEAD
-- [Rung 112 decisions](rung112-decisions.md) — 2026-12-07 B2 real seconds: turbine sized properly, discs from blade pull, two-shaft switch OFF, slam renumbered 113
+- [Rung 112 decisions](rung112-decisions.md) — 2026-12-07 B2 real seconds: scope + O4 (discs at 1.2× DESIGN speed); read a reused quantity's VALUE at the default before tying a rule to it
 - [Roadmap + standing engine](roadmap-and-standing-engine.md) — 2026-11-12: `docs/plans/roadmap.md` is the entry point (A1–A11 all DONE by 2026-12-03; B1 design point DONE as rung 109; B2–B5 + B1 off-design the user's choice — ask); a refusal can be another rung's control flow, so add a twin
 - [Try-this menu (A1)](try-this-menu-a1.md) — 2026-11-12 SHIPPED: a chained page action must await each run landing (settled()); measure an entry's run against its pin before writing its text
 - [Standing engine (A3)](standing-engine-a3.md) — 2026-11-12 SHIPPED: a census must set the knob where the request reads it (the slam nests its flight); a limit pair off a grid validates nothing

@@ -186,6 +186,16 @@ sizes".
 
 - **O1** The turbine BLADE allowable and its source (718's sheet stops at 1300 °F; a cast blade alloy's 1000 h
   rupture stress at a stated metal temperature, or rung 93's metal temperature feeding a sourced curve).
+  **Still OPEN (2026-12-07), what is known:** ONE allowable cannot serve P2 (era engines, `Tt4` 1100 K, uncooled) and
+  P5 (1500 K) — it must be a rupture-stress-vs-TEMPERATURE curve read at each engine's own blade metal temperature
+  (rung 93's: `0.92·Tt41` + 150 °R hot spot, cooled or not). **Gauntner (NASA TM-81453, 1980, read first-hand p. 4)
+  states NO stress**: his `TMBLAD = (10·YEAR − 17740) − (100·log ELIFE − 400)` °R is a "state-of-the-art bulk metal
+  temperature" vs year and life (10 000 h default, p. 6), from his ref. 5 fig. 8 (2110 °R blade, 1985) — a temperature
+  limit, not a strength, so it cannot size the turbine. **Tried and refused:** Nickel Institute pubs 337 (Alloy 713C)
+  and 393 (cast alloys' rupture table) — HTTP 403 to automated fetches; TMS "Typical Cast Superalloys" — a
+  bibliography, no numbers. **Next to read:** a NASA report with a cast-alloy rupture TABLE (stress, temperature,
+  life) to fit a Larson–Miller line — candidates NTRS 19700029018 (cast IN-100), 19810010746 (B-1900),
+  19790015950 (DS MAR-M 247). No temperature is picked to make P2/P5 fit.
 - **O2** `ψ_max` and the turbine exit axial Mach — SP-290 Ch. 3 values, read first-hand.
 - **O3** Blade cross-section `A_b`: aspect ratio, solidity, thickness/chord — Rotor 37 (TP 1659) for the compressor,
   an SP-290 example for the turbine.
