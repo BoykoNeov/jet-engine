@@ -1,19 +1,7 @@
 # Memory index
 
-One line per entry — the **hook only**, and one lesson per hook. Detail lives in the linked
-file; never re-expand these lines. A rung hook carries the **process lesson** (what went wrong,
-what to do differently), never the physical headline — that is already in CLAUDE.md's rung
-table, which loads beside this file. Rung entries follow that table's families and numbering.
-
-**Line budget: 140 lines** (lowered 2026-10-16 to match the memory hook; it was 200 from 2026-09-03). Rung entries are ONE LINE PER FAMILY. Earlier: raised 2026-09-03 from the ~140 this file had been held to and had
-already passed (156 lines, 201 memory files). Stated here, not enforced: the repo's size guard
-covers CLAUDE.md, not this file, which the repo only mirrors. **Legitimate growth is one line
-per new entry**. **Illegitimate growth is a line that restates the file it links.** If 200 trips,
-compact — move detail into the entry, or behind a status pointer as `rust-port-status.md` already
-does — and judge any further raise against which of the two it is. **A BYTE limit binds too**: the
-index is read up to ~24.4 KB, and on 2026-09-26 it reached 22.8 KB, almost all of it the Rust-port
-slice lines (which *widen* as step links are appended). Those moved to `rust-port-slice-index.md`;
-new slices and step links go THERE, not here.
+One line per entry — the **hook only** (a process lesson, never the physical headline). Budgets
+(140 lines, ~17 KB) and where overflow goes: [Index policy](memory-index-policy.md).
 
 ## Working agreements
 - [Sandbox direction](sandbox-direction.md) — user 2026-10-06: a SANDBOX, not pass/fail lessons; ship knobs, prefer realistic absorbers; web page slice 1 BUILT
@@ -38,6 +26,7 @@ new slices and step links go THERE, not here.
 - [Back-pressure repair](back-pressure-repair.md) — 2026-10-16: a census logger in a threaded test process must write each record in ONE call; red-check by stashing src only
 - [Sandbox altitude](sandbox-altitude.md) — a step-checked limit holds only at its flight; a ×2 similarity cannot see a re-capture; empty-vs-empty cmp says IDENTICAL
 - [Rung 111 done](rung111-fan-charts.md) — 2026-12-07: a spec's "refused in words" needs a gate; a default-engine change hides claims in page PROSE; check a checker's misses on HEAD
+- [Rung 112 decisions](rung112-decisions.md) — 2026-12-07 B2 real seconds: turbine sized properly, discs from blade pull, two-shaft switch OFF, slam renumbered 113
 - [Roadmap + standing engine](roadmap-and-standing-engine.md) — 2026-11-12: `docs/plans/roadmap.md` is the entry point (A1–A11 all DONE by 2026-12-03; B1 design point DONE as rung 109; B2–B5 + B1 off-design the user's choice — ask); a refusal can be another rung's control flow, so add a twin
 - [Try-this menu (A1)](try-this-menu-a1.md) — 2026-11-12 SHIPPED: a chained page action must await each run landing (settled()); measure an entry's run against its pin before writing its text
 - [Standing engine (A3)](standing-engine-a3.md) — 2026-11-12 SHIPPED: a census must set the knob where the request reads it (the slam nests its flight); a limit pair off a grid validates nothing
@@ -74,27 +63,10 @@ new slices and step links go THERE, not here.
 - [Sandbox build path embedded](sandbox-build-path-embedded.md) — FIXED 11-24 (A10): a path remap cleaned the strings, not the layout; only a 2nd-folder byte compare showed it
 - [Cutaway artifact](cutaway-artifact.md) — the old cutaway link (KbCcwpVMiJWJm1sN7kYdZm) is a POINTER page to the Engine view since 2026-11-25; the page itself is deleted
 - [Visuals ↔ model binding](visuals-model-binding.md) — the pages had NO test and looked fine; in SYNC is not BOUND, and the page's own design point was typed markup
-- [Windows file-tooling hazards](windows-tooling-file-hazards.md) — PyPy unflushed writes, PowerShell double-encoding, backticks in `-m`, a status read off the runner, a log still being written, and a text-mode rewrite that flips every line ending, `cmd`'s parse-time `%ERRORLEVEL%`, a `start /b` batch that never exits, the EOL check that was itself the hazard, a silent `pytest.exe` launcher, a scripted Windows path that becomes a TAB, and a `Copy-Item` restore whose OLD mtime cargo never rebuilds, `python` being the Store stub that hangs, and a bash-built `cmd start` path with a literal `$b`, and PowerShell's `*>` typed into Bash (a glob), and a heredoc that halves backslashes / `node -e` that runs backticks, and Windows PowerShell missing `Get-FileHash` under PowerShell 7
+- [Windows file-tooling hazards](windows-tooling-file-hazards.md) — read it before scripting files on Windows: encodings, line endings, exit codes, `python` the Store stub, heredoc/backtick traps (the full list is in the file)
 
 ## The Rust port — DONE 2026-10-05 (phases 0–8; slice AU deleted the Python on top of tag `python-final`; the gate is `rust/test-all.ps1`)
-- [Rust port status](rust-port-status.md) — the running tally: phases, slices, and the numbers each closed slice landed on. **Update THAT file, not this line.**
-- [Rust port decided](rust-port-decided.md) — plan is docs/plans/todo-rust-port.md; a new PHASE needs authorisation
-- [Ladder architecture](rust-port-ladder-architecture.md) — a const table of fn pointers per rung; generics lost
-- [Rust arithmetic IS PyPy](rust-port-arithmetic-is-pypy.md) — size a solver claim by DISTINCT ROOTS, not row count
-- [Power spelling is split](rust-port-power-spelling.md) — multiply the square, pow above it
-- [Shape keys](rust-port-shape-keys.md) — only a GRIDDED argmax pins a location
-- [Location keys REFUTE](rust-port-location-keys-refute.md) — the argmax that pays is the one that DISAGREES
-- [A ported test can go VACUOUS](rust-port-ported-test-vacuity.md) — a better factorisation turns a real pin into self-comparison
-- [Inside/outside exactness](rust-port-inside-outside-exactness.md) — exact in algebra ≠ in arithmetic; a residual needs an ABSOLUTE bar
-- [Measure before registering](rust-port-measure-before-registering.md) — probe FIRST; a bit-equality gate is blind to a SHARED assumption
-- [COPY vs REDERIVATION](rust-port-copy-vs-rederivation.md) — don't factor a deliberate duplication away
-- [A documented gate that doesn't exist](rust-port-documented-gate-that-doesnt-exist.md) — a count guard is blind to a class absent from BOTH sides
-- [An oracle cannot see a MISSING GATE](rust-port-oracle-cannot-see-a-missing-gate.md) — bit-exactness says nothing about COVERAGE
-- [Guessed census bars](rust-port-guessed-census-bars.md) — five typed count bars, five wrong; measure counts
-- [Census by compiler, not by name](census-by-compiler-not-by-name.md) — the sonic_throat repair: a name grep missed the turbine hook; renaming the panicking wrapper on a scratch copy listed the real holdouts
-- [Solver audit, Rust era](solver-audit-rust-era.md) — a CLAMP between step and convergence test is a floor no precision fixes; removing a false failure can expose a true one on a panicking route
-- [Phase 5 pre-flight](rust-port-phase5-preflight.md) — a "closed set" claim is only as wide as the set you swept
-- [Rust port slice index](rust-port-slice-index.md) — every slice I…AI and its step files, one line each with its process lessons; append new slices THERE (moved out 2026-09-26 at 22.8 KB)
+- [Rust port lessons](rust-port-lessons-index.md) — 18 lesson files (status, ladder, PyPy arithmetic, vacuity, census, solver audit, slice index); tally in rust-port-status.md
 
 ## Shipped rungs — one line per family (CLAUDE.md's), one short lesson per linked file
 - 25–30 marches — [25](rung25-finite-rate-nozzle.md) inverted into a three-state picture · [26](rung26-freeze-out.md) density, not T; refutes 25's framing · [27](rung27-no-freeze-out.md) an assumption DERIVED · [28](rung28-coupled-no-march.md) a verdict confirmed, BOTH reasons corrected · [29](rung29-shifting-turbine.md) RATIO ≠ ENERGY; bound first · [30](rung30-choked-nozzle.md) full expansion not earned
