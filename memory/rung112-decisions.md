@@ -75,6 +75,7 @@ hold the metal exactly at its limit, so the page can never show a turbine overhe
 or both on a switch. Still to do in O10: the turbofan slam 113 → 114 (roadmap, rung111 spec, page refusal + gate).
 **O11 answered:** D20 BOTH on a switch — "cooling air: re-set at every point / fixed at design", re-set the default; fixed-at-design shows overheating as a reading. Next: O10's 113 → 114 renumbering, then rung 112's predictions.
 **Session 6 (2026-12-07): O10 DONE** — the turbofan slam is rung 114 everywhere (roadmap, rung111 spec + anchor note +
-plain note, sandbox README/template/page, the refusal and its gate, memory); page rebuilt, republish after the gate. The gate now
+plain note, sandbox README/template/page, the refusal and its gate, memory); page rebuilt, republished 2026-12-07 (version 1796674831-48c2). The gate now
 also checks the refusal NAMES rung 114 (the words-only check had let the stale number stand). Next: rung 112's
-predictions (anchor § 4) and § 3's derivations.
+predictions (anchor § 4) and § 3's derivations. Gate note: browser.mjs check 16 (a knob move stops a slow sweep) lost a race once under the
+8-at-once load (sweep finished first, kills unchanged) and passed alone — rerun it alone before calling a break.
