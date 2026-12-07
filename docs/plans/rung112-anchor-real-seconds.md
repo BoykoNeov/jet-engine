@@ -18,6 +18,10 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D9 gas of the cooled run (O7.2) | **EXTEND THE MIXERS TO THE REAL GASES** (user, 2026-12-07, over my "perfect gas, disclosed") — rung 91's two mixers gain the thermally perfect / reacting / equilibrium gases |
 | D10 rows held at their limit (O7.3) | **VANE AND BLADE BOTH** (user, 2026-12-07, as recommended) — rung 93's `try_limited_design` fixed point |
 | D11 blade metal (O7.5) | **HOLLOW WHEN COOLED, SOLID WHEN NOT** (user, 2026-12-07, as recommended) — a cooled row at CR-165608's metal share (0.45 / 0.53 / 0.54 of the outline, root / mean / tip) |
+| D12 where the charge enters (O8.1) | **A NEW ENTRY POINT THE PAGE CALLS** (user, 2026-12-07, as recommended): `build_turbojet(…).run` stays rung 6 bit for bit — "for now; we may consider it in the main run afterwards" (a later step, not this rung) |
+| D13 which views (O8.2) | **EVERY OVER-LIMIT VIEW** (user, 2026-12-07, over my "one-shaft engine only") — the fan and afterburner designs and the two-shaft *Fly it* / slam too; their cooled code is part of this rung. Its reach (the rigs, the Burner view, the staging) is O9 |
+| D14 the switch (O8.3) | **"charge the turbine cooling air", ON by default on the page** (user, 2026-12-07, as recommended); off = today's page, bit for bit |
+| D15 off-design shares (O8.4) | **RE-SET AT EVERY POINT** (user, 2026-12-07, over my "frozen at design") — each steady point and each instant of a slam takes the air that holds its metal at the limit (rung 93's framing A, applied off design); zero air below the limit, so a cold point is today's uncooled point |
 
 ## 0. What it adds, in one paragraph
 
@@ -311,7 +315,14 @@ sizes".
   walls are then LOWER bounds on the radius — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
   `r_m ≥ ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·σ_allow)` — so "the SMALLEST turbine meeting both" is well-posed at a given
   stage count; the stage count is the remaining choice.
-- **O8 — WRITTEN UP 2026-12-07 (from D8 + D9); the choices below go to the user — none settled here.** D8 puts the
+- **O9 — OPEN (2026-12-07, from D13 + D15):** (i) do the rig views (*Controls*, *Size the blades*, all over the limit
+  at 989 K) charge too, or stay held to their rungs; (ii) the Burner view's rung-14 nozzle bracket — the cooled or the
+  uncooled station 9; (iii) O8.5's frozen blend on the equilibrium gas (not yet asked); (iv) staging: D13 puts cooled
+  code into five engines (one shaft steady + flown, turbofan, flown turbofan, afterburner) BEFORE the seconds — one
+  rung, or cooling first as its own rung (renumbering D4 again). (v) D15 inside a slam is a solve per INSTANT (the
+  share that holds the metal at that instant's `Tt4`, `Tt3`), on top of each march's own closure — its cost is to be
+  measured on the first march built, before the bars that rely on it.
+- **O8 — SETTLED 2026-12-07 as D12–D15** (O8.5, the real-gas blend, still open: O9). The write-up as put to the user: D8 puts the
   cooling bill into the cycle the page shows. Which results move is set by ONE fact first: **where the charge enters
   the code.**
   **Facts (read in the code, nothing run):**
