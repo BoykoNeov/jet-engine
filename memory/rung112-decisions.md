@@ -91,3 +91,4 @@ stage count moves. D24 every engine pays the spin-up (two-shaft HP turbine = one
 knob (user over my "none"), default to be researched. D26 Gauntner as published (coolant = Tt3, no rotor-frame heating).
 Lesson: the spin-up is NOT lost power — Euler puts it into the blade air's enthalpy; charge both halves (I first told
 the user the gross figure as the cost; corrected).
+D25 default 0.5 (user over my 0; chosen, not published — SR 1 at ~70 % radius).
