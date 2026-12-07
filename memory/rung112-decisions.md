@@ -53,3 +53,23 @@ a check is blind to before quoting its match.
 **User answers (same session):** D8 charge shows in THE PAGE'S CYCLE TOO (over my "sizing only"); D9 EXTEND rung 91's
 mixers to the real gases (over my "perfect gas"); D10 vane AND blade held; D11 hollow-when-cooled. O8 opened: which
 results (CLI golden, oracles, panels, page) move under D8, stated before code.
+
+**2026-12-07, session 5:** O8 written up (anchor § 7) — the advisor's frame: decide WHERE the charge enters before
+listing what moves. Facts: no cooling code outside the two-shaft perfect-gas engine; at the Design view's `Tt3` 589 K
+the vane needs air from `Tt4` ≈ 997 K, the blade ≈ 1111 K — nearly every page run is over. **User answers:** D12 a
+page-only entry point (CLI/oracles/charts untouched; "maybe the main run afterwards"); D13 EVERY over-limit view (over
+my "one-shaft only" — fan, afterburner, two-shaft flown too); D14 switch ON by default; D15 shares RE-SET at every
+point, slam instants included (over my "frozen at design"). O9 opened: the rigs, the Burner nozzle reading, the
+real-gas blend, staging/numbering (cooling in five engines before the seconds), D15's per-instant cost.
+**Lesson: when a scope answer is wider than recommended, list what it now reaches (rigs? side readings? numbering?)
+and ask, rather than reading the widest or narrowest meaning into it.**
+**Same session, O9 answered:** D16 the rig views (*Controls*, *Size the blades*) charge too (over my "leave them");
+D17 the Burner view's nozzle reading uses the cooled engine; D18 RE-EQUILIBRATE at each mixer on the equilibrium gas
+(over my "frozen blend"); **D19 SPLIT: rung 112 = cooling charged on every over-limit view, rung 113 = real seconds,
+the turbofan slam → rung 114.** O10 open: the renumbering edits (roadmap, rung111 spec, page refusal + its gate,
+splitting the anchor into a 112 cooling anchor and a 113 seconds anchor).
+**Same session, the anchor SPLIT (O10 part done):** `docs/plans/rung112-anchor-cooling-charged.md` (cooling: D7–D19,
+O7–O11, predictions NOT yet written) and `docs/plans/rung113-anchor-real-seconds.md` (git mv of the old file: D1–D7,
+D11, O1–O6). Numbers kept so old commits still point right. O11 OPEN (a forwarded side note): D15's re-set shares
+hold the metal exactly at its limit, so the page can never show a turbine overheating — asked the user: keep, frozen,
+or both on a switch. Still to do in O10: the turbofan slam 113 → 114 (roadmap, rung111 spec, page refusal + gate).
