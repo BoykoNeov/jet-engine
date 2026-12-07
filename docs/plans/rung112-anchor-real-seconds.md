@@ -11,7 +11,7 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D2 discs | **FROM BLADE PULL** — a uniform-stress disc carrying its blades, material strength + a safety-factor knob (§ 3.3); NOT a thickness factor tuned to a published engine |
 | D3 two shafts | **A SWITCH "shaft weights: equal / from the rotor sizes", OFF by default** — no current result moves |
 | D4 number | **RUNG 112**; the turbofan slam (formerly "rung 112") becomes **rung 113** |
-| D5 disc sizing (O4) | **1.2 × DESIGN speed, minimum yield, safety factor 1** — delegated by the user to my recommendation (2026-12-07), § 3.3 |
+| D5 disc sizing (O4) | **1.2 × DESIGN speed, minimum yield, safety factor 1** — delegated by the user to my recommendation, then CONFIRMED by the user over the redline option (2026-12-07), § 3.3 |
 
 ## 0. What it adds, in one paragraph
 
@@ -75,6 +75,18 @@ From `I·ω·dω/dt = P_net` (no ½ — the energy balance, not a kinetic-energy
   age, specified MINIMA**: 0.2 % yield **150 ksi** room temperature, **125 ksi at 1200 °F**; tensile 185/180 ksi RT,
   145/140 ksi at 1200 °F; stress rupture **100 ksi, 23 h, at 1200 °F**. *Supplies:* the turbine DISC material.
   *Does NOT supply:* a blade alloy (blades run hotter than 718's 1300 °F service limit), a long-life creep limit.
+- **NASA TP-1781** (Whittenberger, *Creep and Residual Mechanical Properties of Cast Superalloys and Oxide Dispersion
+  Strengthened Alloys*, Lewis, Feb 1981; NTRS 19810010746), read first-hand: **cast B-1900**, a commercial TRW heat,
+  heat-treated (4 h 1350 K + 10 h 1170 K, p. 2); p. 5: its rupture strength at 1255 K "equivalent to the typical
+  strength levels" (ref. 11). **Table III(b), p. 30: 35 raw stress-rupture rows** at 1144/1255/1366/1477 K, life
+  6–959 h. Appendix C, p. 24, eq. C-1: `ln t_r = A + n·ln s`, `t_r` HOURS, `s` MPa (Table IX, p. 57, per-temperature
+  constants; checked against the raw rows: 117.2 MPa at 1255 K → 601 h fitted vs 624.1 h measured). *Supplies:* the
+  turbine BLADE rupture curve (§ 7 O1). *Does NOT supply:* a minimum (design) curve, lives past ~1000 h.
+- **NASA TN D-6015** (Dreshfield & Ashbrook, *Further Observations on the Formation of Sigma Phase in a Nickel-Base
+  Superalloy (IN-100)*, Lewis, Sept 1970; NTRS 19700029018), read first-hand: **fine-grained investment-cast IN-100**,
+  Table III p. 14, raw rupture lives 1360–1800 °F at 95/40/20 ksi. Used: the LOW-`N_v` (sigma-free) AS-CAST rows only
+  (15 tests). *Supplies:* an INDEPENDENT second alloy for the same curve. *Caveat:* that heat's Al+Ti is 9.05–9.25
+  (Table I p. 3), below AMS 5397's minimum of 10.0 — a deliberately varied composition, not a spec heat.
 - **Ti-6Al-4V** (rung 85's source, Rolled Alloys 1052USe): 827.4 MPa min yield, 4429 kg/m³ — the compressor's blades
   AND discs.
 - **NASA SP-290 Vol. 1** (Glassman ed., *Turbine Design and Application*, 1972; NTRS 19720019035), read first-hand
@@ -184,24 +196,78 @@ sizes".
 
 ## 7. OPEN — to settle before code (none by measuring the answer)
 
-- **O1** The turbine BLADE allowable and its source (718's sheet stops at 1300 °F; a cast blade alloy's 1000 h
-  rupture stress at a stated metal temperature, or rung 93's metal temperature feeding a sourced curve).
-  **Still OPEN (2026-12-07), what is known:** ONE allowable cannot serve P2 (era engines, `Tt4` 1100 K, uncooled) and
-  P5 (1500 K) — it must be a rupture-stress-vs-TEMPERATURE curve read at each engine's own blade metal temperature
-  (rung 93's: `0.92·Tt41` + 150 °R hot spot, cooled or not). **Gauntner (NASA TM-81453, 1980, read first-hand p. 4)
-  states NO stress**: his `TMBLAD = (10·YEAR − 17740) − (100·log ELIFE − 400)` °R is a "state-of-the-art bulk metal
-  temperature" vs year and life (10 000 h default, p. 6), from his ref. 5 fig. 8 (2110 °R blade, 1985) — a temperature
-  limit, not a strength, so it cannot size the turbine. **Tried and refused:** Nickel Institute pubs 337 (Alloy 713C)
-  and 393 (cast alloys' rupture table) — HTTP 403 to automated fetches; TMS "Typical Cast Superalloys" — a
-  bibliography, no numbers. **Next to read:** a NASA report with a cast-alloy rupture TABLE (stress, temperature,
-  life) to fit a Larson–Miller line — candidates NTRS 19700029018 (cast IN-100), 19810010746 (B-1900),
-  19790015950 (DS MAR-M 247). No temperature is picked to make P2/P5 fit.
-- **O2** `ψ_max` and the turbine exit axial Mach — SP-290 Ch. 3 values, read first-hand.
-- **O3** Blade cross-section `A_b`: aspect ratio, solidity, thickness/chord — Rotor 37 (TP 1659) for the compressor,
-  an SP-290 example for the turbine.
-- **O4 — SETTLED 2026-12-07 (D5, § 3.3):** 1.2 × design speed, minimum yield, SF 1; the redline variant a sensitivity.
+- **O1 — SOURCED 2026-12-07; its USE waits on O6.** The turbine BLADE allowable is a **Larson–Miller rupture curve**
+  `ln σ = a + b·P + c·P²`, `P = T_metal·(20 + log₁₀ t_life)` (K, h), least squares on RAW rows only:
+  - **Default: cast B-1900** (TP-1781 Table III(b) p. 30, the 31 rows at 1144–1366 K; 1477 K is beyond any blade use
+    and dropped): `a = 6.2432, b = 0.25688, c = −0.01088` (`P` in thousands), rms scatter in `ln σ` **0.065**. Data
+    span `P` = 23 778–31 140.
+  - **Check: cast IN-100** (TN D-6015 Table III p. 14, 15 low-`N_v` as-cast rows): rms 0.057, span 22 552–28 100.
+    **The two independent alloys agree within 8 % over the whole overlap** (at `P` = 26 000: 262 vs 286 MPa; 28 000:
+    135 vs 144; 30 000: 64 vs 62).
+  - **`C = 20` CHECKED, not assumed:** IN-100's 40 ksi rows at FOUR temperatures (1550–1675 °F) collapse to `P` =
+    26 026–26 247 (±0.4 %). The best-fit constant is 25 for B-1900 (rms 0.051) and 21.5 for IN-100 (0.055); 20 costs
+    B-1900 0.014 in rms — kept, the standard constant, at that recorded cost.
+  - **Life: 10 000 h**, Gauntner's default (rung 93) — reached through `P`, inside the data's `P` span (below).
+  - **The metal temperature:** rung 93's blade hot spot, `0.92·Tt41 + 150 °R + 0.13·(… − Tt3)`, **capped at Gauntner's
+    1985 blade limit 1172.2 K** (rung 93's `MetalLimit::gauntner_1985`) — i.e. a blade whose hot spot exceeds the limit
+    is taken as COOLED to it (rung 93's framing A); the cooling air's cycle cost is rungs 91/93's knob, not charged here
+    (disclosed). **Finding (before any rung-112 code):** every pre-registered point lands at ~1172 K — P5 (`Tt4` 1500 K)
+    by the cap, P2 (`Tt4` 1100 K, uncooled, hot spot 1171–1179 K over `π_c` 4–6) by itself — so `P` ≈ 28 130 and
+    **σ_allow ≈ 129 MPa (B-1900; IN-100 137)** at all of them, INSIDE both data spans: no extrapolation. The skeleton's
+    "one allowable cannot serve P2 and P5" is DISSOLVED by the cap.
+  - **Disclosures:** (i) these are MEAN curves; § 3.3 sizes the discs on specified MINIMA — an asymmetry, stated, not
+    patched with an invented factor; (ii) pairing the hot-spot temperature with the ROOT stress is conservative (the
+    root runs cooler); (iii) **P2's anachronism:** B-1900/IN-100 are 1960s cast alloys, stronger than a 1952 engine's
+    blades; P2 uses the SAME curve, registered now — which way it pushes `I` depends on O6's sizing rule and is
+    stated there before any run.
+  - Tried and refused: Nickel Institute pubs 337/393 (HTTP 403), TMS "Typical Cast Superalloys" (a bibliography).
+    Gauntner (TM-81453 p. 4) states a temperature, NO stress. MAR-M 247 (NTRS 19790015950) not needed.
+- **O2 — SOURCED 2026-12-07 (SP-290 Vol. 1 Ch. 3, Whitney & Stewart, read first-hand, pp. 70–80).** Ch. 3 uses the
+  SAME parameter as § 2's eq. 2-66: `λ = U²/(gJΔh′) = U/ΔV_u` (eq. 3-3, p. 70), so `ψ = 1/λ`.
+  - **`ψ_max = 2` (stage `λ ≥ 0.5`)**: p. 76 (fig. 3-4), "high total efficiencies … are achievable with any of these
+    diagram types for `λ` values greater than about 0.5 … Between `λ` = 1 and 0.5 the efficiency curves are rather
+    flat. As `λ` is reduced below 0.5, efficiency decreases more rapidly." p. 81: a second stage "about doubl[es] the
+    average stage `λ`" — the stage count `K_t` follows from the OVERALL `λ` (p. 56, eqs. 2-110/2-111, equal stage work).
+  - **At `λ = 0.5` the impulse and zero-exit-swirl diagrams COINCIDE** (p. 74): `ΔV_u = 2U`, no exit swirl, so the
+    stator-exit swirl `V_u1 = 2U`.
+  - **Stator exit angle `α₁`: 60° for maximum TOTAL efficiency, ~75° for maximum STATIC** (p. 78, fig. 3-5, drawn AT
+    `λ = 0.5`); default **60°** (the cycle scores total-to-total), a knob. Then **`V_x = 2U/tan α₁` = 1.155·U** — the
+    axial velocity, hence the exit annulus, FOLLOWS FROM THE DIAGRAM: **no separate exit-Mach knob is needed** (it
+    was the skeleton's). The book states no exit Mach in Vol. 1 (searched).
+  - p. 56: "Often, a reasonable value of blade speed can be selected on the basis of stress considerations" — the
+    book's own sizing order; which stress, see O6.
+- **O3 — COMPRESSOR SOURCED, TURBINE THICKNESS STILL OPEN (2026-12-07).**
+  - **Compressor: Rotor 37, TP 1659 Table III(a) p. 22, read first-hand** (36 blades, aspect ratio 1.19, p. 2):
+    aerodynamic chord 5.59–5.63 cm (constant along the span); maximum thickness 0.175 cm (tip) / 0.303 (50 % span) /
+    0.458 (hub) ⇒ **`t/c` 0.031 / 0.054 / 0.081**; solidity **1.288 (tip) / 1.471 (50 %) / 1.766 (hub)**. The section
+    area of a biconvex (circular-arc) blade is `(2/3)·c·t` (disclosed: Rotor 37's are multiple-circular-arc).
+  - **Consequence, CHECKED by algebra (the advisor's question):** with `N_b·c = σ_s·2πr` and `c = h/AR`, a row's total
+    blade cross-section is `A_b = (2/3)·σ_s·(t/c)·A/AR` — proportional to the ANNULUS, radius-independent at a given
+    annulus. So the rim pull is no radius wall either; on the turbine `A` falls as `1/U` (O2), so `A_b` does too.
+  - **Turbine solidity: SP-290 Vol. 2 Ch. 4 (NTRS 19740025363), read first-hand:** Zweifel's coefficient,
+    `σ_x·ψ_z = 2·cos²α₂·(tan α₁ − tan α₂)` (eq. 4-14; the book's example rotor hub 54°/−54° gives 1.90, reproduced);
+    "minimum loss occurs when the Zweifel loading coefficient `ψ_z` is equal to 0.8" (ref. 1), and "current design
+    practice is to use values of 0.9 to 1.0". Default **0.9**, a knob. At O2's impulse mean section
+    (`V_x = 1.155·U`, relative angles ±40.9°) the solidity parameter `σ_x·ψ_z` is **1.98**, so the axial solidity
+    is **2.20** at `ψ_z` 0.9 (2.47 at 0.8) — impulse blading needs the most (fig. 4-5's impulse locus).
+  - **Turbine `t/c`: NO source yet** — Vol. 2's text gives only trailing-edge thickness. Next: a NASA cooled or
+    uncooled turbine blade report with section coordinates; no value is picked to fit.
+- **O4 — SETTLED 2026-12-07 (D5, § 3.3), user-confirmed:** 1.2 × design speed, minimum yield, SF 1; the redline variant a sensitivity.
   (First chosen as 1.2 × the redline; changed the same day, before any number, once the redline was read at 1.395.)
   **O4b (disclosed, not open):** the compressor discs use Ti-6Al-4V's ROOM-temperature minimum (rung 85's), though rear
   discs run near `Tt3`; a hotter, weaker disc would be heavier, so this omission too makes `I` LOWER (P2's one-sided bar).
+- **O6 — OPEN (found 2026-12-07 while sourcing O1): § 3.2's design rule is MIS-POSED.** § 3.2's own algebra gives the
+  root stress `σ = ρ_b·ω²·A/(2π)`: on the shared shaft `ω` is fixed and continuity at the exit-Mach knob fixes `A`, so
+  the blade stress is set BEFORE any radius is chosen — the blade allowable cannot be "the wall that sets how far out
+  the blades may sit". It can only cap `A` (a minimum exit Mach) or be a pass/fail check, and "at the strength wall ⇒
+  fewest stages" then has no radius limit (fewer stages want a larger radius without bound, the disc's mass growing
+  as `exp(ρ_d·U²/2σ_d)`). Also to CHECK with numbers: if chord comes from aspect ratio and blade count from solidity
+  (O3), the rim pull `F` is radius-independent too. D1's wording ("blade speed from a hot-strength wall") is the
+  user's; its replacement goes to the user, with options and a recommendation, before § 3.2 is rewritten. Moves P5/P6.
+  **O2 changes the algebra (2026-12-07):** with `V_x = ψ·U/tan α₁` (zero exit swirl) the annulus is
+  `A = ṁ·tan α₁/(ρ·ψ·U)`, so the root stress `σ = ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·r_m)` FALLS as the turbine moves out. Both
+  walls are then LOWER bounds on the radius — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
+  `r_m ≥ ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·σ_allow)` — so "the SMALLEST turbine meeting both" is well-posed at a given
+  stage count; the stage count is the remaining choice.
 - **O5 — DONE 2026-12-07.** The renumbering edits for the turbofan slam → rung 113: `docs/plans/roadmap.md`, `docs/rung111-spec.md`,
   memory, the page's "comes with the next rung" refusal and its gate (`rust/tests/sandbox_two_slam.rs`).
