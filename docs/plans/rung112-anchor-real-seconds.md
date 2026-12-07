@@ -22,6 +22,10 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D13 which views (O8.2) | **EVERY OVER-LIMIT VIEW** (user, 2026-12-07, over my "one-shaft engine only") — the fan and afterburner designs and the two-shaft *Fly it* / slam too; their cooled code is part of this rung. Its reach (the rigs, the Burner view, the staging) is O9 |
 | D14 the switch (O8.3) | **"charge the turbine cooling air", ON by default on the page** (user, 2026-12-07, as recommended); off = today's page, bit for bit |
 | D15 off-design shares (O8.4) | **RE-SET AT EVERY POINT** (user, 2026-12-07, over my "frozen at design") — each steady point and each instant of a slam takes the air that holds its metal at the limit (rung 93's framing A, applied off design); zero air below the limit, so a cold point is today's uncooled point |
+| D16 the rig views (O9.i) | **CHARGE THEM TOO** (user, 2026-12-07, over my "leave the rigs") — *Controls* and *Size the blades*; every fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`) gains it |
+| D17 the Burner view's nozzle reading (O9.ii) | **THE COOLED ENGINE** (user, 2026-12-07, as recommended) — with the switch on, rung 14's bracket reads the cooled station 9 (the diluted gas) |
+| D18 mixing on the equilibrium gas (O9.iii) | **RE-EQUILIBRATE AT EACH MIXER** (user, 2026-12-07, over my "frozen blend") — the chemistry re-balances at each mixer outlet, then is frozen downstream as today; on the reacting gas the two coincide (lean complete products blend linearly in `f`) |
+| D19 staging (O9.iv) | **SPLIT, COOLING FIRST** (user, 2026-12-07, as recommended) — **rung 112 = the cooling air charged on every over-limit view; rung 113 = real seconds (this anchor's §§ 0–6); the turbofan slam moves to rung 114.** The renumbering edits are O10 |
 
 ## 0. What it adds, in one paragraph
 
@@ -315,7 +319,13 @@ sizes".
   walls are then LOWER bounds on the radius — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
   `r_m ≥ ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·σ_allow)` — so "the SMALLEST turbine meeting both" is well-posed at a given
   stage count; the stage count is the remaining choice.
-- **O9 — OPEN (2026-12-07, from D13 + D15):** (i) do the rig views (*Controls*, *Size the blades*, all over the limit
+- **O10 — OPEN (2026-12-07, from D19):** the renumbering, as O5 did it: `docs/plans/roadmap.md`, `docs/rung111-spec.md`,
+  memory, the page's "the turbofan slam waits for rung 113" refusal (`sandbox_transient::slam_precheck`,
+  `sandbox_two_slam.rs` header) and its gate (`rust/tests/sandbox_two_slam.rs`) → 114; this anchor's real-seconds part
+  → a rung-113 anchor, and a rung-112 cooling anchor holding D7–D18 and O7–O9 (with its own predictions and reduce
+  contract, written before code). A page string changes ⇒ `build.ps1` + commit + republish.
+- **O9 — SETTLED 2026-12-07 as D16–D19 except (v)** (the per-instant cost, still to measure on the first march built).
+  As put to the user, from D13 + D15: (i) do the rig views (*Controls*, *Size the blades*, all over the limit
   at 989 K) charge too, or stay held to their rungs; (ii) the Burner view's rung-14 nozzle bracket — the cooled or the
   uncooled station 9; (iii) O8.5's frozen blend on the equilibrium gas (not yet asked); (iv) staging: D13 puts cooled
   code into five engines (one shaft steady + flown, turbofan, flown turbofan, afterburner) BEFORE the seconds — one
