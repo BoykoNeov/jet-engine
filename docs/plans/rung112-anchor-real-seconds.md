@@ -14,6 +14,10 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D5 disc sizing (O4) | **1.2 × DESIGN speed, minimum yield, safety factor 1** — delegated by the user to my recommendation, then CONFIRMED by the user over the redline option (2026-12-07), § 3.3 |
 | D6 turbine size (O6) | **STAGE COUNT A KNOB, default 1**; the turbine is the SMALLEST that does its work at that count within `ψ_max` and whose blades reach the 10 000 h rupture life; the blade life is also shown as a READING (user, 2026-12-07; replaces D1's "blade speed from a hot-strength wall") |
 | D7 blade temperature (O1) | **CHARGE THE COOLING AIR** — the blade is cooled to Gauntner's 1985 limit by rungs 91/93's cooled design, and the engine pays for that air (user, 2026-12-07, over my "cap, do not charge"); its reach is O7 |
+| D8 where the charge shows (O7.1) | **THE PAGE'S CYCLE TOO** — thrust and fuel move on every run whose metal is over its limit (user, 2026-12-07, over my "sizing only"); § 5's bit-for-bit rule no longer holds as written — which runs move is O8 |
+| D9 gas of the cooled run (O7.2) | **EXTEND THE MIXERS TO THE REAL GASES** (user, 2026-12-07, over my "perfect gas, disclosed") — rung 91's two mixers gain the thermally perfect / reacting / equilibrium gases |
+| D10 rows held at their limit (O7.3) | **VANE AND BLADE BOTH** (user, 2026-12-07, as recommended) — rung 93's `try_limited_design` fixed point |
+| D11 blade metal (O7.5) | **HOLLOW WHEN COOLED, SOLID WHEN NOT** (user, 2026-12-07, as recommended) — a cooled row at CR-165608's metal share (0.45 / 0.53 / 0.54 of the outline, root / mean / tip) |
 
 ## 0. What it adds, in one paragraph
 
@@ -307,7 +311,13 @@ sizes".
   walls are then LOWER bounds on the radius — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
   `r_m ≥ ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·σ_allow)` — so "the SMALLEST turbine meeting both" is well-posed at a given
   stage count; the stage count is the remaining choice.
-- **O7 — OPEN (2026-12-07, from D7):** what "charge the cooling air" moves, to settle before code. (i) Rung 93's cooled
+- **O8 — OPEN (2026-12-07, from D8 + D9):** D8 puts the cooling bill into the cycle the page shows, so before code
+  state WHICH results move and which stay bit for bit: the CLI design run and its golden (`build_turbojet(…).run`,
+  CLAUDE.md's "bit-for-bit rung 6"), the oracle gates, every shipped rung's panel, the page's views. Also: D9's real
+  gas through the mixers must reduce to rung 91's mixers on the perfect gas (the spine), and the one-shaft engine
+  needs its own cooled run (fact (b) below). Also open: whether a switch (cooling charged on/off) keeps today's runs.
+- **O7 — SETTLED 2026-12-07 as D8–D11** (choice 4, film + 1985 metals, stands as rung 93's knob defaults; choice 6
+  stands as registered). What "charge the cooling air" moves: (i) Rung 93's cooled
   design runs on the PERFECT gas only (`metal_temperature.rs` header, rung 91's mixers), while the default cycle is the
   reacting-equilibrium gas — so on the default engine either the cooled run uses the perfect gas, or rung 91's mixers
   gain the real gas (a larger job). (ii) § 5's reduce contract ("with the switch off, every march is today's, bit for

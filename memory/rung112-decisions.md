@@ -50,3 +50,6 @@ the PAGE IMAGES (its OCR text is garbage): `t/c` 0.36/0.22/0.11, area factor 0.6
 O7 written up as six choices with recommendations; ASKED the user — wait for the answer. **Lesson (a side note + the
 advisor):** a stress check `force/area` cannot see a metal share that is uniform along the span — it cancels; say what
 a check is blind to before quoting its match.
+**User answers (same session):** D8 charge shows in THE PAGE'S CYCLE TOO (over my "sizing only"); D9 EXTEND rung 91's
+mixers to the real gases (over my "perfect gas"); D10 vane AND blade held; D11 hollow-when-cooled. O8 opened: which
+results (CLI golden, oracles, panels, page) move under D8, stated before code.
