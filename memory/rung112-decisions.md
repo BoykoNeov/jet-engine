@@ -112,3 +112,9 @@ pressure". Margin 1.5–2 % (one patent). Off design: NPSS/pyCycle hold the tap'
 Asked: (a) later vanes only vs every later row (D29 literal); (b) continuous tap vs whole stage; (c) margin 2 %;
 (d) one tap per row. Lesson: research can NARROW a user's decision (D29 said every later row; the source taps only
 vanes) — put the narrowing to the user with the measured stake (vanes 54 % of the later air), never apply it silently.
+**O15 SETTLED (same day): D30 later VANES only (as E3); D31 a WHOLE compressor stage (user over my "just enough
+pressure", kept after my rough estimate that on the default 5-stage compressor vane 2's tap lands at the exit — no
+saving); D32 margin 2 %; D33 one tap per later vane row; D34 stage count = rung 85's own (Engine view, 5 at default,
+equal work per stage).** Next: measure the off-design margin and the stage-move step, then § 3(c)/(d), then § 4.
+Lesson: a "where does it sit" rule needs a COUNT — find whether the model already computes one (rung 85 did) before
+offering a new knob, and show what the user's pick does at the DEFAULT (here: no saving on vane 2) before building it.

@@ -34,7 +34,12 @@ memory still point at the right line.
 | D26 the coolant temperature the metal sees | **GAUNTNER AS PUBLISHED** (user, 2026-12-08, as recommended) — the blade's coolant stays the extraction temperature (`Tt3`, rung 93's `TC`, the temperature his fit was made with); the rotor-frame heating of an unswirled coolant (≈ `U²/2cp`, 25–50 K at these speeds, rough) is NOT added, so nothing is counted twice. Stated in the spec's concessions |
 | D27 the later stages (O13) | **COOL EVERY STAGE AS NEEDED** (user, 2026-12-08, as recommended) — every row of every stage of the one-shaft turbine takes the air Gauntner says its metal needs (later rows: pattern factor 0.13, rung 93's rules), each stream rejoins after its own row, and each stage's blade air pays its own spin-up. § 3.4 is restructured from "cooled first stage + uncooled rest" to per-stage cooling. The two-shaft LP turbine stays uncooled — rung 93's existing concession, told to the user, not widened |
 | D28 the spin-up on *Cool the turbine* (O12) | **YES, CHARGE IT THERE TOO** (user, 2026-12-08, as recommended) — one rule on every view; that view's page numbers move (rungs 91/93's own tests and oracles do not) |
-| D29 the later rows' coolant (O14) | **A TAP PARTWAY ALONG THE COMPRESSOR** (user, 2026-12-08, over my "compressor exit") — stage 2 onward is cooled by colder, cheaper air taken from partway along the compressor; stage 1 keeps `Tt3` (D26). New physics, RESEARCH FIRST; what it reaches is O15 |
+| D29 the later rows' coolant (O14) | **A TAP PARTWAY ALONG THE COMPRESSOR** (user, 2026-12-08, over my "compressor exit") — stage 2 onward is cooled by colder, cheaper air taken from partway along the compressor; stage 1 keeps `Tt3` (D26). New physics, RESEARCH FIRST; what it reaches is O15 — **narrowed by D30** |
+| D30 which later rows are tapped (O15 a) | **THE LATER VANES ONLY** (user, 2026-12-08, as recommended) — as the GE E3 (NASA CR-168069 p. 48): the stage-2 vanes from compressor stage 7, every blade row from compressor-exit air. Later blades keep `Tt3` (D26's coolant); D29 narrowed to the vanes |
+| D31 how high each tap sits (O15 b) | **A WHOLE COMPRESSOR STAGE** (user, 2026-12-08, over my "just enough pressure", and KEPT after my rough estimate that on the default 5-stage compressor the stage-2 vane's tap lands at the compressor exit — no saving — and the stage-3 vane's at stage 4) — at design, the lowest stage EXIT whose pressure is at least (1 + margin) × the row's inlet total pressure; the taps step from stage to stage as design knobs move (stated, accepted) |
+| D32 the margin (O15 c) | **2 %** (user, 2026-12-08, as recommended) — the top of US 9 797 261's 1.5–2 %; pipe losses folded in |
+| D33 taps per row (O15 d) | **ONE PER LATER VANE ROW** (user, 2026-12-08, as recommended) — the same rule row by row; at `n = 2` one tap |
+| D34 the compressor's stage count (from D31) | **THE PAGE'S OWN COUNT** (user, 2026-12-08, as recommended) — rung 85's sizing (`blade_speed::size`, the Engine view's `compressor.stages`, 5 at the default design), each stage an equal share of the work (rung 85's repeating stage, `K* = Δh(1+l)/U²`); no new knob, and the drawing agrees |
 
 ## 0. What it adds, in one paragraph
 
@@ -93,7 +98,7 @@ NPSS off-design convention). Quotes and pages in § 7 O15.
   engine — every *Controls* fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`).
 - 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22,
   D25) — **DERIVED 2026-12-08, rewritten the same day per D27** (every stage cooled), below. Its later rows' coolant
-  is D29 (a compressor tap); its reach is O15 (OPEN).
+  is D29 (a compressor tap), narrowed and placed by D30–D34 (O15 settled).
 
 ### 3.1 The mixers on the real gases
 
@@ -183,7 +188,7 @@ efficiency).
 
 Rows 1 are rung 93's exactly. For the later rows: Gauntner gives 0.13 to "every other row" (rung 93 anchor G0), and
 the 0.92 relative-frame factor is read as applying to every rotor, not only the first (my reading; stated).
-**The coolant of the later rows: a TAP partway along the compressor (D29, the user over my `Tt3`); its reach is O15 (§ 7 — researched; E3 taps only the later VANES, its blades take compressor-exit air). Until O15 is settled, `Tt3` stands in below.** The `Tt3` version was D26 extended — a rule I would have been choosing. Its sign:
+**The coolant of the later rows: a TAP partway along the compressor (D29, the user over my `Tt3`); its reach is O15, settled as D30–D34: only the later VANES are tapped, each at the lowest compressor stage exit (rung 85's count, equal work per stage) giving 2 % over its inlet pressure, placed at design and held off design; the later BLADES keep `Tt3`. The march below still writes `Tt3` for every row; vane `j ≥ 2` reads `T_tap,j` there — to fold in with § 3(c)/(d).** The `Tt3` version was D26 extended — a rule I would have been choosing. Its sign:
 real engines often feed the later stages from a tap partway along the compressor. That air is colder and costs less
 compressor work, so `Tt3` everywhere OVERCHARGES the later rows. They are now more than half the bill: the
 `later_rows` probe gave 5.1 % against stage 1's 4.8 % at 1500 K. That figure is a SIZING ESTIMATE (equal temperature
@@ -295,11 +300,19 @@ is never touched (D12), so the CLI golden, every oracle, the fingerprint, every 
 ## 6. The page (sketch)
 
 The switch on every view it reaches; every row's cooling share and metal temperature as readings (`2n` of each on a
-one-shaft turbine of `n` stages, § 3.4); the Engine view draws the cooling air (user rule, memory `engine-changes-reach-cutaway`).
+one-shaft turbine of `n` stages, § 3.4); the Engine view draws the cooling air (user rule, memory `engine-changes-reach-cutaway`),
+each later vane's tap piped from its compressor stage (D31, D34) and the tap stage as a reading.
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O15 — RESEARCHED 2026-12-08, PUT TO THE USER (from D29): what the tap reaches.** The questions were: (i) one tap
+- **O15 — SETTLED 2026-12-08 as D30–D34** (later vanes only; a whole compressor stage, the page's own stage count;
+  2 %; one tap per later vane row). **Still to measure before § 4:** the off-design margin (below), and the size of
+  the step where a tap moves stage (D31's accepted cost) on the page's design knobs. **The rough estimate behind the
+  user's D31 (hand arithmetic, constant `γ`, never a bar):** default design, 1500 K — the stage-2 vane's inlet ≈ 0.732
+  `pt3` (burner loss 0.95, stage-1 turbine ratio ≈ 1.30 from `later_rows.txt`'s temperatures), × 1.02 = 0.747; the
+  5-stage compressor's stage exits ≈ 0.11 / 0.22 / 0.48 / 0.71 / 1.00 `pt3` (equal work, `pt3/pt2` = 10), so vane 2 ⇒
+  stage 5 (the exit itself) and vane 3 (0.567 needed) ⇒ stage 4, ≈ 60 K colder than `Tt3`.
+  Was: RESEARCHED 2026-12-08, PUT TO THE USER (from D29): what the tap reaches. The questions were: (i) one tap
   for every later stage, or one per stage; (ii) the tap-pressure rule — a continuous margin over the row's gas
   pressure, or a whole compressor stage; (iii) the compressor split (the tapped air's temperature and work saved, at
   design and off design on rung 32's one map); (iv) which engines; (v) the fixed point's cost. § 3.4's march and shares
