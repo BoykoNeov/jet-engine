@@ -1,0 +1,107 @@
+Q1 can D31's rule pick an LP-compressor stage? (LP wins iff some LP vane's pt x 1.02 <= pt25)
+   margin = max over LP vanes of pt25/(1.02 pt_vane) - 1  (>= 0: an LP stage wins)
+   cells run (thrust > 0): 2357; closest to an LP win: margin +203.06 % at cruise pi_c 5.0 pi_f 4.0 alpha 3.0 n 5 Tt4 2100.0
+   cells where an LP stage feeds a vane: 232
+   LP-win cells by (flight, pi_c, pi_f, alpha): count of (n, Tt4) cells out of 16
+     ('cruise', 5.0, 1.6, 6.0): 3
+     ('cruise', 5.0, 1.6, 10.0): 4
+     ('cruise', 5.0, 2.0, 3.0): 5
+     ('cruise', 5.0, 2.0, 6.0): 5
+     ('cruise', 5.0, 3.0, 0.0): 1
+     ('cruise', 5.0, 3.0, 1.0): 10
+     ('cruise', 5.0, 3.0, 3.0): 9
+     ('cruise', 5.0, 4.0, 0.0): 12
+     ('cruise', 5.0, 4.0, 1.0): 12
+     ('cruise', 5.0, 4.0, 3.0): 5
+     ('cruise', 10.0, 1.6, 6.0): 1
+     ('cruise', 10.0, 1.6, 10.0): 1
+     ('cruise', 10.0, 2.0, 3.0): 1
+     ('cruise', 10.0, 2.0, 6.0): 5
+     ('cruise', 10.0, 3.0, 1.0): 2
+     ('cruise', 10.0, 3.0, 3.0): 10
+     ('cruise', 10.0, 4.0, 1.0): 10
+     ('cruise', 10.0, 4.0, 3.0): 6
+     ('cruise', 20.0, 1.6, 6.0): 1
+     ('cruise', 20.0, 2.0, 6.0): 2
+     ('cruise', 20.0, 3.0, 3.0): 6
+     ('cruise', 20.0, 4.0, 1.0): 5
+     ('cruise', 20.0, 4.0, 3.0): 5
+     ('cruise', 40.0, 1.6, 10.0): 1
+     ('cruise', 40.0, 2.0, 3.0): 2
+     ('cruise', 40.0, 2.0, 6.0): 1
+     ('cruise', 40.0, 3.0, 1.0): 2
+     ('cruise', 40.0, 3.0, 3.0): 6
+     ('cruise', 40.0, 4.0, 1.0): 5
+     ('cruise', 40.0, 4.0, 3.0): 5
+     ('standing', 5.0, 1.6, 6.0): 1
+     ('standing', 5.0, 2.0, 3.0): 5
+     ('standing', 5.0, 3.0, 0.0): 1
+     ('standing', 5.0, 3.0, 1.0): 10
+     ('standing', 5.0, 3.0, 3.0): 3
+     ('standing', 5.0, 4.0, 0.0): 12
+     ('standing', 5.0, 4.0, 1.0): 12
+     ('standing', 10.0, 2.0, 3.0): 1
+     ('standing', 10.0, 2.0, 6.0): 1
+     ('standing', 10.0, 3.0, 1.0): 2
+     ('standing', 10.0, 3.0, 3.0): 4
+     ('standing', 10.0, 4.0, 1.0): 10
+     ('standing', 10.0, 4.0, 3.0): 2
+     ('standing', 20.0, 2.0, 3.0): 1
+     ('standing', 20.0, 2.0, 6.0): 1
+     ('standing', 20.0, 3.0, 1.0): 1
+     ('standing', 20.0, 3.0, 3.0): 3
+     ('standing', 20.0, 4.0, 1.0): 5
+     ('standing', 20.0, 4.0, 3.0): 3
+     ('standing', 40.0, 3.0, 1.0): 2
+     ('standing', 40.0, 3.0, 3.0): 3
+     ('standing', 40.0, 4.0, 1.0): 5
+     ('standing', 40.0, 4.0, 3.0): 1
+   of them at pi_c >= 10 and alpha <= 6: 120
+     ('cruise', 10.0, 1.6, 6.0, 5, 1300.0, 5.54)
+     ('cruise', 10.0, 2.0, 3.0, 5, 1300.0, 2.34)
+     ('cruise', 10.0, 2.0, 6.0, 4, 1500.0, 32.28)
+     ('cruise', 10.0, 2.0, 6.0, 4, 1800.0, 2.24)
+     ('cruise', 10.0, 2.0, 6.0, 5, 1500.0, 57.14)
+     ('cruise', 10.0, 2.0, 6.0, 5, 1800.0, 19.69)
+     ('cruise', 10.0, 2.0, 6.0, 5, 2100.0, 3.07)
+     ('cruise', 10.0, 3.0, 1.0, 4, 1300.0, 0.47)
+     ('cruise', 10.0, 3.0, 1.0, 5, 1300.0, 8.64)
+     ('cruise', 10.0, 3.0, 3.0, 3, 1300.0, 42.57)
+     ('cruise', 10.0, 3.0, 3.0, 3, 1500.0, 15.81)
+     ('cruise', 10.0, 3.0, 3.0, 4, 1300.0, 102.19)
+     ('cruise', 10.0, 3.0, 3.0, 4, 1500.0, 56.24)
+     ('cruise', 10.0, 3.0, 3.0, 4, 1800.0, 26.39)
+     ('cruise', 10.0, 3.0, 3.0, 4, 2100.0, 11.33)
+     ('cruise', 10.0, 3.0, 3.0, 5, 1300.0, 143.11)
+     ('cruise', 10.0, 3.0, 3.0, 5, 1500.0, 83.18)
+     ('cruise', 10.0, 3.0, 3.0, 5, 1800.0, 46.76)
+     ('cruise', 10.0, 3.0, 3.0, 5, 2100.0, 29.36)
+     ('cruise', 10.0, 4.0, 1.0, 3, 1300.0, 15.54)
+     ('cruise', 10.0, 4.0, 1.0, 3, 1500.0, 2.0)
+     ('cruise', 10.0, 4.0, 1.0, 4, 1300.0, 41.54)
+     ('cruise', 10.0, 4.0, 1.0, 4, 1500.0, 22.52)
+     ('cruise', 10.0, 4.0, 1.0, 4, 1800.0, 8.13)
+     ('cruise', 10.0, 4.0, 1.0, 4, 2100.0, 1.03)
+     ('cruise', 10.0, 4.0, 1.0, 5, 1300.0, 57.25)
+     ('cruise', 10.0, 4.0, 1.0, 5, 1500.0, 34.88)
+     ('cruise', 10.0, 4.0, 1.0, 5, 1800.0, 19.61)
+     ('cruise', 10.0, 4.0, 1.0, 5, 2100.0, 11.18)
+     ('cruise', 10.0, 4.0, 3.0, 3, 1800.0, 45.78)
+   'HP stages only' on those cells: thrust and TSFC change against the rule with LP taps allowed
+     thrust -3.627 … +0.086 %, TSFC -0.017 … +3.665 % (median thrust -0.051 %)
+     refused under 'HP stages only' (core nozzle cannot exhaust): 2 — [('standing', 5.0, 1.6, 6.0, 5, 1500.0, 10.39), ('standing', 10.0, 4.0, 3.0, 4, 2100.0, 82.67)]
+
+Q2 the opening design (pi_c 10, pi_f 1.6, bypass 0, n 3, 1500 K, cruise, film) vs the one-shaft n 3 bill:
+   two shafts: air 6.564 %  rows [3.019, 1.68, 0.619, 0.471, 0.508, 0.357]  dF -5.37 %  dTSFC -1.26 %
+     U_HP 363 m/s, U_LP 106 m/s; stage work HP 263.0 kJ/kg, LP 22.6 kJ/kg each; HP share of the turbine work 0.853; compressor stages LP 1, HP 3
+     row gas T (V1,B1,V2,B2,V3,B3) [1583.0, 1436.0, 1329.0, 1225.0, 1302.0, 1201.0]; vane inlet pt/pt2 [9.6, 4.495, 4.182]; pt25/pt2 1.6; taps ['exit', 'exit', 'HP', 'exit', 'HP', 'exit'] coolants [588.7, 588.7, 503.0, 588.7, 503.0, 588.7]
+     HP blade spin-up 1097 J/kg face air
+   one shaft:  air 8.238 %  rows [3.019, 1.68, 1.338, 1.069, 0.741, 0.578]  dF -6.66 %  dTSFC -1.69 %  U 226 m/s
+
+Q3 P7 re-estimated on the split turbine (pi_c 10, film, cruise): dTSFC % charged vs uncooled
+   alpha 0.0 pi_f 1.6: 1200:-0.11 1250:-0.19 1300:-0.29 1350:-0.46 1400:-0.68 1450:-0.95 1500:-1.26 1550:-1.60 1600:-1.97 1650:-2.35 1800:-3.61
+   alpha 6.0 pi_f 1.6: 1200:+1.44 1250:+1.03 1300:+0.71 1350:+0.42 1400:+0.13 1450:-0.21 1500:-0.62 1550:-1.05 1600:-1.54 1650:-2.05 1800:-3.77
+   1500 K alpha 0.0: split dF -5.37 % dTSFC -1.26 % air 6.56 %  | lumped (hand_estimates) dF -6.66 % dTSFC -1.69 %; taps ['exit', 'exit', 'HP', 'exit', 'HP', 'exit']; U_LP 106
+   1500 K alpha 6.0: split dF -5.28 % dTSFC -0.62 % air 5.86 %  | lumped (hand_estimates) dF -5.62 % dTSFC -0.86 %; taps ['exit', 'exit', 'HP', 'exit', 'HP', 'exit']; U_LP 284
+   alpha sweep at 1500 K (split): a0.0:-1.26 a1.0:-1.38 a2.0:-1.42 a4.0:-1.27 a6.0:-0.62 a8.0:+1.42 a10.0:refused
+   opening design over Tt4 (alpha 0, pi_f 1.6), dF / dTSFC: 1300:-2.05/-0.29 1500:-5.37/-1.26 1800:-10.87/-3.61 2100:-15.92/-6.33
