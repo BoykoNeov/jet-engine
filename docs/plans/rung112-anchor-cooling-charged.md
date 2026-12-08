@@ -483,7 +483,7 @@ so they move with O20 and with the spin-up).
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
-**Registered to be written here (from § 3.6):** the *Cool the turbine* crossings per technology on D40's default (cooled) sizing, beside rung 93's on the uncooled one
+**Registered to be written here (from § 3.6 and O9 (v)):** a COST bar per view (the re-set run against the same run with fixed shares; the share tolerance by physical meaning); the *Cool the turbine* crossings per technology on D40's default (cooled) sizing, beside rung 93's on the uncooled one
 (trap 3); the *Controls* default slam's peak shares against `SHARE_MAX`/`TOTAL_MAX` under re-set; trap 1's
 refuse-before-evaluating gate.
 
@@ -672,7 +672,23 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
   plain note, the sandbox README and template, memory, the page's refusal (`sandbox_transient::slam_precheck`, the
   `sandbox_two_slam.rs` header) and its gate (`rust/tests/sandbox_two_slam.rs`, which now also checks the refusal
   NAMES rung 114 — the words-only check let the old number stand unseen). Page rebuilt; republished after the gate.
-- **O9 — SETTLED 2026-12-07 as D16–D19 except (v)** (the per-instant cost, still to measure on the first march built).
+- **O9 (v) — the cost, MEASURED IN PART 2026-12-08** (asked early by a side note: D14 puts re-set cooling on every
+  view by default). Probe `scratch-archive/rung112/cost_probe.*`, existing code, two-shaft perfect-gas rig A, native:
+  - **Steady** (*Cool the turbine*'s fixed engine, rung 93's `try_limited`): a re-set point costs 3.5× a fixed-share
+    point at 1100 K (5 passes), 10.5× at 1500 K (11), 29× at 2100 K (27): about 0.5 ms → 2–19 ms.
+  - **Slam** (the default *Controls* slam, all four map shapes, 126 points): 11.5 ms with fixed shares; re-set at every
+    point takes 9.0 passes from zero, 7.6 from the previous point, so ≈ 90–120 ms a slam (×8–10). The passes are the
+    TOLERANCE's: 1e−12 takes 9, 1e−9 takes 6.9, **1e−6 takes 4.9** (each pass gains about 1.5 digits). A share tolerance
+    set by physical meaning (memory `needless-precision`: 1e−6 is a ten-thousandth of a percent of the air) would halve
+    the cost.
+  - **The slam's peak needs 7.4–7.6 % of the HP air in all** (vane ≈ 4.6 %, blade ≈ 2.9 %, at the 1710 K overshoot),
+    far inside rung 91's caps (25 % a stream, 50 % in all). § 3.6's worry that the overshoot could hit a cap and end the
+    default slam does not bite on this engine.
+  - **NOT measured, and the larger unknown:** the one-shaft engine on the equilibrium gas with three cooled stages (no
+    code exists). Each pass there is dearer (up to `2n` mixers, each a root on the equilibrium gas, the `y` and `Δh_s`
+    roots), and *Fly it* calls it at every point of its sweeps. The browser (WebAssembly) is slower than native too.
+    Measured on the first one-shaft march built, against a cost bar in § 4, and put to the user if it misses.
+- **O9 — SETTLED 2026-12-07 as D16–D19 except (v)** (the per-instant cost: measured in part, above).
   As put to the user, from D13 + D15: (i) do the rig views (*Controls*, *Size the blades*, all over the limit
   at 989 K) charge too, or stay held to their rungs; (ii) the Burner view's rung-14 nozzle bracket — the cooled or the
   uncooled station 9; (iii) O8.5's frozen blend on the equilibrium gas (not yet asked); (iv) staging: D13 puts cooled

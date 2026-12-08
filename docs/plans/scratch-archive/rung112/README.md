@@ -20,3 +20,11 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
 - `e3_cooling_sources.txt` — anchor § 7 O15 (no script): excerpts, with page numbers, from NASA CR-168069 (the GE E3
   core report) on where each turbine row's cooling air is taken from — the stage-2 VANES from a casing port at
   compressor stage 7 of 10, the rotor (every BLADE row) from compressor-exit air, pressure-boosted for backflow margin.
+- `cost_probe.rs` → `cost_probe.txt` — the cost of re-setting the cooling shares (D15), asked early by a side note
+  (2026-12-08). Existing code only, two-shaft perfect-gas rig A, native release build (`W:\temp\claude\rung112-cost-probe`,
+  deleted after the run; its own release profile, no LTO). Part A: *Cool the turbine*'s fixed engine, one fixed-share point
+  vs rung 93's `try_limited` (passes). Parts B/C: the default *Controls* slam per map shape, uncooled and at 5 % / 3 %,
+  then at every recorded point the share fixed point assembled from rung 93's public pieces (`of_shares`, `try_need`,
+  `shares_for` copied), by setting the core's `cooling` field and re-reading the point — passes from zero and from the
+  previous point, the passes to 1e−6 / 1e−9 / 1e−12, the peak shares against rung 91's caps. The slam ESTIMATE is the
+  fixed-share march × the mean passes on the fixed-share trajectory (a proxy: the re-set march's own trajectory differs).

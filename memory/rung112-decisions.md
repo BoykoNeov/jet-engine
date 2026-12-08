@@ -153,3 +153,8 @@ every existing limiter on that variable degenerate — list them and switch them
 default cooled at design, rung 93's uncooled sizing one click away; **D41** charging wins over Controls' own shares
 (greyed + note; reachable with the switch off). § 3 is now complete (3.1, 3.4, 3.5, 3.6; 3.2/3.3 are headings over
 rung 93's fixed point and the engine list). Next: § 4's predictions.
+**2026-12-08 cont.: O9 (v) cost MEASURED IN PART (a side note asked early; user: measure now).** Two-shaft rig, native:
+steady re-set point ×3.5–29 (5–27 passes, 1100–2100 K); default Controls slam 11.5 → ~100 ms (×8–10), passes set by
+the 1e-12 tolerance (1e-6 halves them); slam peak shares 7.5 % total, far under caps. One-shaft equilibrium cost
+UNMEASURED (no code) — a § 4 cost bar. Lesson: a fixed point's pass count is mostly its TOLERANCE — read passes per
+digit before calling a loop expensive.
