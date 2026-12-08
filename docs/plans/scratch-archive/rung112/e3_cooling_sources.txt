@@ -87,3 +87,35 @@ of 23 at a design corrected tip speed of 456 m/s (1495 ft/s). Because
 --- lines 5303,5304, p.14
 At the conclusion of the AMAC study, a 10-stage, 23:1 pressure ratio 
 compressor was recommended for further development. This design incorporated 
+
+==== O24 research (2026-12-08): where a TWO-SPOOL engine takes its LP-turbine cooling air ====
+NASA CR-167973 (PWA-5594-191), Leach, Thulin & Howe, Pratt & Whitney Aircraft, "Energy Efficient Engine — Turbine
+Intermediate Case and Low-Pressure Turbine Component Test Hardware Detailed Design Report", contract NAS3-20646.
+NTRS 19840020720. A scanned PDF with no text layer: read off the PAGE IMAGES (report page = PDF page − 20).
+
+p. 7 (§ 3.1.2): "The low-pressure turbine is a highly loaded four-stage design." "...the low-pressure turbine is
+  counter rotating relative to the high-pressure turbine to enhance aerodynamic performance by reducing turning losses
+  in the second stage vane. Performance is further improved by the elimination of cooling in the second stage through
+  the use of high strength and high temperature capability materials for the airfoils."
+p. 114 (§ 5.2.2): "The low-pressure turbine vane and case design is based on a requirement for tight clearance control
+  and uncooled vane airfoils". "There are 318 vanes in the four low-pressure turbine stages. To achieve flight
+  propulsion system life goals without the use of air cooling, the second vane (inlet guide vane) is cast in single
+  crystal SC 2000 ..."
+p. 166-167 (§ 5.2.5.1, Low-Pressure Turbine Secondary Flow System): "...designed to provide maximum utilization of
+  secondary airflow required for cooling and active clearance control. Major sources of low-pressure turbine cooling
+  air are:
+  1. 1.07 percent of core engine airflow from high-pressure turbine disk bore cooling; (source: twelfth stage
+     high-pressure compressor and fifteenth stage high-pressure compressor inner bleeds)
+  2. 0.22 percent of core engine airflow from high-pressure turbine active clearance control system; (source: tenth
+     stage high-pressure compressor/fifteenth stage high-pressure compressor mixture)
+  3. 0.35 percent of core engine airflow from turbine intermediate case strut cooling; (source: tenth stage
+     high-pressure compressor outer bleed)
+  4. 1.00 percent of core engine airflow from low-pressure turbine case cooling and active clearance control;
+     (source: tenth stage high-pressure compressor mixture)
+  TOTAL = 2.64 percent airflow"
+READING: every listed source is a high-pressure-compressor stage (10th, 12th, 15th as numbered in the report); none is
+the low-pressure compressor. The airfoils of this LP turbine are UNCOOLED by design (materials); the air cools discs,
+case and clearance control. The HP turbine is one stage (the LP turbine's first vane is "the second vane").
+Searched, nothing usable: GE E3 LP-turbine report CR-167956 (abstract: fan air on the casing for clearance control,
+not airfoil cooling); patents (US 7 870 743 etc.: "LPT components may be cooled using lower pressure, interstage
+bleed air" — compressor stage not named as LP or HP).

@@ -4,7 +4,7 @@
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 exists. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine, its bars PROPOSED and frozen once O24
-(may an LP-compressor stage feed a tap) and O25 (rung 104's LP law with air joining between its rows) are answered.**
+(may an LP-compressor stage feed a tap — the user asked for research first) is answered; O25 is settled as D44.**
 
 **Origin.** Rung 113 (real seconds, `docs/plans/rung113-anchor-real-seconds.md`) sizes the turbine blades for creep
 at a metal temperature. Its D7 cools the blade to Gauntner's 1985 limit with rungs 91/93's cooling air and CHARGES
@@ -51,6 +51,7 @@ memory still point at the right line.
 | D41 *Controls*' own shares (O21) | **CHARGING WINS** (user, 2026-12-08, as recommended) — with the switch on, the vane/blade share knobs are greyed and ignored, with a note ("set by the metal while the cooling air is charged; turn charging off to set your own"); your own shares stay reachable with the switch off (today's rung-91 page). An old saved request with shares and no switch key runs charged: valid, not refused, its numbers moved. Experiment 19's closing sentence is rewritten to say so |
 | D42 the turbine a two-shaft design cools (O23) | **COOL THE LP TURBINE TOO** (user, 2026-12-08, as recommended). Whenever the design flies two shafts (bypass above 0 or fan ratio above 1, the page's opening design included), the stage knob counts the WHOLE turbine: one HP stage plus `n − 1` LP stages (`n ≥ 2` there), every row cooled as needed, the later vanes tapped. The HP stage's work is the HP compressor's; the LP stages share the LP compressor's (and fan's) work equally. The Design view splits its turbine the same way, so *Fly it* returns to it (D38, rung 111's gate 11). It widens D27's "LP stays uncooled" on the page's flown engine only; the rig views keep rung 93's engine. **DERIVED in § 3.3 (2026-12-08)**: the LP blade speed from its own shaft, the taps on two compressors (O24), rung 104's LP law (O25); the J57's 1 + 2 turbine sourced (NASM J57-P-4) |
 | D43 the share tolerance on the page (O22) | **1e−6 ON THE NEW PATHS ONLY** (user, 2026-12-08, as recommended) — every re-set path this rung adds stops at 1e−6 (a ten-thousandth of a percent of the air; O9 (v): about half rung 93's passes); *Cool the turbine* keeps rung 93's `SHARE_TOL` 1e−12, so gate 6's reduce to rung 93 stays bit for bit |
+| D44 rung 104's LP law with air joining between the LP rows (O25) | **KEEP IT, STATED** (user, 2026-12-08, as recommended) — the law as it ships, reading the LP turbine's overall expansion on the gas entering it, blind to the air joining between its rows (D39's convention, now on a default-ON law). Exact at the design point and in D20's fixed mode; in re-set mode off by however much the ~2 % of core air joining between the LP rows moves with throttle — a concession in the spec. The capture is the cooled design's (D38) |
 
 ## 0. What it adds, in one paragraph
 
@@ -794,7 +795,7 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O24 — OPEN (2026-12-08, from § 3.3; put to the user).** May an LP-compressor stage feed an LP-turbine vane's tap?
+- **O24 — OPEN: RESEARCH FIRST (user, 2026-12-08, option C).** From § 3.3. May an LP-compressor stage feed an LP-turbine vane's tap?
   D31's rule ("the lowest stage exit with ≥ 2 % over the row's inlet") runs over both compressors in flow order, and
   on the hand route it picks an LP stage in 232 of 2 358 design cells: high fan ratios (2–4), or low `π_c` with high
   bypass and 4–5 turbine stages; never at the opening design or P7's turbofan (hand route, 2 358 cells). **Options:**
@@ -811,7 +812,16 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
     turbine — new structural work in every two-shaft path, steady and slams.
   - **(C) Research first** — look for a two-spool engine whose LP-turbine cooling source is published (a booster or
     LP-compressor bleed, or HP mid-stages), then choose between A and B.
-- **O25 — OPEN (2026-12-08, from § 3.3; put to the user).** Rung 104's LP-turbine flow law with air joining between
+  **RESEARCHED 2026-12-08 (the user's choice C; quotes in `scratch-archive/rung112/e3_cooling_sources.txt`):** NASA
+  CR-167973 (Pratt & Whitney's E3 low-pressure turbine, read off the page images) — a two-spool turbofan with ONE HP
+  turbine stage and a four-stage LP turbine (D42's shape). Its LP-turbine air, 2.64 % of core flow in four streams,
+  comes from the "tenth", "twelfth" and "fifteenth stage high-pressure compressor" — **every source an HP-compressor
+  stage, none the LP compressor** (pp. 166–167). Its LP airfoils are uncooled by design ("uncooled vane airfoils",
+  p. 114; single-crystal materials, p. 7): the air cools discs, case and clearance control, not the vanes D42 cools.
+  So the source supports A for where the air comes from; it does not show cooled LP vanes (D42 is the model's metal
+  rule, not this engine's). GE's E3 LP-turbine report (CR-167956) mentions only fan air blown on the casing for
+  clearance control. Put back to the user with A now sourced.
+- **O25 — SETTLED 2026-12-08 as D44 (keep the law, stated).** Was OPEN (from § 3.3). Rung 104's LP-turbine flow law with air joining between
   the LP rows. The law gives the flow into the LP turbine (`W45`) from the LP turbine's own expansion `pt5/pt45`, as if
   one mass passed every row; with cooling air joining after each LP row it does not. **The law is ON by default**
   (ellipse), so the choice reaches every default two-shaft cooled run, steady and slams. Refusing is not an option (it
