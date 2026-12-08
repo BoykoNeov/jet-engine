@@ -9,7 +9,7 @@ Approximations beyond hand_estimates.py's, stated:
 - the LP compressor (the fan's core side) and the HP compressor both on the lumped compressor's polytropic e_c
   (split_rung109's rule); the fan's bypass side at the hand route's 0.88 isentropic;
 - each compressor's stage count is rung 85's FORMULA re-typed here (airflow wall at M_rel 1.4, strength wall of
-  Ti-6Al-4V, h 0.5, phi_d 0.537, l = 0, the face's cold-gas gamma/cp), equal temperature rise per stage within it;
+  Ti-6Al-4V, h 0.5, phi_d 0.537, the Engine view's chart slope l = 0.7 (MapShape::Flow), the face's cold-gas gamma/cp), equal temperature rise per stage within it;
 - one polytropic e_t for every rotor, from the uncooled lumped block at eta_t (as hand_estimates.py).
 
 Question 1 (the advisor's check): can D31's tap rule ("the lowest stage exit, in flow order, with >= 2 % over the
@@ -27,14 +27,14 @@ from hand_estimates import (CPC, GC, CPT, GT, RC, HPR, PI_D, ETA_C, ETA_B, PI_B,
 SIGMA_RHO = 827.4e6 / 4429.0
 
 
-def stage_count(tt_face, dh, h=0.5, m_rel=1.4, phi_d=0.537, overspeed=1.2):
+def stage_count(tt_face, dh, h=0.5, m_rel=1.4, phi_d=0.537, overspeed=1.2, l=0.7):
     """Rung 85's integer stage count, its formula re-typed (cold-gas gamma/cp at the face)."""
     kt = 2.0 / (1.0 + h)
     a2 = m_rel * m_rel * GC * RC
     u_air = math.sqrt(a2 * tt_face / (phi_d * phi_d + kt * kt + a2 * phi_d * phi_d / (2.0 * CPC)))
     u_str = math.sqrt(2.0 * SIGMA_RHO / (1.0 - h * h)) / overspeed / kt
     u = min(u_air, u_str)
-    return max(1, math.ceil(dh / (u * u) - 1e-12))
+    return max(1, math.ceil(dh * (1.0 + l) / (u * u) - 1e-12))
 
 
 def run2(tt4=1500.0, pi_c=10.0, pi_f=1.6, alpha=0.0, n=3, psi=2.0, k=0.5, tech="film", charge=True, taps=True,
@@ -156,6 +156,10 @@ def main():
     p = out.append
     stand = flight(288.15, 101325.0, 0.0)
     # Q1: can an LP stage win? Uncooled-geometry pressures are enough to place the taps; read on the CHARGED march.
+    t0_, p0_, v0_, tt2_, pt2_ = flight()
+    tt3_ = tt2_ * (1 + (10.0 ** ((GC - 1) / GC) - 1) / ETA_C)
+    p(f"Q0 the re-typed rung-85 count at the one-shaft default (pi_c 10, cruise): {stage_count(tt2_, CPC * (tt3_ - tt2_))} "
+      f"(the Engine view's real count: 5)")
     p("Q1 can D31's rule pick an LP-compressor stage? (LP wins iff some LP vane's pt x 1.02 <= pt25)")
     p("   margin = max over LP vanes of pt25/(1.02 pt_vane) - 1  (>= 0: an LP stage wins)")
     worst = None
