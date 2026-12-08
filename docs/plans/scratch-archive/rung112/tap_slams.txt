@@ -1,0 +1,38 @@
+   slams (n = 3): lowest margin over the march, W / P, per vane; * = the vane needs air at that instant
+     flight None/None              temperature 1100->1500 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +27.35*/+27.28*
+     flight None/None              temperature 1100->1500 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +27.29*/+27.25*
+     flight None/None              temperature  800->1700 ramp 0.5: 176 instants of 176: +35.92*/+35.92*  +24.24*/+26.00*
+     flight None/None              temperature  800->1700 ramp 2.0: 251 instants of 251: +35.92*/+35.92*  +24.12*/+25.95*
+     flight None/None              temperature 1500-> 900 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +27.23*/+27.23*
+     flight None/None              temperature 1500-> 900 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +27.23*/+27.23*
+     flight None/None              fuel        1100->1500 ramp 0.5: 176 instants of 176: +35.91*/+35.91*  +27.24*/+27.23*
+     flight None/None              fuel        1100->1500 ramp 2.0: 251 instants of 251: +35.95*/+35.95*  +27.23*/+27.23*
+     flight None/None              fuel         800->1700 ramp 0.5: 14 instants of 14: +35.85*/+35.85*  +36.57*/+31.67*
+     flight None/None              fuel         800->1700 ramp 2.0: 251 instants of 251: +35.90*/+35.90*  +24.03*/+25.92*
+     flight None/None              fuel        1500-> 900 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +27.23*/+27.23*
+     flight None/None              fuel        1500-> 900 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +27.23*/+27.23*
+     flight Some(0.0)/Some(0.0)    temperature 1100->1500 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +27.42*/+27.31*
+     flight Some(0.0)/Some(0.0)    temperature 1100->1500 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +27.39*/+27.30*
+     flight Some(0.0)/Some(0.0)    temperature  800->1700 ramp 0.5: 176 instants of 176: +34.39 /+34.39   +24.24*/+26.00*
+     flight Some(0.0)/Some(0.0)    temperature  800->1700 ramp 2.0: 251 instants of 251: +34.39 /+34.39   +24.19*/+25.98*
+     flight Some(0.0)/Some(0.0)    temperature 1500-> 900 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +27.38*/+27.29*
+     flight Some(0.0)/Some(0.0)    temperature 1500-> 900 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +27.38*/+27.29*
+     flight Some(0.0)/Some(0.0)    fuel        1100->1500 ramp 0.5: 176 instants of 176: +35.92*/+35.92*  +27.38*/+27.29*
+     flight Some(0.0)/Some(0.0)    fuel        1100->1500 ramp 2.0: 251 instants of 251: +35.96*/+35.96*  +27.38*/+27.29*
+     flight Some(0.0)/Some(0.0)    fuel         800->1700 ramp 0.5: 14 instants of 14: +34.39 /+34.39   +36.82*/+31.82*
+     flight Some(0.0)/Some(0.0)    fuel         800->1700 ramp 2.0: 251 instants of 251: +34.39 /+34.39   +24.16*/+25.97*
+     flight Some(0.0)/Some(0.0)    fuel        1500-> 900 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +27.38*/+27.29*
+     flight Some(0.0)/Some(0.0)    fuel        1500-> 900 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +27.38*/+27.29*
+     flight Some(11000.0)/Some(2.0) temperature 1100->1500 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +34.69*/+30.95*
+     flight Some(11000.0)/Some(2.0) temperature 1100->1500 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +34.69*/+30.95*
+     flight Some(11000.0)/Some(2.0) temperature  800->1700 ramp 0.5: 176 instants of 176: +35.92*/+35.92*  +31.26*/+29.10*
+     flight Some(11000.0)/Some(2.0) temperature  800->1700 ramp 2.0: 251 instants of 251: +35.92*/+35.92*  +31.24*/+29.09*
+     flight Some(11000.0)/Some(2.0) temperature 1500-> 900 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +34.68*/+30.94*
+     flight Some(11000.0)/Some(2.0) temperature 1500-> 900 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +34.68*/+30.94*
+     flight Some(11000.0)/Some(2.0) fuel        1100->1500 ramp 0.5: 176 instants of 176: +35.93*/+35.93*  +34.68*/+30.94*
+     flight Some(11000.0)/Some(2.0) fuel        1100->1500 ramp 2.0: 251 instants of 251: +35.96*/+35.96*  +34.68*/+30.94*
+     flight Some(11000.0)/Some(2.0) fuel         800->1700 ramp 0.5: 176 instants of 176: +35.84*/+35.84*  +31.24*/+29.09*
+     flight Some(11000.0)/Some(2.0) fuel         800->1700 ramp 2.0: 251 instants of 251: +35.91*/+35.91*  +31.24*/+29.09*
+     flight Some(11000.0)/Some(2.0) fuel        1500-> 900 ramp 0.5: 176 instants of 176: +35.97*/+35.97*  +34.68*/+30.94*
+     flight Some(11000.0)/Some(2.0) fuel        1500-> 900 ramp 2.0: 251 instants of 251: +35.97*/+35.97*  +34.68*/+30.94*
+

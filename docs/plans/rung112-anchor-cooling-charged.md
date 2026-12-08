@@ -98,7 +98,8 @@ NPSS off-design convention). Quotes and pages in § 7 O15.
   engine — every *Controls* fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`).
 - 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22,
   D25) — **DERIVED 2026-12-08, rewritten the same day per D27** (every stage cooled), below. Its later rows' coolant
-  is D29 (a compressor tap), narrowed and placed by D30–D34 (O15 settled).
+  is D29 (a compressor tap), narrowed and placed by D30–D34 (O15 settled). **O16 (a near-rule tap blows backwards
+  off design) and O17 (which gas places the taps) are OPEN and block § 4.**
 
 ### 3.1 The mixers on the real gases
 
@@ -291,6 +292,8 @@ still charged unless `k = 1`.
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
+Blocked by O16 and O17 (§ 7).
+
 ## 5. Reduce
 
 The switch OFF ⇒ today's page, bit for bit, at every knob (D14). Below the metal limit the shares are zero and every
@@ -305,9 +308,53 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
+- **O16 — OPEN 2026-12-08 (measured; put to the user): a tap can BLOW BACKWARDS off design.** Probe
+  `scratch-archive/rung112/tap_margin.rs` (outputs `tap_*.txt` beside it). One-shaft *Fly it* (thermally-perfect
+  gas, the design captured as the page does), uncooled runs, the plan's own tap convention (the tap keeps its share
+  `f` of the compressor's pressure rise, as NPSS — O15's cost note); the turbine split as § 3.4 (equal work per kg,
+  polytropic). **Facts:**
+  - **The closed form.** While the turbine is choked the vane's inlet is a nearly fixed share `v` of `pt3` (drift
+    ≤ 1.04 % over the whole grid, ten designs), and the tap's is `f + (1−f)/π_c`, so
+    `1 + m = (1 + m_d)·(f + (1−f)/π_c)/(f + (1−f)/π_c,d)·(v_d/v)`. It reproduces the flown margin to round-off — an
+    algebraic identity given `v`, so the content is `v`'s small drift: **the margin falls whenever the compressor's
+    ratio rises above design**, at a high throttle OR a cold, slow inlet (high corrected speed). **This CORRECTS O15's
+    guess** ("may shrink only below turbine choke"): it shrinks above design `π_c`, choked.
+  - **The default design is safe:** its taps have 27–36 % to spare (vane 2 sits AT the compressor exit, D31's
+    no-saving case); lowest flown margin +13 % (steady, 859 points: throttle 600–2400 K, 0–20 km, Mach 0–3.5) and
+    +24 % in every slam tried (both throttle modes, three flights, ramps 0.5 and 2).
+  - **A near-rule tap is not.** D31's whole-stage rule leaves a tap with 2.0–3 % at design wherever a design knob has
+    just moved it down a stage (36 such designs on the `π_c` and `Tt4` sweeps; e.g. `π_c` 10.25 — ONE NOTCH above the
+    default — and 12.25, 19.5, design `Tt4` 1240). Flown, these reach **−7 % at the page's extremes** (`Tt4` 2250–2400 K on
+    a 1500 K design, 20 km) and go negative **at or below the design throttle** too: vane 3 of `π_c` 12.25 at −1.24 %,
+    of 19.5 at −0.78 %, vane 4 of a 4-stage `π_c` 25 at −0.70 % — **all at 11–20 km, Mach 0–0.6** (cold, slow air). No
+    negative cell at cruise speed or below 11 km at or below the design throttle.
+  - **The page's range of `π_c/π_c,d`** on *Fly it*: 0.09–3.61 over the ten designs (the 3.6 at 2400 K on a 1500 K
+    design, cold). A tap stays ≥ 0 over it only with a design margin of 2.3–7.3 % depending on its `f` and `π_c,d`
+    (from the closed form; the 2 % rule gives 2.0–3 % near a jump).
+  - **Sensitivity, the other convention** (the tap keeps its share of the WORK, pressure by the point's `e_c` — a rule
+    the probe added, not the plan's): the same cells reach −21 %, and some go negative from 1200 K. Stated only so the
+    convention's weight is known.
+  - **The step and the backflow are one problem:** every design-knob step that moves a tap down a stage leaves a
+    near-2 % tap, and those are the taps that blow back.
+  **Options (to the user):** (a) **E3's fallback** — compressor-exit air switched in when the tap's pressure would fall
+  below (NASA CR-168069 p. 58, sourced); a STEP on the *Fly it* throttle and inside slams at the switch, a new kind of
+  step (D31 accepted steps only on design knobs), of the size below; (b) **a larger design margin, from the closed form**
+  so the tap holds over the page's whole range — no step, but D32 changes and taps move up the compressor (less saved;
+  at the page's 3.6 ratio up to ~7 %); (c) refuse the run in words; (d) a reading only — the air computed as if it
+  flowed, with a warning that it would blow backwards.
+- **O17 — OPEN 2026-12-08 (measured): which gas places the taps.** The Engine view sizes on the design's own gas
+  (equilibrium by default), *Fly it* re-runs the design on the thermally-perfect gas. Along the two sweeps (260
+  designs) they agree on every tap but ONE: `π_c` 12.25 (vane 3 at stage 5 of 6 on equilibrium, 4 of 6 on
+  thermally-perfect) — at a jump edge, so the drawing and the flown engine could differ there. A rule to state.
 - **O15 — SETTLED 2026-12-08 as D30–D34** (later vanes only; a whole compressor stage, the page's own stage count;
-  2 %; one tap per later vane row). **Still to measure before § 4:** the off-design margin (below), and the size of
-  the step where a tap moves stage (D31's accepted cost) on the page's design knobs. **The rough estimate behind the
+  2 %; one tap per later vane row). **Both measurements DONE 2026-12-08:** the off-design margin is O16. **The step
+  where a tap moves stage** (Design view, equilibrium gas, `n` = 3, sweeps `π_c` 3–40 by 0.25 and `Tt4` 1100–2200 by
+  10): the tapped air's temperature jumps 10–60 K, the vane's air need by up to 0.17 percentage points of core air,
+  and the compressor work the tap saves by up to 0.3 % of the compressor's work (e.g. `π_c` 10.00 → 10.25: a sixth
+  compressor stage, vane 2 leaves the exit, 583.5 → 538.5 K, saving 0.02 → 0.25 %). **Rough page size** (the model's own
+  sensitivity: compressor work −0.25 % ⇒ specific thrust +0.105 %, fuel per thrust −0.032 %; the air-need step adds
+  the same sign, not counted): **about a tenth of a percent of thrust per step** — a visible digit on the page, not a
+  visible jump on a chart. **The rough estimate behind the
   user's D31 (hand arithmetic, constant `γ`, never a bar):** default design, 1500 K — the stage-2 vane's inlet ≈ 0.732
   `pt3` (burner loss 0.95, stage-1 turbine ratio ≈ 1.30 from `later_rows.txt`'s temperatures), × 1.02 = 0.747; the
   5-stage compressor's stage exits ≈ 0.11 / 0.22 / 0.48 / 0.71 / 1.00 `pt3` (equal work, `pt3/pt2` = 10), so vane 2 ⇒
@@ -360,7 +407,8 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
   the tap, so compressor power drops by `ε_tap·(h3 − h_tap)`. Engines (iv): the `n`-stage one-shaft turbine only; the
   two-shaft HP turbine is one stage, its air stays `Tt3`. Cost (v): off design the tap pressure follows directly from
   the compressor's inlet and exit pressures (no new loop); only the design point's fixed point gains one variable.
-  **Still to MEASURE before § 4, and asked only if it bites:** can the tap's pressure fall below its row's off design
+  **MEASURED 2026-12-08 → O16 (it bites, and the guess below was WRONG in its mechanism: the margin shrinks above
+  design `π_c`, turbine choked).** Was: still to measure before § 4, and asked only if it bites: can the tap's pressure fall below its row's off design
   on the page? While the turbine is choked its pressure ratios hold, and the tap's share of the exit pressure rises as
   the compressor's ratio falls, so the margin may GROW at low power and shrink only below turbine choke. A probe over
   the page's throttle and flight range comes first; E3's answer (compressor-exit air piped in, p. 58) is the

@@ -1,0 +1,72 @@
+=== (4a,b,c) closed form, page-wide pi_c ratio, flights of negative cells (convention P; n = 3 unless noted)
+
+n 3 design pi_c 10 Tt4 1500: v2 st 5/5 f 1.000 m_d +35.97%; v3 st 4/5 f 0.673 m_d +27.23%
+   pi_c/pi_c,d over the grid: 0.207 .. 3.614; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.71 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.614: +0.00 % (rule gives +35.97 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.614: +3.46 % (rule gives +27.23 %)
+   no negative cell at or below the design throttle where the vane needs air
+
+n 3 design pi_c 10.25 Tt4 1500: v2 st 5/6 f 0.721 m_d +2.19%; v3 st 5/6 f 0.721 m_d +36.05%
+   pi_c/pi_c,d over the grid: 0.215 .. 3.524; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.72 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.524: +2.67 % (rule gives +2.19 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.524: +2.67 % (rule gives +36.05 %)
+   no negative cell at or below the design throttle where the vane needs air
+
+n 3 design pi_c 12.25 Tt4 1500: v2 st 5/6 f 0.713 m_d +3.69%; v3 st 4/6 f 0.484 m_d +2.02%
+   pi_c/pi_c,d over the grid: 0.160 .. 3.470; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.74 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.470: +2.31 % (rule gives +3.69 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.470: +6.04 % (rule gives +2.02 %)
+   15 negative cells at/below design throttle (vane needs air): v3 Tt4 1400 11000m M0.00 -0.47% | v3 Tt4 1500 11000m M0.00 -1.24% | v3 Tt4 1400 11000m M0.30 -0.28% | v3 Tt4 1500 11000m M0.30 -1.07% | v3 Tt4 1500 11000m M0.60 -0.55% | v3 Tt4 1400 15000m M0.00 -0.48% | v3 Tt4 1500 15000m M0.00 -1.24% | v3 Tt4 1400 15000m M0.30 -0.29% | v3 Tt4 1500 15000m M0.30 -1.07% | v3 Tt4 1500 15000m M0.60 -0.56% | v3 Tt4 1400 20000m M0.00 -0.48% | v3 Tt4 1500 20000m M0.00 -1.24% | v3 Tt4 1400 20000m M0.30 -0.29% | v3 Tt4 1500 20000m M0.30 -1.07% | v3 Tt4 1500 20000m M0.60 -0.56%
+
+n 3 design pi_c 19.5 Tt4 1500: v2 st 7/8 f 0.763 m_d +19.19%; v3 st 5/8 f 0.405 m_d +2.27%
+   pi_c/pi_c,d over the grid: 0.126 .. 3.428; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.75 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.428: +1.12 % (rule gives +19.19 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.428: +5.22 % (rule gives +2.27 %)
+   12 negative cells at/below design throttle (vane needs air): v3 Tt4 1400 11000m M0.00 -0.07% | v3 Tt4 1500 11000m M0.00 -0.78% | v3 Tt4 1500 11000m M0.30 -0.63% | v3 Tt4 1500 11000m M0.60 -0.16% | v3 Tt4 1400 15000m M0.00 -0.07% | v3 Tt4 1500 15000m M0.00 -0.78% | v3 Tt4 1500 15000m M0.30 -0.63% | v3 Tt4 1500 15000m M0.60 -0.17% | v3 Tt4 1400 20000m M0.00 -0.07% | v3 Tt4 1500 20000m M0.00 -0.78% | v3 Tt4 1500 20000m M0.30 -0.63% | v3 Tt4 1500 20000m M0.60 -0.17%
+
+n 3 design pi_c 10 Tt4 1240: v2 st 4/5 f 0.673 m_d +2.13%; v3 st 4/5 f 0.673 m_d +45.27%
+   pi_c/pi_c,d over the grid: 0.234 .. 3.580; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.58 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.580: +3.45 % (rule gives +2.13 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.580: +3.45 % (rule gives +45.27 %)
+   no negative cell at or below the design throttle where the vane needs air
+
+n 3 design pi_c 5 Tt4 1500: v2 st 4/4 f 1.000 m_d +22.80%; v3 st 3/4 f 0.646 m_d +4.38%
+   pi_c/pi_c,d over the grid: 0.321 .. 3.201; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.53 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.201: +0.00 % (rule gives +22.80 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.201: +7.28 % (rule gives +4.38 %)
+   no negative cell at or below the design throttle where the vane needs air
+
+n 3 design pi_c 30 Tt4 1500: v2 st 8/9 f 0.774 m_d +32.27%; v3 st 6/9 f 0.430 m_d +30.25%
+   pi_c/pi_c,d over the grid: 0.087 .. 3.391; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.62 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.391: +0.69 % (rule gives +32.27 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.391: +3.07 % (rule gives +30.25 %)
+   no negative cell at or below the design throttle where the vane needs air
+
+n 3 design pi_c 10 Tt4 2000: v2 st 5/5 f 1.000 m_d +26.52%; v3 st 4/5 f 0.673 m_d +9.35%
+   pi_c/pi_c,d over the grid: 0.176 .. 2.304; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.77 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 2.304: +0.00 % (rule gives +26.52 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 2.304: +2.69 % (rule gives +9.35 %)
+   no negative cell at or below the design throttle where the vane needs air
+
+n 2 design pi_c 10 Tt4 1810: v2 st 4/5 f 0.673 m_d +2.20%
+   pi_c/pi_c,d over the grid: 0.186 .. 2.779; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 0.49 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 2.779: +3.05 % (rule gives +2.20 %)
+   no negative cell at or below the design throttle where the vane needs air
+
+n 4 design pi_c 25 Tt4 1500: v2 st 8/9 f 0.779 m_d +14.05%; v3 st 7/9 f 0.594 m_d +25.55%; v4 st 5/9 f 0.315 m_d +2.91%
+   pi_c/pi_c,d over the grid: 0.103 .. 3.421; closed form vs flown margin, worst |error| 0.000 points; vane-share drift while choked 1.04 %
+   v2: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.421: +0.80 % (rule gives +14.05 %)
+   v3: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.421: +1.92 % (rule gives +25.55 %)
+   v4: design margin needed to stay >= 0 at pi_c/pi_c,d = 3.421: +6.00 % (rule gives +2.91 %)
+   6 negative cells at/below design throttle (vane needs air): v4 Tt4 1500 11000m M0.00 -0.69% | v4 Tt4 1500 11000m M0.30 -0.52% | v4 Tt4 1500 15000m M0.00 -0.70% | v4 Tt4 1500 15000m M0.30 -0.52% | v4 Tt4 1500 20000m M0.00 -0.70% | v4 Tt4 1500 20000m M0.30 -0.52%
+
+largest pi_c/pi_c,d seen over these designs: 3.614
+
+=== (4d) tap placement, equilibrium (Design/Engine view) vs thermally-perfect (Fly it capture), n = 3
+   pi_c 12.25 Tt4 1500: equilibrium [(5, 6), (5, 6)] vs thermally-perfect [(5, 6), (4, 6)]
+   1 of 260 designs disagree
+
+=== (4e) rough thrust/fuel per unit of compressor work saved (eta_c proxy, default design, equilibrium)
+   compressor work -0.10 %: specific thrust +0.042 %, fuel per thrust -0.013 %
+   compressor work -0.25 %: specific thrust +0.105 %, fuel per thrust -0.032 %
+   compressor work -0.50 %: specific thrust +0.209 %, fuel per thrust -0.064 %

@@ -1,0 +1,79 @@
+=== (1) OFF-DESIGN MARGIN — the page's one-shaft Fly it, default design (pi_c 10, Tt4 1500), gas "thermally_perfect"
+
+-- turbine stages n = 2; compressor stages K = 5
+   vane 2: tap at compressor stage 4 of 5, pressure share 0.673, design margin +10.30 %, tap 525.2 K (Tt3 583.5 K)
+   steady grid: 859 points ran, 91 refused/failed
+   vane 2 W (work share held)           : lowest margin -1.70 % at Tt4 2300 K, 15000 m, M 0.00 (needs air there: true); lowest where it NEEDS air -1.70 % at Tt4 2300 K, 15000 m, M 0.00
+   vane 2 P (pressure share held, NPSS) : lowest margin +6.40 % at Tt4 2300 K, 20000 m, M 0.00 (needs air there: true); lowest where it NEEDS air +6.40 % at Tt4 2300 K, 20000 m, M 0.00
+
+-- turbine stages n = 3; compressor stages K = 5
+   vane 2: tap at compressor stage 5 of 5, pressure share 1.000, design margin +35.97 %, tap 583.5 K (Tt3 583.5 K)
+   vane 3: tap at compressor stage 4 of 5, pressure share 0.673, design margin +27.23 %, tap 525.2 K (Tt3 583.5 K)
+   steady grid: 859 points ran, 91 refused/failed
+   vane 2 W (work share held)           : lowest margin +21.72 % at Tt4 600 K, 5000 m, M 0.00 (needs air there: false); lowest where it NEEDS air +35.81 % at Tt4 2400 K, 20000 m, M 0.60
+   vane 2 P (pressure share held, NPSS) : lowest margin +21.72 % at Tt4 600 K, 5000 m, M 0.00 (needs air there: false); lowest where it NEEDS air +35.81 % at Tt4 2400 K, 20000 m, M 0.60
+   vane 3 W (work share held)           : lowest margin +13.25 % at Tt4 2300 K, 15000 m, M 0.00 (needs air there: true); lowest where it NEEDS air +13.25 % at Tt4 2300 K, 15000 m, M 0.00
+   vane 3 P (pressure share held, NPSS) : lowest margin +18.91 % at Tt4 600 K, 5000 m, M 0.00 (needs air there: false); lowest where it NEEDS air +22.59 % at Tt4 2300 K, 20000 m, M 0.00
+   throttle line at the design flight (n = 3): Tt4, pi_c, turbine ratio, choked?, margins W/P per vane, needs?
+        600   2.91  2.366 false +36.20/+36.20   +50.52/+42.47 
+        700   3.40  2.366 true  +36.24/+36.24   +47.09/+39.55 
+        800   3.96  2.361 true  +36.22/+36.22   +43.85/+37.02 
+        900   4.58  2.357 true  +36.19/+36.19   +40.86/+34.87 
+       1000   5.27  2.352 true  +36.16/+36.16   +38.09/+33.04 
+       1100   6.05  2.347 true  +36.11/+36.11   +35.54/+31.48 
+       1200   6.90  2.342 true  +36.06/+36.06*  +33.18/+30.14*
+       1300   7.84  2.338 true  +36.02/+36.02*  +31.03/+29.01*
+       1400   8.88  2.335 true  +35.99/+35.99*  +29.05/+28.05*
+       1500  10.00  2.332 true  +35.97/+35.97*  +27.23/+27.23*
+       1600  11.22  2.329 true  +35.94/+35.94*  +25.56/+26.53*
+       1700  12.53  2.327 true  +35.92/+35.92*  +24.03/+25.92*
+       1800  13.93  2.325 true  +35.90/+35.90*  +22.62/+25.39*
+       1900  15.42  2.323 true  +35.88/+35.88*  +21.32/+24.93*
+       2000  16.99  2.321 true  +35.87/+35.87*  +20.13/+24.54*
+       2100  18.66  2.320 true  +35.85/+35.85*  +19.03/+24.19*
+       2200  20.41  2.318 true  +35.84/+35.84*  +18.02/+23.88*
+       2300  22.23  2.317 true  +35.82/+35.82*  +17.10/+23.61*
+       2400  24.14  2.316 true  +35.81/+35.81*  +16.24/+23.37*
+-- turbine stages n = 4; compressor stages K = 5
+   vane 2: tap at compressor stage 5 of 5, pressure share 1.000, design margin +27.04 %, tap 583.5 K (Tt3 583.5 K)
+   vane 3: tap at compressor stage 4 of 5, pressure share 0.673, design margin +10.30 %, tap 525.2 K (Tt3 583.5 K)
+   vane 4: tap at compressor stage 4 of 5, pressure share 0.673, design margin +36.87 %, tap 525.2 K (Tt3 583.5 K)
+   steady grid: 859 points ran, 91 refused/failed
+   vane 2 W (work share held)           : lowest margin +17.01 % at Tt4 600 K, 5000 m, M 0.00 (needs air there: false); lowest where it NEEDS air +26.94 % at Tt4 2400 K, 20000 m, M 0.60
+   vane 2 P (pressure share held, NPSS) : lowest margin +17.01 % at Tt4 600 K, 5000 m, M 0.00 (needs air there: false); lowest where it NEEDS air +26.94 % at Tt4 2400 K, 20000 m, M 0.60
+   vane 3 W (work share held)           : lowest margin -1.70 % at Tt4 2300 K, 15000 m, M 0.00 (needs air there: true); lowest where it NEEDS air -1.70 % at Tt4 2300 K, 15000 m, M 0.00
+   vane 3 P (pressure share held, NPSS) : lowest margin +6.40 % at Tt4 2300 K, 20000 m, M 0.00 (needs air there: true); lowest where it NEEDS air +6.40 % at Tt4 2300 K, 20000 m, M 0.00
+   vane 4 W (work share held)           : lowest margin +21.74 % at Tt4 2300 K, 15000 m, M 0.00 (needs air there: true); lowest where it NEEDS air +21.74 % at Tt4 2300 K, 15000 m, M 0.00
+   vane 4 P (pressure share held, NPSS) : lowest margin +23.94 % at Tt4 600 K, 5000 m, M 0.00 (needs air there: false); lowest where it NEEDS air +31.78 % at Tt4 2300 K, 15000 m, M 0.00
+
+=== (2) THE STEP WHERE A TAP MOVES — Design view (equilibrium gas), n = 3
+
+-- sweep design pi_c 3..40 step 0.25
+   pi_c 3.00 -> 3.25: vane 2 stage 2/2 -> 3/3; tap 405.9 -> 416.0 K (Tt3 416.0); need 1.474 -> 1.480 % ; work saved 0.116 -> 0.000 % of compressor work; margin +15.45 -> +16.49 %
+   pi_c 3.00 -> 3.25: vane 3 stage 2/2 -> 3/3; tap 405.9 -> 416.0 K (Tt3 416.0); need 1.340 -> 1.333 % ; work saved 0.106 -> 0.000 % of compressor work; margin +28.22 -> +30.60 %
+   pi_c 4.50 -> 4.75: vane 2 stage 3/3 -> 4/4; tap 459.7 -> 467.3 K (Tt3 467.3); need 1.508 -> 1.513 % ; work saved 0.064 -> 0.000 % of compressor work; margin +21.13 -> +21.96 %
+   pi_c 4.50 -> 4.75: vane 3 stage 3/3 -> 3/4; tap 459.7 -> 422.5 K (Tt3 467.3); need 1.298 -> 1.224 % ; work saved 0.055 -> 0.306 % of compressor work; margin +41.51 -> +3.81 %
+   pi_c 7.00 -> 7.25: vane 2 stage 4/4 -> 5/5; tap 525.1 -> 530.6 K (Tt3 530.6); need 1.554 -> 1.558 % ; work saved 0.036 -> 0.000 % of compressor work; margin +28.62 -> +29.29 %
+   pi_c 7.00 -> 7.25: vane 3 stage 3/4 -> 4/5; tap 466.2 -> 482.5 K (Tt3 530.6); need 1.147 -> 1.156 % ; work saved 0.307 -> 0.231 % of compressor work; margin +8.82 -> +18.81 %
+   pi_c 10.00 -> 10.25: vane 2 stage 5/5 -> 5/6; tap 583.5 -> 538.5 K (Tt3 587.7); need 1.601 -> 1.492 % ; work saved 0.023 -> 0.249 % of compressor work; margin +35.94 -> +2.17 %
+   pi_c 10.00 -> 10.25: vane 3 stage 4/5 -> 5/6; tap 525.2 -> 538.5 K (Tt3 587.7); need 1.077 -> 1.084 % ; work saved 0.228 -> 0.181 % of compressor work; margin +27.18 -> +36.00 %
+   pi_c 12.25 -> 12.50: vane 2 stage 5/6 -> 5/6; tap 564.9 -> 567.9 K (Tt3 622.7); need 1.502 -> 1.503 % ; work saved 0.264 -> 0.251 % of compressor work; margin +3.67 -> +3.85 %
+   pi_c 12.25 -> 12.50: vane 3 stage 5/6 -> 4/6; tap 564.9 -> 512.6 K (Tt3 622.7); need 1.032 -> 0.956 % ; work saved 0.181 -> 0.319 % of compressor work; margin +42.81 -> +2.38 %
+   pi_c 13.75 -> 14.00: vane 2 stage 5/6 -> 6/7; tap 582.6 -> 593.7 K (Tt3 643.4); need 1.509 -> 1.529 % ; work saved 0.264 -> 0.218 % of compressor work; margin +4.79 -> +10.05 %
+   pi_c 13.75 -> 14.00: vane 3 stage 4/6 -> 5/7; tap 524.4 -> 543.5 K (Tt3 643.4); need 0.924 -> 0.936 % ; work saved 0.314 -> 0.267 % of compressor work; margin +4.31 -> +16.17 %
+   pi_c 18.75 -> 19.00: vane 2 stage 6/7 -> 7/8; tap 642.3 -> 651.8 K (Tt3 702.0); need 1.553 -> 1.574 % ; work saved 0.231 -> 0.197 % of compressor work; margin +14.12 -> +18.73 %
+   pi_c 18.75 -> 19.00: vane 3 stage 5/7 -> 6/8; tap 584.4 -> 601.0 K (Tt3 702.0); need 0.821 -> 0.831 % ; work saved 0.238 -> 0.208 % of compressor work; margin +25.63 -> +36.98 %
+   pi_c 19.25 -> 19.50: vane 2 stage 7/8 -> 7/8; tap 654.1 -> 656.3 K (Tt3 707.2); need 1.575 -> 1.577 % ; work saved 0.206 -> 0.197 % of compressor work; margin +18.96 -> +19.19 %
+   pi_c 19.25 -> 19.50: vane 3 stage 6/8 -> 5/8; tap 603.0 -> 553.0 K (Tt3 707.2); need 0.825 -> 0.769 % ; work saved 0.210 -> 0.288 % of compressor work; margin +37.55 -> +2.31 %
+   pi_c 24.50 -> 24.75: vane 2 stage 7/8 -> 8/9; tap 697.8 -> 706.0 K (Tt3 756.1); need 1.603 -> 1.623 % ; work saved 0.207 -> 0.180 % of compressor work; margin +23.59 -> +27.68 %
+   pi_c 24.50 -> 24.75: vane 3 stage 5/8 -> 6/9; tap 583.2 -> 604.0 K (Tt3 756.1); need 0.661 -> 0.671 % ; work saved 0.250 -> 0.224 % of compressor work; margin +8.91 -> +21.89 %
+   pi_c 31.00 -> 31.25: vane 2 stage 8/9 -> 7/9; tap 749.7 -> 695.4 K (Tt3 806.5); need 1.658 -> 1.488 % ; work saved 0.189 -> 0.331 % of compressor work; margin +33.17 -> +2.05 %
+   pi_c 31.00 -> 31.25: vane 3 stage 6/9 -> 6/9; tap 637.6 -> 638.8 K (Tt3 806.5); need 0.546 -> 0.541 % ; work saved 0.183 -> 0.180 % of compressor work; margin +32.11 -> +32.52 %
+   pi_c 31.75 -> 32.00: vane 2 stage 7/9 -> 8/10; tap 698.2 -> 711.0 K (Tt3 811.8); need 1.488 -> 1.520 % ; work saved 0.335 -> 0.304 % of compressor work; margin +2.28 -> +8.25 %
+   pi_c 31.75 -> 32.00: vane 3 stage 6/9 -> 6/10; tap 641.3 -> 607.8 K (Tt3 811.8); need 0.531 -> 0.509 % ; work saved 0.178 -> 0.204 % of compressor work; margin +33.34 -> +10.84 %
+
+-- sweep design Tt4 1100..2200 step 10
+   Tt4 1180.00 -> 1190.00: vane 2 stage 4/5 -> 4/5; tap 525.2 -> 525.2 K (Tt3 583.5); need 0.073 -> 0.103 % ; work saved 0.015 -> 0.021 % of compressor work; margin +4.07 -> +3.73 %
+   Tt4 1180.00 -> 1190.00: vane 3 stage 3/5 -> 4/5; tap 466.2 -> 525.2 K (Tt3 583.5); need 0.000 -> 0.000 % ; work saved 0.000 -> 0.000 % of compressor work; margin +2.58 -> +50.32 %
+   Tt4 1240.00 -> 1250.00: vane 2 stage 4/5 -> 5/5; tap 525.2 -> 583.5 K (Tt3 583.5); need 0.275 -> 0.321 % ; work saved 0.055 -> -0.000 % of compressor work; margin +2.15 -> +44.25 %
+   Tt4 1240.00 -> 1250.00: vane 3 stage 4/5 -> 4/5; tap 525.2 -> 525.2 K (Tt3 583.5); need 0.017 -> 0.041 % ; work saved 0.003 -> 0.008 % of compressor work; margin +45.40 -> +44.48 %
