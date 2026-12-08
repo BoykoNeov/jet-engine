@@ -158,3 +158,20 @@ steady re-set point ×3.5–29 (5–27 passes, 1100–2100 K); default Controls 
 the 1e-12 tolerance (1e-6 halves them); slam peak shares 7.5 % total, far under caps. One-shaft equilibrium cost
 UNMEASURED (no code) — a § 4 cost bar. Lesson: a fixed point's pass count is mostly its TOLERANCE — read passes per
 digit before calling a loop expensive.
+**2026-12-08 cont.: § 4 PREDICTIONS WRITTEN** (commits cb3a323, 859ba71): gates (§ 3's identities) split from
+predictions P1–P11; estimates from an INDEPENDENT hand route (`scratch-archive/rung112/hand_estimates.py`, perfect
+gas, never the shipped code). Signs: dry the charge saves fuel per thrust (P1), more stages DEARER (P2, inverts D21's
+"upper bound"), lit it raises the fuel bill (P6), rung 93's crossings move to the design temperature with convection's
+direction OPPOSITE film's (P5, from rung 93's LOCAL slopes). **O22 OPEN** (page share tolerance 1e−6 vs rung 93's
+1e−12; blocks P11 the cost) and **O23 OPEN** (a default *Fly it* flies TWO shafts since rung 111 — fan ratio 1.6 at
+bypass 0 — while its Design view is one-shaft; cooled they differ; recommended B: HP 1 stage + LP n−1 stages all
+cooled; blocks P7). Asked the user both — wait for the answer.
+**Lesson (the advisor caught both before push):** before freezing a bar, (1) check the engine the estimate modelled IS
+the engine the page's request reaches (grep the dispatch: `two_shafts`), and name it in each grid; (2) check no cell
+contradicts a refusal the design makes ON PURPOSE (D37) or one the page already makes today (run every cell uncooled
+first — Fork B refuses at 2100 K); (3) a slope for a sign claim is the LOCAL slope at the point, never the average out
+to a far crossing (P5's convection flipped).
+**Same day, ANSWERED:** D42 (O23) cool the LP turbine too — a two-shaft design's stage knob = 1 HP + n−1 LP stages,
+all cooled, the Design view split the same way; D43 (O22) 1e−6 on the new paths only, *Cool the turbine* keeps
+1e−12. Next: derive D42 in § 3.3 (LP blade speed, taps on two compressors, source the J57's 1 HP + 2 LP), then
+re-estimate and re-freeze P7; then code.
