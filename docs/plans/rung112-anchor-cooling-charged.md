@@ -40,6 +40,8 @@ memory still point at the right line.
 | D32 the margin (O15 c) | **2 %** (user, 2026-12-08, as recommended) — the top of US 9 797 261's 1.5–2 %; pipe losses folded in |
 | D33 taps per row (O15 d) | **ONE PER LATER VANE ROW** (user, 2026-12-08, as recommended) — the same rule row by row; at `n = 2` one tap |
 | D34 the compressor's stage count (from D31) | **THE PAGE'S OWN COUNT** (user, 2026-12-08, as recommended) — rung 85's sizing (`blade_speed::size`, the Engine view's `compressor.stages`, 5 at the default design), each stage an equal share of the work (rung 85's repeating stage, `K* = Δh(1+l)/U²`); no new knob, and the drawing agrees |
+| D35 a tap that would blow back (O16) | **SWITCH TO COMPRESSOR-EXIT AIR** (user, 2026-12-08, as recommended) — E3's fallback (NASA CR-168069 p. 58): at any point, a later vane whose tap's spare pressure falls **below 2 %** (D32's own margin; user, as recommended over "below 0 %") is fed from the compressor exit instead (coolant `Tt3`, no work saved). Decided at every steady point and every slam instant, like D15's shares; never at the design point (the tap is placed with ≥ 2 % there). In D20's fixed-at-design mode the shares stay frozen and only the coolant switches, so the metal reading rises. **Cost, accepted:** a step on the *Fly it* throttle and inside slams where the feed switches, about 0.1 % of thrust (O15's step figure) — a new kind of step, beside D31's design-knob steps. The default engine never switches on the probe's grid (+13 % worst) |
+| D36 which gas places the taps (O17) | **THE DESIGN'S OWN GAS** (user, 2026-12-08, as recommended) — the taps (and rung 85's stage count, D34) are placed once on the design's own gas, the Engine view's; *Fly it* and the slams reuse that placement, so the drawing always matches the engine flown. Cost: one design run on that gas per *Fly it* call |
 
 ## 0. What it adds, in one paragraph
 
@@ -98,8 +100,8 @@ NPSS off-design convention). Quotes and pages in § 7 O15.
   engine — every *Controls* fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`).
 - 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22,
   D25) — **DERIVED 2026-12-08, rewritten the same day per D27** (every stage cooled), below. Its later rows' coolant
-  is D29 (a compressor tap), narrowed and placed by D30–D34 (O15 settled). **O16 (a near-rule tap blows backwards
-  off design) and O17 (which gas places the taps) are OPEN and block § 4.**
+  is D29 (a compressor tap), narrowed and placed by D30–D34 (O15 settled). O16 and O17 are settled as D35 (a tap
+  that would blow back switches to compressor-exit air, below 2 %) and D36 (the design's own gas places the taps).
 
 ### 3.1 The mixers on the real gases
 
@@ -292,7 +294,7 @@ still charged unless `k = 1`.
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
-Blocked by O16 and O17 (§ 7).
+Unblocked 2026-12-08 (O16 → D35, O17 → D36). D35's switch step on the throttle is a prediction to write with a bar.
 
 ## 5. Reduce
 
@@ -308,7 +310,7 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O16 — OPEN 2026-12-08 (measured; put to the user): a tap can BLOW BACKWARDS off design.** Probe
+- **O16 — SETTLED 2026-12-08 as D35 (switch to compressor-exit air below 2 %).** Was OPEN (measured; put to the user): a tap can BLOW BACKWARDS off design. Probe
   `scratch-archive/rung112/tap_margin.rs` (outputs `tap_*.txt` beside it). One-shaft *Fly it* (thermally-perfect
   gas, the design captured as the page does), uncooled runs, the plan's own tap convention (the tap keeps its share
   `f` of the compressor's pressure rise, as NPSS — O15's cost note); the turbine split as § 3.4 (equal work per kg,
@@ -342,7 +344,7 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
   so the tap holds over the page's whole range — no step, but D32 changes and taps move up the compressor (less saved;
   at the page's 3.6 ratio up to ~7 %); (c) refuse the run in words; (d) a reading only — the air computed as if it
   flowed, with a warning that it would blow backwards.
-- **O17 — OPEN 2026-12-08 (measured): which gas places the taps.** The Engine view sizes on the design's own gas
+- **O17 — SETTLED 2026-12-08 as D36 (the design's own gas).** Was OPEN (measured): which gas places the taps. The Engine view sizes on the design's own gas
   (equilibrium by default), *Fly it* re-runs the design on the thermally-perfect gas. Along the two sweeps (260
   designs) they agree on every tap but ONE: `π_c` 12.25 (vane 3 at stage 5 of 6 on equilibrium, 4 of 6 on
   thermally-perfect) — at a jump edge, so the drawing and the flown engine could differ there. A rule to state.

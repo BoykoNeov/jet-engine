@@ -118,3 +118,15 @@ saving); D32 margin 2 %; D33 one tap per later vane row; D34 stage count = rung 
 equal work per stage).** Next: measure the off-design margin and the stage-move step, then § 3(c)/(d), then § 4.
 Lesson: a "where does it sit" rule needs a COUNT — find whether the model already computes one (rung 85 did) before
 offering a new knob, and show what the user's pick does at the DEFAULT (here: no saving on vane 2) before building it.
+**2026-12-08 cont.: O15's two measurements DONE → O16, O17 OPEN** (probe `scratch-archive/rung112/tap_margin.rs`).
+Step per tap move ≈ 0.1 % thrust (a digit, not a chart jump). The off-design guess was WRONG: a tap's margin falls
+whenever `π_c` rises above design (choked turbine), so near-2 % taps (right after a design-knob step, e.g. `π_c` 10.25)
+blow backwards — at/below design throttle only at 11–20 km, Mach 0–0.6; default design safe (+13 % worst). O16 options
+put to the user: E3 fallback switch (step on the throttle) / larger margin from the closed form / refuse / reading only.
+O17: the two gases disagree on 1 of 260 designs. Lessons: my first slam re-check read `pi_t` upside down (Mattingly
+`pt5/pt4 < 1`) — a result that is the SAME number for every slam is a bug signal; the closed-form "check" matched to
+round-off because it is an identity given the measured share — say what such a check cannot see.
+**O16/O17 SETTLED same day: D35** a tap that would blow back switches to compressor-exit air when its spare pressure
+falls below 2 % (user picked the switch over a bigger margin/refuse/warn, and 2 % over 0 %; a throttle step ~0.1 %
+thrust accepted); **D36** the design's own gas places the taps, Fly it reuses them. § 4 unblocked. Next: § 3(c)/(d)
+(off-design pins, rung-93 mapping), then § 4's predictions (D35's switch step gets a bar).
