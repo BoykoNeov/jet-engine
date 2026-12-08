@@ -42,6 +42,7 @@ memory still point at the right line.
 | D34 the compressor's stage count (from D31) | **THE PAGE'S OWN COUNT** (user, 2026-12-08, as recommended) — rung 85's sizing (`blade_speed::size`, the Engine view's `compressor.stages`, 5 at the default design), each stage an equal share of the work (rung 85's repeating stage, `K* = Δh(1+l)/U²`); no new knob, and the drawing agrees |
 | D35 a tap that would blow back (O16) | **SWITCH TO COMPRESSOR-EXIT AIR** (user, 2026-12-08, as recommended) — E3's fallback (NASA CR-168069 p. 58): at any point, a later vane whose tap's spare pressure falls **below 2 %** (D32's own margin; user, as recommended over "below 0 %") is fed from the compressor exit instead (coolant `Tt3`, no work saved). Decided at every steady point and every slam instant, like D15's shares; never at the design point (the tap is placed with ≥ 2 % there). In D20's fixed-at-design mode the shares stay frozen and only the coolant switches, so the metal reading rises. **Cost, accepted:** a step on the *Fly it* throttle and inside slams where the feed switches, about 0.1 % of thrust (O15's step figure) — a new kind of step, beside D31's design-knob steps. The default engine never switches on the probe's grid (+13 % worst) |
 | D36 which gas places the taps (O17) | **THE DESIGN'S OWN GAS** (user, 2026-12-08, as recommended) — the taps (and rung 85's stage count, D34) are placed once on the design's own gas, the Engine view's; *Fly it* and the slams reuse that placement, so the drawing always matches the engine flown. Cost: one design run on that gas per *Fly it* call |
+| D37 the valve at its switch point (a side note on D35) | **A GAP IN SLAMS, A CLOSED-VALVE RULE FOR STEADY POINTS** (user, 2026-12-08, as recommended over a gap knob, no gap, or a gradual valve). Why it is needed: switching to exit air adds compressor work, the spool settles slightly slower, `π_c` falls and the tap's margin RISES back over 2 % — so a stateless switch has a thin zone with no self-consistent state (hand estimate: a few hundredths of a point of margin, a couple of kelvin of throttle; to be MEASURED in § 4), the trap of rungs 83–84. **Rule:** in a slam the valve is a STATE — it opens when the tap's margin (read in the instant's own state) falls below 2 % and closes only when it rises above **2.5 %** (my choice, unsourced; E3 gives no gap). A steady point has no history: it is decided as if arriving from design (valve closed there): open only if the margin read with the tap feeding is below 2 %. If the steady balance then does not exist (the balance residual jumps across zero at the switch), the page says so in words ("the valve sits at its switch point") rather than report the switch speed as a balance. In a slam's settle phase inside that zone the valve may cycle ("hunting"), as a real one would; shown, not hidden |
 
 ## 0. What it adds, in one paragraph
 
@@ -294,7 +295,7 @@ still charged unless `k = 1`.
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
-Unblocked 2026-12-08 (O16 → D35, O17 → D36). D35's switch step on the throttle is a prediction to write with a bar.
+Unblocked 2026-12-08 (O16 → D35, O17 → D36). D35's switch step on the throttle is a prediction to write with a bar. D37's no-balance zone (its width in throttle) and any hunting in slams are measured there too.
 
 ## 5. Reduce
 

@@ -130,3 +130,7 @@ round-off because it is an identity given the measured share — say what such a
 falls below 2 % (user picked the switch over a bigger margin/refuse/warn, and 2 % over 0 %; a throttle step ~0.1 %
 thrust accepted); **D36** the design's own gas places the taps, Fly it reuses them. § 4 unblocked. Next: § 3(c)/(d)
 (off-design pins, rung-93 mapping), then § 4's predictions (D35's switch step gets a bar).
+**D37 (same day, from a side note on D35):** the exit-air valve has a GAP in slams (opens < 2 %, closes > 2.5 %, my
+unsourced figure), steady points decided valve-closed-from-design; a missing steady balance is named in words. Lesson:
+an all-or-nothing switch inside a solver whose action moves its own trigger back across the line needs a stated edge
+rule — check the feedback SIGN of any new switch before calling its cost "a small step".
