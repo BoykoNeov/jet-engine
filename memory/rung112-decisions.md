@@ -134,3 +134,12 @@ thrust accepted); **D36** the design's own gas places the taps, Fly it reuses th
 unsourced figure), steady points decided valve-closed-from-design; a missing steady balance is named in words. Lesson:
 an all-or-nothing switch inside a solver whose action moves its own trigger back across the line needs a stated edge
 rule — check the feedback SIGN of any new switch before calling its cost "a small step".
+**2026-12-08 cont.: § 3.5 (the off-design pins) DERIVED; O18, O19 put to the user.** O18 (blocks § 4): throats sized
+on the cooled design (recommended; rung 110's return-to-design rule) vs uncooled (rungs 91/93) — under A, D15's "cold
+point = today's" is FALSE (cold point = old equations on the cooled design's throats). O19: rung 105's vane law with
+cooling — carry over two shafts' shipped convention (`cooled_a4_trial`) vs refuse. Shares wrapped AROUND the closure at
+a speed, zero start. Lesson: before asking a "new scope" question, grep whether the combination already ships on a
+sibling engine (the advisor called item 6 new; two shafts already ran it).
+**O18/O19 SETTLED same day: D38** throats sized on the COOLED design (Fly it returns to the Design view, gated; D15's
+row and § 5's reduce restated); **D39** the vane law with cooling as two shafts ship it. Next: § 3(d) (how rung 93's
+*Cool the turbine* view maps onto this rung), then § 4's predictions.

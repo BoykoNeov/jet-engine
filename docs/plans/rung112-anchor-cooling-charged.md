@@ -20,7 +20,7 @@ memory still point at the right line.
 | D12 where the charge enters (O8.1) | **A NEW ENTRY POINT THE PAGE CALLS** (user, 2026-12-07, as recommended): `build_turbojet(…).run` stays rung 6 bit for bit — "for now; we may consider it in the main run afterwards" (a later step, not this rung) |
 | D13 which views (O8.2) | **EVERY OVER-LIMIT VIEW** (user, 2026-12-07, over my "one-shaft engine only") — the fan and afterburner designs and the two-shaft *Fly it* / slam too; their cooled code is part of this rung. Its reach (the rigs, the Burner view, the staging) is O9 |
 | D14 the switch (O8.3) | **"charge the turbine cooling air", ON by default on the page** (user, 2026-12-07, as recommended); off = today's page, bit for bit |
-| D15 off-design shares (O8.4) | **RE-SET AT EVERY POINT** (user, 2026-12-07, over my "frozen at design") — each steady point and each instant of a slam takes the air that holds its metal at the limit (rung 93's framing A, applied off design); zero air below the limit, so a cold point is today's uncooled point |
+| D15 off-design shares (O8.4) | **RE-SET AT EVERY POINT** (user, 2026-12-07, over my "frozen at design") — each steady point and each instant of a slam takes the air that holds its metal at the limit (rung 93's framing A, applied off design); zero air below the limit, so a cold point is today's uncooled point — **restated by D38:** it runs today's uncooled equations on the cooled design's throats, so it is today's point only when the design itself needs no air |
 | D16 the rig views (O9.i) | **CHARGE THEM TOO** (user, 2026-12-07, over my "leave the rigs") — *Controls* and *Size the blades*; every fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`) gains it |
 | D17 the Burner view's nozzle reading (O9.ii) | **THE COOLED ENGINE** (user, 2026-12-07, as recommended) — with the switch on, rung 14's bracket reads the cooled station 9 (the diluted gas) |
 | D18 mixing on the equilibrium gas (O9.iii) | **RE-EQUILIBRATE AT EACH MIXER** (user, 2026-12-07, over my "frozen blend") — the chemistry re-balances at each mixer outlet, then is frozen downstream as today; on the reacting gas the two coincide (lean complete products blend linearly in `f`) |
@@ -43,6 +43,8 @@ memory still point at the right line.
 | D35 a tap that would blow back (O16) | **SWITCH TO COMPRESSOR-EXIT AIR** (user, 2026-12-08, as recommended) — E3's fallback (NASA CR-168069 p. 58): at any point, a later vane whose tap's spare pressure falls **below 2 %** (D32's own margin; user, as recommended over "below 0 %") is fed from the compressor exit instead (coolant `Tt3`, no work saved). Decided at every steady point and every slam instant, like D15's shares; never at the design point (the tap is placed with ≥ 2 % there). In D20's fixed-at-design mode the shares stay frozen and only the coolant switches, so the metal reading rises. **Cost, accepted:** a step on the *Fly it* throttle and inside slams where the feed switches, about 0.1 % of thrust (O15's step figure) — a new kind of step, beside D31's design-knob steps. The default engine never switches on the probe's grid (+13 % worst) |
 | D36 which gas places the taps (O17) | **THE DESIGN'S OWN GAS** (user, 2026-12-08, as recommended) — the taps (and rung 85's stage count, D34) are placed once on the design's own gas, the Engine view's; *Fly it* and the slams reuse that placement, so the drawing always matches the engine flown. Cost: one design run on that gas per *Fly it* call |
 | D37 the valve at its switch point (a side note on D35) | **A GAP IN SLAMS, A CLOSED-VALVE RULE FOR STEADY POINTS** (user, 2026-12-08, as recommended over a gap knob, no gap, or a gradual valve). Why it is needed: switching to exit air adds compressor work, the spool settles slightly slower, `π_c` falls and the tap's margin RISES back over 2 % — so a stateless switch has a thin zone with no self-consistent state (hand estimate: a few hundredths of a point of margin, a couple of kelvin of throttle; to be MEASURED in § 4), the trap of rungs 83–84. **Rule:** in a slam the valve is a STATE — it opens when the tap's margin (read in the instant's own state) falls below 2 % and closes only when it rises above **2.5 %** (my choice, unsourced; E3 gives no gap). A steady point has no history: it is decided as if arriving from design (valve closed there): open only if the margin read with the tap feeding is below 2 %. If the steady balance then does not exist (the balance residual jumps across zero at the switch), the page says so in words ("the valve sits at its switch point") rather than report the switch speed as a balance. In a slam's settle phase inside that zone the valve may cycle ("hunting"), as a real one would; shown, not hidden |
+| D38 which design sizes the throats (O18) | **THE COOLED DESIGN** (user, 2026-12-08, as recommended) — with the switch on, `A4` is sized on the cooled design's burner gas and `A8` on its nozzle gas (an unchoked design at its actual exit, rung 110's rule), so *Fly it* at the design flight and throttle returns to the Design view (gated). Both D20 modes fly these throats; the *Cool the turbine* view keeps its own sizing. Cost, accepted: a cold point is today's uncooled equations on the cooled design's throats (D15's row restated) |
+| D39 the vane law with cooling (O19) | **AS TWO SHAFTS** (user, 2026-12-08, as recommended) — rung 105's law reads the turbine's expansion on the burner gas and does not see the vane air between its rows, as `cooled_a4_trial` already ships on two shafts; no shortcut while any share is active |
 
 ## 0. What it adds, in one paragraph
 
@@ -412,7 +414,9 @@ Unblocked 2026-12-08 (O16 → D35, O17 → D36). D35's switch step on the thrott
 ## 5. Reduce
 
 The switch OFF ⇒ today's page, bit for bit, at every knob (D14). Below the metal limit the shares are zero and every
-body dispatches to its uncooled path, bit for bit. On the perfect gas the mixers are rung 91's. `build_turbojet(…).run`
+body dispatches to its uncooled path, bit for bit — on the throats D38 sizes, so a cold point is TODAY'S point only when
+the design itself needs no air (design `Tt4` below ≈ 997 K on the Design view); § 3.5's return-to-design gate stands
+beside it. On the perfect gas the mixers are rung 91's. `build_turbojet(…).run`
 is never touched (D12), so the CLI golden, every oracle, the fingerprint, every per-rung test and the charts data stay.
 
 ## 6. The page (sketch)
@@ -423,12 +427,12 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O18 — OPEN (2026-12-08, from § 3.5 (a); blocks § 4: every flown bar compares against it). Which design are the
-  throats sized on?** (A, recommended) the COOLED design the page shows. *Fly it* at the design throttle then returns
+- **O18 — SETTLED 2026-12-08 as D38 (the cooled design).** Was OPEN (from § 3.5 (a); blocked § 4). Which design are
+  the throats sized on? (A, recommended) the COOLED design the page shows. *Fly it* at the design throttle then returns
   to the Design view (rung 110's rule), but a cold point is no longer today's uncooled point (D15's row is restated).
   (B) the UNCOOLED design (rungs 91/93's convention). Cold points stay today's, but the flown engine at its design
   throttle sits off the Design view's point, which is the thing rung 110's rule forbids.
-- **O19 — OPEN (2026-12-08, from § 3.5 (f); does not block).** Rung 105's vane law with cooling on: (A, recommended)
+- **O19 — SETTLED 2026-12-08 as D39 (as two shafts).** Was OPEN (from § 3.5 (f)). Rung 105's vane law with cooling on: (A, recommended)
   carry over what two shafts already ship (the law reads the turbine's expansion and does not see the vane air between
   its rows); (B) refuse the combination in words, as a named seam.
 
