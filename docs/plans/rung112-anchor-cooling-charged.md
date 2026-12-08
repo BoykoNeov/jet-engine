@@ -103,6 +103,8 @@ NPSS off-design convention). Quotes and pages in § 7 O15.
   D25) — **DERIVED 2026-12-08, rewritten the same day per D27** (every stage cooled), below. Its later rows' coolant
   is D29 (a compressor tap), narrowed and placed by D30–D34 (O15 settled). O16 and O17 are settled as D35 (a tap
   that would blow back switches to compressor-exit air, below 2 %) and D36 (the design's own gas places the taps).
+- 3.5 The off-design pins (the bill's "§ 3(c)") — **DERIVED 2026-12-08**, below: every place that equates the gas
+  through `A4` with the gas through a later throat, each given its cooled form. Two items need the user (O18, O19).
 
 ### 3.1 The mixers on the real gases
 
@@ -285,13 +287,123 @@ still charged unless `k = 1`.
 - the switch off ⇒ today's page.
 
 **The bill this design brings (each stated now, measured or derived later):**
-- **The off-design pins (§ 3(c), next):** every stream joins after the first vane's throat, so rung 31's one-shaft
-  pin gains `(G + Σ_all ε)/G`: rung 91's factor with the total share. Derived with the predictions.
+- **The off-design pins:** DERIVED in § 3.5 (more than the one factor this line first named: the throats' sizing,
+  both nozzle branches, the face-air relation, the closure's order, the vane law, the other engines).
 - **The cost per pass:** up to `2n` mixers (each a one-dimensional root on the equilibrium gas) plus the `e_t` root,
   inside every matcher iteration and every slam instant, times the fixed point's passes. O9(v)'s per-instant cost
   scales with all of that; measure it on the first march built, before any bar relies on it.
 - **The page (§ 6):** `2n` shares and `2n` metal temperatures as readings, and the Engine view draws `2n` streams
   (user rule, memory `engine-changes-reach-cutaway`).
+
+### 3.5 The off-design pins (the bill's "§ 3(c)")
+
+**Derived 2026-12-08.** Every off-design solver on the page takes the engine's air from the first vane's throat `A4`
+and makes a LATER throat pass the same gas. Cooling air joins after `A4` (rung 91's rule), so every such equality
+gains a mass ratio. The places, each with its cooled form, are listed below. Notation per kg of compressor FACE air on
+one shaft, where `c = 0`: the burner gas is `G = (1 − Σε)(1 + f)`; the nozzle gas is `M_n = G + Σε = G·P` (§ 3.4's
+closed form, `P = Π_r(1 + w_r)`); the nozzle gas's fuel ratio is `f_n = (1 − Σε)·f` (all the face air is back in it).
+The page's one-shaft off-design paths all run through rung 34's `SpoolTransient` (`fly_solver`, `sandbox.rs:1384`).
+No page view calls rung 31's bare `match_point` on one shaft (grep), so the bare matcher gets no cooled form.
+
+**(a) Where the throats are sized — a DECISION (O18), not a derivation.** Today `OffDesignMatcher::with_hooks`
+(`matcher.rs:364–385`) captures `A4` and `A8` from the UNCOOLED design run, with `ṁ(1 + f)` through both. With the
+switch on, the Design view is the cooled point (D8, D14). If the throats stay uncooled, *Fly it* at the design flight
+and throttle does not return to the Design view's numbers. The rung-110 rule exists to forbid exactly that (user,
+2026-11-20, `matcher.rs:377`: "the engine flown at its own design point would not return to it"). Rungs 91/93 size
+uncooled and call it a concession, and the *Cool the turbine* view's fixed engine (framing B) is built on it.
+**Proposed:** with the switch on, `A4` is sized on the cooled design's burner gas, `A4 = ṁ_d·G_d·√Tt4/(pt4·MFP*(Tt4, f))`,
+and `A8` on its nozzle gas, `A8 = ṁ_d·M_n,d·√Tt9/(pt9·MFP*(Tt9, f_n,d))`. An unchoked design takes its `A8` at its
+actual exit (rung 110's rule, on `M_n,d`). Both of D20's modes fly the same throats (one design point). The *Cool the
+turbine* view keeps its own sizing (§ 3(d)'s business). **What it costs:** D15's row says "a cold point is today's
+uncooled point". Under this sizing that is no longer true. A point cold enough to need no air runs today's uncooled
+EQUATIONS, but on the cooled design's THROATS, so it is today's point only when the design itself needs no air (design
+`Tt4` below ≈ 997 K, § 7 O8 (c)). § 5's reduce is then restated: switch off ⇒ today's page; switch on, every share
+zero AT DESIGN ⇒ today's throats, and then a cold point is today's.
+**Gates it brings:** flown at its design flight and throttle, the cooled engine returns to the cooled design (`π_c`,
+`ṁ`, thrust, every share) to the solver's tolerance, on one gas. *Fly it* re-runs the design on its own gas, and that
+re-run is what it is compared against. With the switch off, the captured `A4`, `A8` and every flown number are bit for
+bit today's.
+
+**(b) The choked pin, rung 31's (★).** Through `A4` passes `ṁ·G`, through `A8` passes `ṁ·M_n`, so
+
+  `(pt5/pt4)·√(Tt4/Tt5) = A4·MFP*(Tt4, f) / (A8·π_n·MFP*(Tt5, f_n)) · P`  (★c)
+
+with `Tt5`, `pt5` the last mixer's outlet (§ 3.4's march) and `MFP*` on that mixer's outlet gas. On the equilibrium gas
+that gas is re-equilibrated there and then frozen (D18). On the thermally perfect gas it is the fixed products (rung 3's
+concession, § 3.1). At `P = 1`, `f_n = f` it is (★) exactly. `pt5/pt4` and `Tt5` are no longer one isentropic block:
+both come out of the march at given shares, `Tt4` and blade speed `U`. One unknown remains, the stage work `Δh_s`.
+**The search variable stays the overall ratio `y = pt5/pt4`.** The existing searches keep their range (0.05–0.9995),
+their marches and their measured walls. `Δh_s(y)` is an inner root on the march, monotone (more work, lower `y`), and
+`e_t`'s conversion (§ 3.4) is nested inside it. Whether to flatten that nesting is a cost question, measured on the
+first build. The bracket is asserted, never assumed. **Bounds rung 31 a second time:** "`τ_t` constant on the perfect
+gas" fails whenever a share moves. Under D15 shares move at every point; under D20 the coolant's temperature (`Tt3`, the
+taps) still moves the mixers. Rung 91 found the same on two shafts.
+
+**(c) Below choke, rung 33's (★★).** The residual becomes `ṁ·M_n − A8·ρ9·V9` (rung 33's `ṁ·(1+f)` was the same gas),
+at `p9 = p0` on the nozzle gas at `f_n`, with `ṁ` fixed by the closure (d). Rung 33's dispatch reads the COOLED station
+9 (`p9 > p0 + 1e−6` on the cooled exit). The marches of `try_turbine_subsonic` (`spool.rs:766`) keep `y` as their
+variable, as in (b).
+
+**(d) The face air in rung 34's closure — easy to miss.** `eval_m` (`spool.rs:636`) takes `ṁ_air = ṁ4/(1 + f)`. The
+vane choke now fixes the BURNER gas, so `ṁ_face = ṁ4/G`, `G = (1 − Σε)(1 + f)`. The tapped vane air (D29–D35) leaves
+partway along the compressor, but it entered at the face. The mass relation is therefore unchanged, and only the
+compressor POWER changes: `ṁ·[Δh_c − Σ_taps ε_vj·(h3 − h_tap,j)]`, where a tap switched to exit air (D35) drops its
+term. The map reads the face's corrected flow, unchanged. The rear stages' unloading by the extraction is not
+modelled: the map stays the whole machine at its face (NPSS's convention, O15). That is a concession, stated. The burner
+solve is per kg of burner air, so `try_solve_f(Tt3, pt4, Tt4)` is unchanged in form.
+
+**(e) The closure stops being independent of the turbine — the structural consequence.** Rung 34's closure at a speed
+(`try_close_compressor`, `spool.rs:643`: "branch-INDEPENDENT … closes `m` without knowing the expansion") needs only
+the face, the map and the vane choke. Under D15 it needs `G`, hence `Σε`, hence every row's need. Vane 1's need reads
+`Tt4` and `Tt3`, both known at a closure trial. Blade 1 and every later row read the march: on the choked branch the
+march needs only (★c), but below choke it needs the nozzle and so the absolute `ṁ`. **Order chosen: the shares are
+WRAPPED AROUND the closure at a given speed** (rung 93's framing-B order, one level down). Each pass runs:
+1. hold the shares;
+2. close `m` (turbine-free at fixed `G`, exactly today's closure with (d));
+3. solve the turbine by (★c) or (★★c);
+4. read the row temperatures, the taps from this closure's `π_c` and the valve (D35, D37);
+5. compute Gauntner's needs and the closed-form shares;
+6. repeat until `SHARE_TOL`.
+
+That unit, "a closure at a speed and `Tt4` (or fuel)", is what the steady speed search calls and what every slam
+instant calls; rung 35's fuel closure (`try_close_compressor_fuel`) is wrapped the same way. **Why around, not inside
+the root on `m`:** inside, each trial's residual would carry a fixed point's leftover. The root would then search a
+residual with noise in it, the trap of rungs 83–84. Around it, the root's residual is exact at fixed shares. Every
+pass starts from zero shares (rung 93's start). A point therefore never depends on what ran before (rung 105's
+"cleared at every instant" rule). Warm starts are an optimisation, allowed only once a gate shows the result
+start-independent to tolerance. "Branch-independent" now holds within a pass, and the closure's doc comment must say
+so. **The cost, in concrete form (O9 (v)):** a fixed point (rung 93: 8–40 passes on the fixed engine) around a root
+on `m`, a root on `y` and a root on `Δh_s` with `e_t` inside, `2n` mixers per march, inside every speed trial and every
+time step. Measured on the first march built, before any bar relies on it. D20's fixed-at-design mode has no fixed
+point: shares frozen, one pass, metals read. Only the valve state (D35/D37) still decides the coolant.
+
+**(f) Rung 105's vane law (a knob, off by default) — a precedent carried over (O19).** The law gives `A4`'s flow from
+the turbine's expansion through a vane row and a rotor row in series. Vane-1 air enters BETWEEN those rows. **On two
+shafts this already ships:** `cooled_a4_trial` (`turbine_cooling.rs:348–376`) reads the law at the HP turbine's own
+expansion on the station-4 gas, `a4_at(wg, π_HPT, Tt4, f, η_HPT)`. The vane air in the rotor row is not seen by the
+law, and a cooled turbine never takes the law's shortcut (rung 105 spec § 1). On one shaft, today's law reads the whole
+turbine's expansion as one "stage" (`a4_flow`, `spool.rs:530`). Carried over unchanged: the law reads `y` on the burner
+gas. Its inner root ("the nozzle passes this trial's gas") becomes "passes `ṁ4·P`" through the march, with no shortcut
+while any share is active. The alternative is to refuse the combination in words.
+
+**(g) The other engines (D13, D16), one line each.**
+- **Afterburner (rung 102).** Its device `π_t·π_AB·√(Tt4/Tt7) = A4·MFP4·(1+f7)/((1+f5)·A8·π_n·MFP7)`: the mass ratio
+  `(1+f7)/(1+f5)` becomes `M7/G`, where `M7 = M_n` plus the afterburner's fuel per kg of face air. The afterburner's
+  fuel solve runs on the diluted gas at `f_n` (more oxygen per kg). Unchoked: `ṁ·M7 = A8·ρ9·V9`. Its *match* sizing
+  applies the same rule to `M7`. Unlit, it is (★c) with the throat `A8·π_fh`. The dry throat is the cooled design's (O18).
+- **Flown turbofan (rungs 110/111) and the two-shaft rigs (*Controls*, *Size the blades*).** The HP turbine is one stage
+  (D21, D24), so its pins are rung 91's as written: `π_HPT·√(Tt4/Tt45) = A4·MFP4/(A45·MFP45)·(G+ε)/G`, and rung 104's
+  LP step with `A45·MFP(Tt45)` replaced by the law's `W45` (`try_cooled_pair`, `turbine_cooling.rs:247`). The core
+  nozzle passes `G·P` per kg of HP-compressor air; the bypass stream and its nozzle are untouched. Cited, not
+  re-derived. What is new there: the real gases (D9/D18; rung 91's code is perfect-gas only), the re-set shares (D15),
+  the HP blade air's spin-up at `U_H = U_H,d·ν_H` (D24), the throats per O18, and the fan (rung 91's matcher refuses
+  it today, `turbine_cooling.rs:733`). The LP turbine stays uncooled (D27).
+- **The spin-up moves no pin directly.** The pins are mass statements. It enters the shaft balance (§ 3.4) and heats
+  the blade air before each `B_j`, which moves `Tt5` and so `MFP*(Tt5)` through the march, and that is already in (★c).
+
+**Reduces this section adds (to § 5):** `P = 1` ⇒ (★c) = (★), (★★c) = (★★), `ṁ_face = ṁ4/(1+f)` — each by DISPATCH
+to the old body when every share is zero, counted, not by trusting the arithmetic. The switch off ⇒ the captured
+throats bit for bit. The return-to-design gate of (a).
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
@@ -310,6 +422,15 @@ one-shaft turbine of `n` stages, § 3.4); the Engine view draws the cooling air 
 each later vane's tap piped from its compressor stage (D31, D34) and the tap stage as a reading.
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
+
+- **O18 — OPEN (2026-12-08, from § 3.5 (a); blocks § 4: every flown bar compares against it). Which design are the
+  throats sized on?** (A, recommended) the COOLED design the page shows. *Fly it* at the design throttle then returns
+  to the Design view (rung 110's rule), but a cold point is no longer today's uncooled point (D15's row is restated).
+  (B) the UNCOOLED design (rungs 91/93's convention). Cold points stay today's, but the flown engine at its design
+  throttle sits off the Design view's point, which is the thing rung 110's rule forbids.
+- **O19 — OPEN (2026-12-08, from § 3.5 (f); does not block).** Rung 105's vane law with cooling on: (A, recommended)
+  carry over what two shafts already ship (the law reads the turbine's expansion and does not see the vane air between
+  its rows); (B) refuse the combination in words, as a named seam.
 
 - **O16 — SETTLED 2026-12-08 as D35 (switch to compressor-exit air below 2 %).** Was OPEN (measured; put to the user): a tap can BLOW BACKWARDS off design. Probe
   `scratch-archive/rung112/tap_margin.rs` (outputs `tap_*.txt` beside it). One-shaft *Fly it* (thermally-perfect
