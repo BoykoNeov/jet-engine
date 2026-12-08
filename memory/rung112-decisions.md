@@ -143,3 +143,9 @@ sibling engine (the advisor called item 6 new; two shafts already ran it).
 **O18/O19 SETTLED same day: D38** throats sized on the COOLED design (Fly it returns to the Design view, gated; D15's
 row and § 5's reduce restated); **D39** the vane law with cooling as two shafts ship it. Next: § 3(d) (how rung 93's
 *Cool the turbine* view maps onto this rung), then § 4's predictions.
+**2026-12-08 cont.: § 3.6 (the existing cooling/metal knobs, rungs 91/93/94/95) MAPPED; O20, O21 put to the user.**
+Three traps written: rung 94's cap / rung 95's metal leg are refused-before-evaluating in re-set mode (they'd chase a
+limit the air already holds — tolerance-decided); old saved requests with shares meet the default-ON switch; rung 93's
+crossing headline may be an artifact of its uncooled sizing (stake read from its archive: fixed needs 0.2–0.8 points
+less air at 1500 K) — registered for § 4, not claimed. Lesson: a new loop that holds a variable AT a threshold makes
+every existing limiter on that variable degenerate — list them and switch them off by rule.
