@@ -34,3 +34,8 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   Python, no dependencies: `py hand_estimates.py hand_estimates.txt`. E1 the default design, E2 the `Tt4` sweep and
   the technologies, E3 the stage count, E4 the spin-up, E5 re-set vs frozen (design-point slopes), E6/E11 the
   afterburner, E7 the taps, E8/E12 the turbofan, E9 the caps at 2400 K, E10 P1's sign over `π_c` × `Tt4` × flight.
+- `cellcheck.rs` → `cellcheck.txt` — anchor § 4 (the advisor's check before freezing the bars): does every prediction
+  cell RUN today, uncooled, on the page's own entry points (`sandbox::run`, `sandbox::fly`)? Existing code, no predicted
+  quantity read. Scratch crate `W:\temp\claude\rung112-cellcheck` (deleted after use), each cell under `catch_unwind`
+  (the page turns a model panic into words). 293 cells; the six refused are Fork B at 2100 K (the page's
+  burner-overreach words), left out of P1.

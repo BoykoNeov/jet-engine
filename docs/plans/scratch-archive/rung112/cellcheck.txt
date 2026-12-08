@@ -1,0 +1,7 @@
+PANIC P1 ForkB pi 5 Tt4 2100 stand false: Fork B absolute-enthalpy balance: Σ N h̄ react != Σ N h̄ prod + loss
+PANIC P1 ForkB pi 5 Tt4 2100 stand true: Fork B absolute-enthalpy balance: Σ N h̄ react != Σ N h̄ prod + loss
+PANIC P1 ForkB pi 10 Tt4 2100 stand false: Fork B absolute-enthalpy balance: Σ N h̄ react != Σ N h̄ prod + loss
+PANIC P1 ForkB pi 10 Tt4 2100 stand true: Fork B absolute-enthalpy balance: Σ N h̄ react != Σ N h̄ prod + loss
+PANIC P1 ForkB pi 20 Tt4 2100 stand false: Fork B absolute-enthalpy balance: Σ N h̄ react != Σ N h̄ prod + loss
+PANIC P1 ForkB pi 20 Tt4 2100 stand true: Fork B absolute-enthalpy balance: Σ N h̄ react != Σ N h̄ prod + loss
+cells 293, refused 6
