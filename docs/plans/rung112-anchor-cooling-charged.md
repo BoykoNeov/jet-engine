@@ -34,6 +34,7 @@ memory still point at the right line.
 | D26 the coolant temperature the metal sees | **GAUNTNER AS PUBLISHED** (user, 2026-12-08, as recommended) — the blade's coolant stays the extraction temperature (`Tt3`, rung 93's `TC`, the temperature his fit was made with); the rotor-frame heating of an unswirled coolant (≈ `U²/2cp`, 25–50 K at these speeds, rough) is NOT added, so nothing is counted twice. Stated in the spec's concessions |
 | D27 the later stages (O13) | **COOL EVERY STAGE AS NEEDED** (user, 2026-12-08, as recommended) — every row of every stage of the one-shaft turbine takes the air Gauntner says its metal needs (later rows: pattern factor 0.13, rung 93's rules), each stream rejoins after its own row, and each stage's blade air pays its own spin-up. § 3.4 is restructured from "cooled first stage + uncooled rest" to per-stage cooling. The two-shaft LP turbine stays uncooled — rung 93's existing concession, told to the user, not widened |
 | D28 the spin-up on *Cool the turbine* (O12) | **YES, CHARGE IT THERE TOO** (user, 2026-12-08, as recommended) — one rule on every view; that view's page numbers move (rungs 91/93's own tests and oracles do not) |
+| D29 the later rows' coolant (O14) | **A TAP PARTWAY ALONG THE COMPRESSOR** (user, 2026-12-08, over my "compressor exit") — stage 2 onward is cooled by colder, cheaper air taken from partway along the compressor; stage 1 keeps `Tt3` (D26). New physics, RESEARCH FIRST; what it reaches is O15 |
 
 ## 0. What it adds, in one paragraph
 
@@ -88,7 +89,7 @@ source is needed for the charge itself; D18's re-equilibration uses the equilibr
   engine — every *Controls* fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`).
 - 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22,
   D25) — **DERIVED 2026-12-08, rewritten the same day per D27** (every stage cooled), below. Its later rows' coolant
-  is O14 (OPEN).
+  is D29 (a compressor tap); its reach is O15 (OPEN).
 
 ### 3.1 The mixers on the real gases
 
@@ -178,11 +179,11 @@ efficiency).
 
 Rows 1 are rung 93's exactly. For the later rows: Gauntner gives 0.13 to "every other row" (rung 93 anchor G0), and
 the 0.92 relative-frame factor is read as applying to every rotor, not only the first (my reading; stated).
-**The coolant of the later rows is `Tt3`, D26 extended — a rule I would be choosing, OPEN as O14 (§ 7).** Its sign:
+**The coolant of the later rows: a TAP partway along the compressor (D29, the user over my `Tt3`); its reach is O15 (§ 7). Until O15 is settled, `Tt3` stands in below.** The `Tt3` version was D26 extended — a rule I would have been choosing. Its sign:
 real engines often feed the later stages from a tap partway along the compressor. That air is colder and costs less
 compressor work, so `Tt3` everywhere OVERCHARGES the later rows. They are now more than half the bill: the
 `later_rows` probe gave 5.1 % against stage 1's 4.8 % at 1500 K. That figure is a SIZING ESTIMATE (equal temperature
-drops, each blade fed the un-mixed stage inlet), never a bar. O14 blocks § 4, not this section.
+drops, each blade fed the un-mixed stage inlet), never a bar. O15 blocks § 4, not this section.
 
 **The shares at a point — closed form over all `2n` streams (exact).** Order the rows `V1, B1, V2, B2, …` and let
 `w_r` be each row's need (Gauntner inverted, `try_need`) over the gas entering it. With `A = 1 + f` and the customer
@@ -294,7 +295,16 @@ one-shaft turbine of `n` stages, § 3.4); the Engine view draws the cooling air 
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O14 — OPEN (2026-12-08, advisor check on the § 3.4 rewrite): where the LATER rows' cooling air comes from.**
+- **O15 — OPEN (2026-12-08, from D29): what the tap reaches — research first, then to the user.** (i) One tap for
+  every later stage, or one per stage; (ii) the tap-pressure rule — a continuous margin over the row's gas pressure,
+  or a whole compressor stage (rung 55's stage stack); (iii) the compressor split: the tapped air's temperature and the
+  work saved at design (the page's `η_c` or `e_c`), and off design, where the compressor is one map (rung 32): how
+  the tap's pressure follows the map; (iv) which engines: the one-shaft turbine only (the two-shaft HP turbine is one
+  stage, so all of its air stays `Tt3`; its LP turbine is uncooled); (v) the cost of the fixed point, now with the tap
+  pressure inside it. § 3.4's march and shares are unchanged in FORM: the later rows' coolant `Tt3` becomes `T_tap`
+  in Gauntner's need and in mixers `V_j`, `B_j` (`j ≥ 2`).
+- **O14 — SETTLED 2026-12-08 as D29 (a tap partway along the compressor).** Was OPEN (advisor check on the § 3.4
+  rewrite): where the LATER rows' cooling air comes from.
   D26 fixed the coolant at `Tt3` for Gauntner's first-stage rows. § 3.4 extends it to every row, and that extension
   is a rule chosen here, not one the user gave. Its sign: real multi-stage turbines often feed the later stages from a
   tap partway along the compressor. That air is colder (a lower need by Gauntner) and costs less compressor work, so
