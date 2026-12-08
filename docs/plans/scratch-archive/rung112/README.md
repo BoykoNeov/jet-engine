@@ -13,3 +13,7 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   correlation (Gauntner's 0.13 pattern factor for every row after the first stator)? Uncooled default engine,
   three stages of equal temperature drop, the page's default limits (full-coverage film, 1985, 10 000 h). Yes:
   stage 2 from about 1200 K, stage 3 from about 1300 K; at 1500 K they need more air than stage 1.
+- `onset_stages.rs` → `onset_stages.txt` — anchor § 3.4 (D27, every stage cooled): `onset_step.rs` again, with the
+  TWO-THIRDS place added (after one third / two thirds / all of the turbine's temperature drop, in that order per
+  `Tt4`) and the `Tt4`s where the later rows' air begins (1111–1350 K, from `later_rows.txt`). Every later onset's
+  step is under 0.02 K.
