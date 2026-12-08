@@ -17,3 +17,6 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   TWO-THIRDS place added (after one third / two thirds / all of the turbine's temperature drop, in that order per
   `Tt4`) and the `Tt4`s where the later rows' air begins (1111–1350 K, from `later_rows.txt`). Every later onset's
   step is under 0.02 K.
+- `e3_cooling_sources.txt` — anchor § 7 O15 (no script): excerpts, with page numbers, from NASA CR-168069 (the GE E3
+  core report) on where each turbine row's cooling air is taken from — the stage-2 VANES from a casing port at
+  compressor stage 7 of 10, the rotor (every BLADE row) from compressor-exit air, pressure-boosted for backflow margin.

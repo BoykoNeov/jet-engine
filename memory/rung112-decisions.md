@@ -99,3 +99,16 @@ too. D18's onset step measured negligible (0.001 K at the 1111 K onset). § 3.4 
 Next: rewrite § 3.4 per stage, then (c) the off-design pins, (d) the rung-93 mapping, then § 4. Lesson: a "realistic"
 choice (3 stages) can expose a simplification nearby (uncooled later stages) — run the model's own correlation on the
 new parts before building on them.
+**2026-12-08 cont.: § 3.4 REWRITTEN per D27** (commit 1143300): one cooled stage repeated; the 2n shares in closed
+form (`G = (1−c)A/(1+A(P−1))`, `P = Π(1+w_r)`, reduces to `shares_for`); the split follows the ACTIVE mixers (only
+vane 1 active = rung 91's path, a partly-cooled reduce gate). Later onsets measured (`onset_stages.*`): all < 0.02 K.
+**O14 → D29 (user, over my `Tt3`): a TAP partway along the compressor for stage 2 on; O15 OPEN (its reach — one tap or per stage, tap-pressure rule, the compressor split on/off design): RESEARCH FIRST, then ask.** Was: `Tt3` everywhere (overcharges) or an interstage tap
+(cheaper, new physics). Blocks § 4, not § 3(c)/(d). Lesson (advisor): extending a user's rule (D26) to parts it was
+never given for is a rule I invent — and a realism fix (D27, dearer) has an opposite-signed twin (the tap, cheaper).
+**2026-12-08 cont.: O15 RESEARCHED, put to the user** (anchor § 7 O15; excerpts `scratch-archive/rung112/e3_cooling_sources.txt`).
+NASA CR-168069 (GE E3 core) read first-hand: stage-2 VANES from compressor stage 7 of 10; every BLADE row from
+compressor-exit air (pressure-boosted for backflow margin); tap height set by "supply pressure exceed gas total
+pressure". Margin 1.5–2 % (one patent). Off design: NPSS/pyCycle hold the tap's fractions fixed (a convention).
+Asked: (a) later vanes only vs every later row (D29 literal); (b) continuous tap vs whole stage; (c) margin 2 %;
+(d) one tap per row. Lesson: research can NARROW a user's decision (D29 said every later row; the source taps only
+vanes) — put the narrowing to the user with the measured stake (vanes 54 % of the later air), never apply it silently.

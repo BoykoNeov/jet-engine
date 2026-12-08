@@ -79,6 +79,10 @@ source is needed for the charge itself; D18's re-equilibration uses the equilibr
   rapidly. High total efficiencies, therefore, are achievable with any of these diagram types for λ values greater than
   about 0.5." So the stage loading `Δh/U²` of an efficient stage lies in 1–2 — the value within it is NOT yet chosen.
 
+**For D29 / O15 (researched 2026-12-08):** NASA CR-168069 (the GE E3 core: which compressor stage cools which turbine
+row, and the tap-pressure rule), US patent 9 797 261 (the backflow margin), NASA pyCycle's compressor bleed port (the
+NPSS off-design convention). Quotes and pages in § 7 O15.
+
 ## 3. The physics to build (to DERIVE before code — headings only for now)
 
 - 3.1 The mixers on the real gases (D9, D18) — **DERIVED 2026-12-08**, below.
@@ -179,7 +183,7 @@ efficiency).
 
 Rows 1 are rung 93's exactly. For the later rows: Gauntner gives 0.13 to "every other row" (rung 93 anchor G0), and
 the 0.92 relative-frame factor is read as applying to every rotor, not only the first (my reading; stated).
-**The coolant of the later rows: a TAP partway along the compressor (D29, the user over my `Tt3`); its reach is O15 (§ 7). Until O15 is settled, `Tt3` stands in below.** The `Tt3` version was D26 extended — a rule I would have been choosing. Its sign:
+**The coolant of the later rows: a TAP partway along the compressor (D29, the user over my `Tt3`); its reach is O15 (§ 7 — researched; E3 taps only the later VANES, its blades take compressor-exit air). Until O15 is settled, `Tt3` stands in below.** The `Tt3` version was D26 extended — a rule I would have been choosing. Its sign:
 real engines often feed the later stages from a tap partway along the compressor. That air is colder and costs less
 compressor work, so `Tt3` everywhere OVERCHARGES the later rows. They are now more than half the bill: the
 `later_rows` probe gave 5.1 % against stage 1's 4.8 % at 1500 K. That figure is a SIZING ESTIMATE (equal temperature
@@ -295,14 +299,59 @@ one-shaft turbine of `n` stages, § 3.4); the Engine view draws the cooling air 
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O15 — OPEN (2026-12-08, from D29): what the tap reaches — research first, then to the user.** (i) One tap for
-  every later stage, or one per stage; (ii) the tap-pressure rule — a continuous margin over the row's gas pressure,
-  or a whole compressor stage (rung 55's stage stack); (iii) the compressor split: the tapped air's temperature and the
-  work saved at design (the page's `η_c` or `e_c`), and off design, where the compressor is one map (rung 32): how
-  the tap's pressure follows the map; (iv) which engines: the one-shaft turbine only (the two-shaft HP turbine is one
-  stage, so all of its air stays `Tt3`; its LP turbine is uncooled); (v) the cost of the fixed point, now with the tap
-  pressure inside it. § 3.4's march and shares are unchanged in FORM: the later rows' coolant `Tt3` becomes `T_tap`
-  in Gauntner's need and in mixers `V_j`, `B_j` (`j ≥ 2`).
+- **O15 — RESEARCHED 2026-12-08, PUT TO THE USER (from D29): what the tap reaches.** The questions were: (i) one tap
+  for every later stage, or one per stage; (ii) the tap-pressure rule — a continuous margin over the row's gas
+  pressure, or a whole compressor stage; (iii) the compressor split (the tapped air's temperature and work saved, at
+  design and off design on rung 32's one map); (iv) which engines; (v) the fixed point's cost. § 3.4's march and shares
+  are unchanged in FORM: a tapped row's coolant `Tt3` becomes `T_tap` in Gauntner's need and in its mixer.
+  **Sources (first-hand; excerpts with page numbers in `scratch-archive/rung112/e3_cooling_sources.txt`):**
+  - **NASA CR-168069** (GE, *Energy Efficient Engine Core Design and Performance Report*, 1982; a 10-stage, pressure
+    ratio 23 compressor, p. 14; a two-stage HP turbine, p. 40). "Cooling air for Stage 2 vanes is extracted from
+    Stage 7 of the high pressure compressor" (p. 48), a casing port at the stage-7 exit (p. 19). The ROTOR is not:
+    "Rotor cooling is extracted from the center of the gas flowpath in the combustor diffuser region" (p. 48, i.e.
+    compressor-exit air), an impeller "increases blade coolant air pressure in order to maintain sufficient backflow
+    margin" and a tube carries it to "the Stage 2 blades" (p. 40); "Compressor discharge air was used primarily for
+    cooling the HP turbine rotor and blades" (p. 135). Pretest flows (Fig. 52, % of core flow): stage 5 1.40, stage 7
+    3.40, compressor exit 7.79 (p. 135). **The tap's height was set by pressure:** "given the requirement that the
+    second-stage vane coolant supply pressure exceed gas total pressure, it would have been necessary to shift from
+    compressor seventh to eighth-stage cooling air extraction with a net increase in sfc", so the turbine's work split
+    was chosen as "the minimum consistent with seventh-stage extraction" (p. 36). Starting: compressor-exit air piped
+    in "to supplement the seventh-stage cooling air during starting, if required" (p. 58).
+  - **The margin:** US patent 9 797 261 (*Internal cooling of engine components*, background section) — backflow
+    margin = (feed pressure − gas pressure)/gas pressure, "typically in the range of from 1.5 … to about 2.0%". One
+    patent's background, not a design standard; patents generally (US 5 555 721, US 7 870 742) repeat E3's pattern:
+    mid-compressor air for the lower-pressure parts, compressor-exit air for the HP rotor.
+  - **The off-design convention:** NASA's open-source pyCycle (`pycycle/elements/compressor.py`, after NPSS): a bleed
+    port's total pressure and enthalpy are fixed fractions of the compressor's rise, `Pt = Pt_in + frac_P·(Pt_out −
+    Pt_in)`, `ht = ht_in + frac_work·(ht_out − ht_in)`, both plain inputs (nothing re-sets them off design), and the
+    bleed air pays only `frac_work` of the compressor work. The maintainer (issue 95): a design "used in the base line
+    elements for NPSS for a couple of decades". A CONVENTION, not physics.
+  **Measured from the archived probe (`later_rows.txt`, 1500 K, sizing estimate):** the later rows' 5.10 % splits into
+  later VANES 2.76 % (V2 1.60, V3 1.16) and later BLADES 2.35 % (B2 1.39, B3 0.96): the vanes are 54 % of it.
+  **What follows, for the user (asked 2026-12-08):**
+  - (a) **Which later rows take tapped air.** E3 taps only the later VANE; every blade row gets compressor-exit air
+    through the rotor. D29 as written taps every later row, which goes past the one engine sourced. Recommend: the
+    later vanes only (as E3) — the saving then reaches 54 % of the later-row air, not all of it.
+  - (b) **How high the tap sits.** Recommend: continuous, the lowest pressure that still flows — at design, tap
+    pressure = (1 + margin) × the inlet total pressure of the row it feeds (E3's rule, p. 36). A whole-stage rule needs
+    a compressor stage-count knob the one-shaft compressor does not have, and the tap would JUMP between stages as
+    knobs move: a step on the page, the thing § 3.1/§ 3.4's onset measurements ruled out elsewhere.
+  - (c) **The margin's default.** Recommend 2 % (the patent's upper end; pipe and inlet losses folded into it).
+  - (d) **One tap per later vane row, or one shared.** E3 has only one later vane row, so both go past the source.
+    Recommend one per row: the same rule, row by row, no new knob; at `n = 2` it equals one tap. One shared tap sized
+    for vane 2 overcharges vane 3.
+  **Forced or derivation choices (stated, not asked):** the tap is hardware — sized once at design, its place held
+  off design in both D15's and D20's modes (as § 3.4 holds the blade speed); the tapped air's temperature follows its
+  pressure through the compressor's polytropic `e_c` (the page's `η_c` converted per point, as on the turbine side), so
+  one number places the tap where NPSS keeps two (a simplification, stated); the tapped air pays only the work up to
+  the tap, so compressor power drops by `ε_tap·(h3 − h_tap)`. Engines (iv): the `n`-stage one-shaft turbine only; the
+  two-shaft HP turbine is one stage, its air stays `Tt3`. Cost (v): off design the tap pressure follows directly from
+  the compressor's inlet and exit pressures (no new loop); only the design point's fixed point gains one variable.
+  **Still to MEASURE before § 4, and asked only if it bites:** can the tap's pressure fall below its row's off design
+  on the page? While the turbine is choked its pressure ratios hold, and the tap's share of the exit pressure rises as
+  the compressor's ratio falls, so the margin may GROW at low power and shrink only below turbine choke. A probe over
+  the page's throttle and flight range comes first; E3's answer (compressor-exit air piped in, p. 58) is the
+  fallback to offer if it does.
 - **O14 — SETTLED 2026-12-08 as D29 (a tap partway along the compressor).** Was OPEN (advisor check on the § 3.4
   rewrite): where the LATER rows' cooling air comes from.
   D26 fixed the coolant at `Tt3` for Gauntner's first-stage rows. § 3.4 extends it to every row, and that extension

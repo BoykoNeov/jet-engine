@@ -1,0 +1,89 @@
+NASA CR-168069 (GE, Energy Efficient Engine Core Design and Performance Report, Dec 1982), NTRS 19900019243.
+Excerpts from the archive.org OCR text https://archive.org/stream/nasa_techdoc_19900019243/19900019243_djvu.txt
+(fetched 2026-12-08; page = the printed page footer that follows each passage). For rung 112 anchor O15.
+
+--- lines 5581,5585, p.19      
+Casing ports for customer bleed and compressor active clearance control 
+(ACC), used subsequently for low pressure (LP) turbine cooling and purge, were 
+provided at Stator 5 exit. Other casing ports for starting bleed and HP tur- 
+bine cooling air were located at the Stage 7 exit. While the IGV and the 
+first four stator vane rows are variable in the FPS design, the development 
+
+--- lines 6564,6571, p.36      
+height studies, but maintaining constant blade aerodynamic loading. The 
+results of this study indicated that an optimum distribution would exist at 
+approximately 48% to 50% energy extraction in the first stage. However, given 
+the requirement that the second-stage vane coolant supply pressure exceed gas 
+total pressure, it would have been necessary to shift from compressor seventh 
+to eighth-stage cooling air extraction with a net increase in sfc. Conse- 
+quently, the stage work distribution was selected at 56.5% in the first stage, 
+the minimum consistent with seventh-stage extraction. 
+
+--- lines 6745,6756, p.40      
+
+The HP turbine mechanical configuration shown in Figures 20 and 21 uti- 
+lizes a highly efficient two-stage design. The major features are as follows: 
+
+1. Inducer System - Reduces the temperature of available air for blade 
+cooling. 
+
+2. Impeller - Increases blade coolant air pressure in order to maintain 
+sufficient backflow margin between this air pressure and the hot 
+gas-path pressure. 
+
+3. Inner Tube - Separates the compressor rotor purge air from cooling 
+
+--- lines 7170,7184, p.48      
+The Stage 1 vane cooling air is extracted from the inner and outer com- 
+bustor liner cavities. The vanes are partially cooled by two impingement 
+inserts. In addition, film cooling is used around the leading edge and on 
+the pressure side of the vanes. Internal convection cooling is used for the 
+trailing edge portion of the airfoil, with the flow being ejected through 
+slots on the pressure side of the vane trailing edge. 
+
+Cooling air for Stage 2 vanes is extracted from Stage 7 of the high pres- 
+sure compressor. These vanes are cooled by single impingement inserts. Spent 
+impingement air convectively cools the vane trailing edges and is ejected 
+through slots on the pressure side of the vane trailing edge. 
+
+Rotor cooling is extracted from the center of the gas flowpath in the 
+combustor diffuser region. It is then accelerated tangentially through an 
+expander nozzle prior to entering the rotor. 
+
+--- lines 7556,7564, p.58      
+During starting, provisions are made for seventh-stage air to be bled 
+through four bleed valves. This is vented to the atmosphere in the core 
+engine and to the fan duct in the ICLS engine. This capability was removed 
+early in the test because it was not necessary. Also from the seventh stage, 
+air is piped to the HP turbine second stage for cooling. 
+
+Air is piped from the CDP manifold through on-off valves and check valves 
+to the HP turbine second stage to supplement the seventh-stage cooling air 
+during starting, if required. 
+
+--- lines 21411,21414, p.135      
+The compressor seventh-stage air was used for cooling the HP turbine sec- 
+ond-stage shroud cavity and vane and affected the HP turbine efficiency cal- 
+culation. Compressor discharge air was used primarily for cooling the HP tur- 
+bine rotor and blades and also the HP turbine efficiency calculation. 
+
+--- lines 21456,21466, p.135 (Fig. 52 pretest prediction, % W25)
+5th Stage 
+7th Stage 
+CDP 
+
+
+
+Percent W25 
+
+1.40 
+3.40 
+7.79 
+
+--- lines 5266,5267, p.14 (compressor)     
+10-stage unit designed to produce an operating line total pressure ratio 
+of 23 at a design corrected tip speed of 456 m/s (1495 ft/s). Because 
+
+--- lines 5303,5304, p.14
+At the conclusion of the AMAC study, a 10-stage, 23:1 pressure ratio 
+compressor was recommended for further development. This design incorporated 
