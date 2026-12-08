@@ -149,3 +149,7 @@ limit the air already holds — tolerance-decided); old saved requests with shar
 crossing headline may be an artifact of its uncooled sizing (stake read from its archive: fixed needs 0.2–0.8 points
 less air at 1500 K) — registered for § 4, not claimed. Lesson: a new loop that holds a variable AT a threshold makes
 every existing limiter on that variable degenerate — list them and switch them off by rule.
+**O20/O21 SETTLED same day: D40** a sizing switch on *Cool the turbine*'s Fixed framing (user over my "follow D38"),
+default cooled at design, rung 93's uncooled sizing one click away; **D41** charging wins over Controls' own shares
+(greyed + note; reachable with the switch off). § 3 is now complete (3.1, 3.4, 3.5, 3.6; 3.2/3.3 are headings over
+rung 93's fixed point and the engine list). Next: § 4's predictions.

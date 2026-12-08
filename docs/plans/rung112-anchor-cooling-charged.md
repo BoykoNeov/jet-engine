@@ -45,6 +45,8 @@ memory still point at the right line.
 | D37 the valve at its switch point (a side note on D35) | **A GAP IN SLAMS, A CLOSED-VALVE RULE FOR STEADY POINTS** (user, 2026-12-08, as recommended over a gap knob, no gap, or a gradual valve). Why it is needed: switching to exit air adds compressor work, the spool settles slightly slower, `π_c` falls and the tap's margin RISES back over 2 % — so a stateless switch has a thin zone with no self-consistent state (hand estimate: a few hundredths of a point of margin, a couple of kelvin of throttle; to be MEASURED in § 4), the trap of rungs 83–84. **Rule:** in a slam the valve is a STATE — it opens when the tap's margin (read in the instant's own state) falls below 2 % and closes only when it rises above **2.5 %** (my choice, unsourced; E3 gives no gap). A steady point has no history: it is decided as if arriving from design (valve closed there): open only if the margin read with the tap feeding is below 2 %. If the steady balance then does not exist (the balance residual jumps across zero at the switch), the page says so in words ("the valve sits at its switch point") rather than report the switch speed as a balance. In a slam's settle phase inside that zone the valve may cycle ("hunting"), as a real one would; shown, not hidden |
 | D38 which design sizes the throats (O18) | **THE COOLED DESIGN** (user, 2026-12-08, as recommended) — with the switch on, `A4` is sized on the cooled design's burner gas and `A8` on its nozzle gas (an unchoked design at its actual exit, rung 110's rule), so *Fly it* at the design flight and throttle returns to the Design view (gated). Both D20 modes fly these throats; the *Cool the turbine* view keeps its own sizing. Cost, accepted: a cold point is today's uncooled equations on the cooled design's throats (D15's row restated) |
 | D39 the vane law with cooling (O19) | **AS TWO SHAFTS** (user, 2026-12-08, as recommended) — rung 105's law reads the turbine's expansion on the burner gas and does not see the vane air between its rows, as `cooled_a4_trial` already ships on two shafts; no shortcut while any share is active |
+| D40 *Cool the turbine*'s sizing (O20) | **A SIZING SWITCH** (user, 2026-12-08, over my "follow D38") — "throats sized: cooled at design / uncooled (rung 93)" on the *Fixed* framing (its limited shares, its knob form and its bare columns); **default cooled at design**, so by default the *Fixed* engine is the *Controls* engine (D38) and rung 93's published result stays one click away. *Fresh* is unaffected. Reduce: uncooled sizing with `k = 1` ⇒ rung 93's view bit for bit. Experiment 19's numbers move (default sizing and the spin-up) |
+| D41 *Controls*' own shares (O21) | **CHARGING WINS** (user, 2026-12-08, as recommended) — with the switch on, the vane/blade share knobs are greyed and ignored, with a note ("set by the metal while the cooling air is charged; turn charging off to set your own"); your own shares stay reachable with the switch off (today's rung-91 page). An old saved request with shares and no switch key runs charged: valid, not refused, its numbers moved. Experiment 19's closing sentence is rewritten to say so |
 
 ## 0. What it adds, in one paragraph
 
@@ -421,7 +423,7 @@ charge **off** (D14), charge **on, re-set** (D15, the default), and charge **on,
 
 | knob | off | on, re-set | on, fixed at design |
 |---|---|---|---|
-| `cool_vane` / `cool_blade` (rung 91, default 0) | today's | **superseded**: the shares come from the metal (O21) | **superseded**: the design's limited shares, frozen (O21) |
+| `cool_vane` / `cool_blade` (rung 91, default 0) | today's | **superseded** (D41): greyed, with a note; the shares come from the metal | **superseded** (D41): the design's limited shares, frozen |
 | `metal_on` + technology / year / life (rung 93, off) | today's: a reading | the three knobs SET the limit the shares hold; the metal is shown and sits at its limits | the three knobs size the design's shares; the metal is a reading and can exceed its limit |
 | `hold_cap` (rung 94) | today's (already refused in words without cooling) | **refused in words, never evaluated** (trap 1 below) | live, as rung 94 |
 | the governed metal leg (rung 95: `govern` + `hold_cap`) | today's | **refused in words, never evaluated** | live, as rung 95 |
@@ -452,7 +454,7 @@ switch**. Its "bare" columns (the same engine uncooled at the same `Tt4`) play t
 
 | part | under rung 112 |
 |---|---|
-| *Fixed* framing ("this engine, run hotter": the *Controls* engine) | its throats: **O20** |
+| *Fixed* framing ("this engine, run hotter": the *Controls* engine) | its throats: **D40** — a sizing switch, cooled at design (the *Controls* engine, D38) by default, or uncooled as rung 93 |
 | *Fixed*, the limited shares at each `Tt4` (`FixedEngine::try_limited`) | IS D15 on fixed throats; unchanged in form, plus the spin-up |
 | *Fresh* framing (`try_limited_design`) | IS § 3.4 at `n = 1` on two shafts (the HP turbine one stage) plus the spin-up: a cooled design at each `Tt4`, sized on itself (D38's rule, trivially) |
 | the knob form (your shares → the hottest `Tt4` the metal allows) | IS D20's frozen mode with YOUR shares in place of the design's; plus the spin-up |
@@ -481,7 +483,7 @@ so they move with O20 and with the spin-up).
 
 ## 4. PREDICTIONS — TO BE WRITTEN before any code (the next step), bars frozen when written
 
-**Registered to be written here (from § 3.6):** the *Cool the turbine* crossings per technology under O20's answer
+**Registered to be written here (from § 3.6):** the *Cool the turbine* crossings per technology on D40's default (cooled) sizing, beside rung 93's on the uncooled one
 (trap 3); the *Controls* default slam's peak shares against `SHARE_MAX`/`TOTAL_MAX` under re-set; trap 1's
 refuse-before-evaluating gate.
 
@@ -503,14 +505,14 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O20 — OPEN (2026-12-08, from § 3.6; blocks the *Cool the turbine* bars in § 4).** What sizes that view's *Fixed*
+- **O20 — SETTLED 2026-12-08 as D40 (a sizing switch, default cooled).** Was OPEN (from § 3.6). What sizes that view's *Fixed*
   engine? The view says it is "this engine, run hotter", i.e. the *Controls* engine, which D38 now sizes on the cooled
   1500 K design. (A, recommended) follow D38: the *Fixed* engine stays the *Controls* engine; at 1500 K *Fixed* and
   *Fresh* coincide, and rung 93's crossings move to wherever they move (measured in § 4); experiment 19's numbers
   move. (B) keep rung 93's uncooled sizing and say in words that this is no longer the *Controls* engine. (C) a
   sizing switch on the view (cooled at design / uncooled as rung 93), which keeps rung 93's published result one
   click away; default cooled.
-- **O21 — OPEN (2026-12-08, from § 3.6; blocks the *Controls* bars in § 4).** *Controls*' own share knobs while
+- **O21 — SETTLED 2026-12-08 as D41 (charging wins).** Was OPEN (from § 3.6). *Controls*' own share knobs while
   charging is on, and old saved settings that carry them. (A, recommended) charging ON wins: the share knobs are greyed
   and ignored, with a note ("set by the metal while the cooling air is charged; turn charging off to set your own"), so
   your own shares stay reachable with the switch off (today's rung-91 page). An old saved request with shares and no
