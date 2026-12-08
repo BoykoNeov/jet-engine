@@ -175,3 +175,16 @@ to a far crossing (P5's convection flipped).
 all cooled, the Design view split the same way; D43 (O22) 1e−6 on the new paths only, *Cool the turbine* keeps
 1e−12. Next: derive D42 in § 3.3 (LP blade speed, taps on two compressors, source the J57's 1 HP + 2 LP), then
 re-estimate and re-freeze P7; then code.
+**2026-12-08 cont.: § 3.3 (D42) DERIVED** (commit b981ae4; hand route `scratch-archive/rung112/hand_two_shafts.*`).
+One balance per shaft (LP carries the fan's bypass work), blade speed per shaft, `η_HPT/η_LPT` from `split_rung109`
+on the UNCOOLED lumped design (forced), `n = 1` on two shafts refused in words, compressor counts per spool by rung 85
+(the Engine view then draws the same 5 compressor stages as 1 LP + 4 HP, switch on; my first re-typed formula said 1+3 — it lacked the chart slope l 0.7; the advisor had me check it against the real 5). J57 1 HP + 2 LP sourced
+(NASM J57-P-4, first-hand; its turbine uncooled; compressor split disputed, not used). Opening design: air 6.56 %
+vs one-shaft 8.24 % (HP stage does 85 % of the work). P7 re-estimated, bars PROPOSED. **O24 OPEN** (an LP-compressor
+stage qualifies for a tap in 232/2358 hand cells; recommend HP stages only on simplicity — E3 has one compressor, it sources nothing here) and **O25 OPEN** (rung 104's default-ON
+LP law with air joining between LP rows; recommend D39's blind convention). Asked the user — wait.
+Lesson (advisor): before asking where a rule's input comes from, RUN the rule over the range — it may answer itself,
+or show exactly where it doesn't (here: 232 cells, never at the default).
+Lesson (advisor, same step): a formula RE-TYPED from the code for a hand route must be checked against one value the
+page already shows before any number from it is quoted (the stage count missed the chart slope: 3 vs the real 5);
+and a source that never faced the choice (a one-compressor core) cannot support an option about two compressors.
