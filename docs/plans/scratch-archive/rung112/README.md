@@ -28,3 +28,9 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   `shares_for` copied), by setting the core's `cooling` field and re-reading the point — passes from zero and from the
   previous point, the passes to 1e−6 / 1e−9 / 1e−12, the peak shares against rung 91's caps. The slam ESTIMATE is the
   fixed-share march × the mean passes on the fixed-share trajectory (a proxy: the re-set march's own trajectory differs).
+- `hand_estimates.py` → `hand_estimates.txt` — anchor § 4: the HAND ESTIMATES behind the predictions, by an
+  independent route (the advisor's rule): a closed-form two-gas perfect-gas turbojet written from § 3.4/§ 3.5's
+  equations and Gauntner's published correlation, never calling the Rust model or reading the probes above. Plain
+  Python, no dependencies: `py hand_estimates.py hand_estimates.txt`. E1 the default design, E2 the `Tt4` sweep and
+  the technologies, E3 the stage count, E4 the spin-up, E5 re-set vs frozen (design-point slopes), E6/E11 the
+  afterburner, E7 the taps, E8/E12 the turbofan, E9 the caps at 2400 K, E10 P1's sign over `π_c` × `Tt4` × flight.

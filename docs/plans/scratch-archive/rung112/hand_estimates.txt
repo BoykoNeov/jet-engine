@@ -1,0 +1,98 @@
+limits vane 1227.8 K, blade 1172.2 K (1985, 10 000 h)
+
+E1 default design (1500 K, pi 10, cruise, film, n 3, psi 2, k 0.5, taps):
+  uncooled F/m 800.74 N.s/kg  TSFC 38.869 mg/N.s  Tt5 1259.7
+  charged  F/m 747.40  TSFC 38.213  Tt5 1177.2  total air 8.238 %  rows % [3.019, 1.68, 1.338, 1.069, 0.741, 0.578]  U 226.3 m/s  coolants [588.7, 588.7, 588.7, 588.7, 528.2, 588.7]
+  dF -6.66 %  dTSFC -1.69 %  dfuel -8.24 %
+
+E2 Tt4 sweep, design point (film; charged vs uncooled):
+  Tt4   air%    F_u     F_c    dF%    TSFC_u  TSFC_c  dTSFC%
+  1000   0.01   441.4   441.4  -0.01  35.498  35.498  +0.00  max row 0.0%
+  1100   0.42   524.8   522.8  -0.39  35.675  35.663  -0.03  max row 0.4%
+  1200   1.37   600.9   593.7  -1.20  36.271  36.208  -0.17  max row 1.0%
+  1300   3.19   671.5   653.3  -2.72  37.060  36.881  -0.48  max row 1.6%
+  1400   5.63   737.9   703.4  -4.68  37.942  37.560  -1.01  max row 2.3%
+  1500   8.24   800.7   747.4  -6.66  38.869  38.213  -1.69  max row 3.0%
+  1600  10.88   860.8   786.7  -8.61  39.815  38.828  -2.48  max row 3.8%
+  1700  13.50   918.4   821.9 -10.50  40.764  39.402  -3.34  max row 4.6%
+  1800  16.07   974.0   853.8 -12.34  41.709  39.934  -4.26  max row 5.4%
+  1900  18.58  1027.8   882.8 -14.11  42.645  40.428  -5.20  max row 6.3%
+  2000  21.01  1080.1   909.2 -15.82  43.568  40.885  -6.16  max row 7.2%
+  2100  23.36  1131.0   933.3 -17.48  44.477  41.308  -7.12  max row 8.1%
+  2200  25.62  1180.7   955.5 -19.07  45.371  41.700  -8.09  max row 9.0%
+  2300  27.80  1229.3   975.9 -20.61  46.250  42.064  -9.05  max row 9.9%
+  2400  29.89  1277.0   994.7 -22.10  47.114  42.402 -10.00  max row 10.9%
+  charged F/m largest on this grid at 2400 K
+  tech convection:1300:5.7%/-4.9 1500:13.8%/-11.3 1800:25.1%/-19.8 2100:34.5%/-26.8 2400:42.2%/-32.6
+  tech coated:1300:4.5%/-3.9 1500:11.3%/-9.2 1800:21.1%/-16.5 2100:29.8%/-22.8 2400:37.1%/-28.1
+  tech film:1300:3.2%/-2.7 1500:8.2%/-6.7 1800:16.1%/-12.3 2100:23.4%/-17.5 2400:29.9%/-22.1
+  tech transpiration:1300:2.6%/-2.2 1500:6.9%/-5.5 1800:13.6%/-10.4 2100:20.1%/-14.9 2400:26.1%/-19.0
+
+E3 stage count (1500 K and 1800 K, film):
+  Tt4 1500 n 1: air 4.669 %  F 769.86 (-3.86 %)  TSFC 38.541 (-0.85 %)  U 390
+  Tt4 1500 n 2: air 6.515 %  F 758.68 (-5.25 %)  TSFC 38.351 (-1.33 %)  U 276
+  Tt4 1500 n 3: air 8.238 %  F 747.40 (-6.66 %)  TSFC 38.213 (-1.69 %)  U 226
+  Tt4 1500 n 4: air 9.684 %  F 738.24 (-7.81 %)  TSFC 38.078 (-2.04 %)  U 196
+  Tt4 1500 n 5: air 10.951 %  F 730.37 (-8.79 %)  TSFC 37.947 (-2.37 %)  U 176
+  Tt4 1800 n 1: air 8.502 %  F 910.35 (-6.54 %)  TSFC 40.832 (-2.10 %)  U 393
+  Tt4 1800 n 2: air 12.551 %  F 881.02 (-9.55 %)  TSFC 40.324 (-3.32 %)  U 279
+  Tt4 1800 n 3: air 16.069 %  F 853.83 (-12.34 %)  TSFC 39.934 (-4.26 %)  U 230
+  Tt4 1800 n 4: air 18.847 %  F 832.69 (-14.51 %)  TSFC 39.593 (-5.07 %)  U 200
+  Tt4 1800 n 5: air 21.325 %  F 812.73 (-16.56 %)  TSFC 39.327 (-5.71 %)  U 180
+
+E4 spin-up (1500 K, n 3): k and psi
+  psi 1.0 k 0.0: F 745.554  TSFC 38.3051  air 8.244 %  U 321  spin power 3414 J/kg (1.12 % of Wc)
+  psi 1.0 k 0.5: F 746.787  TSFC 38.2435  air 8.240 %  U 320  spin power 1697 J/kg (0.56 % of Wc)
+  psi 1.0 k 1.0: F 748.002  TSFC 38.1830  air 8.236 %  U 320  spin power 0 J/kg (0.00 % of Wc)
+  psi 2.0 k 0.0: F 746.787  TSFC 38.2435  air 8.240 %  U 227  spin power 1697 J/kg (0.56 % of Wc)
+  psi 2.0 k 0.5: F 747.397  TSFC 38.2131  air 8.238 %  U 226  spin power 846 J/kg (0.28 % of Wc)
+  psi 2.0 k 1.0: F 748.002  TSFC 38.1830  air 8.236 %  U 226  spin power 0 J/kg (0.00 % of Wc)
+  thrust cost of the spin-up (k 0 vs 1): 1.215 N.s/kg = -0.162 %
+  gross counterfactual (shaft debit, NO enthalpy to the air): -0.239 %; net/gross 0.680
+
+E5 re-set vs frozen-at-design shares at the design point of each Tt4 (borrowed slopes):
+  Tt4 1300: air re-set 3.19 % vs frozen 8.19 %; F re-set - frozen +29.83 N.s/kg (+4.79 %); TSFC +0.64 %; frozen metal max over limit -123.0 K
+  Tt4 1400: air re-set 5.63 % vs frozen 8.21 %; F re-set - frozen +16.52 N.s/kg (+2.40 %); TSFC +0.40 %; frozen metal max over limit -61.5 K
+  Tt4 1600: air re-set 10.88 % vs frozen 8.26 %; F re-set - frozen -18.42 N.s/kg (-2.29 %); TSFC -0.58 %; frozen metal max over limit +79.4 K
+  Tt4 1700: air re-set 13.50 % vs frozen 8.28 %; F re-set - frozen -38.41 N.s/kg (-4.46 %); TSFC -1.28 %; frozen metal max over limit +158.8 K
+  Tt4 1800: air re-set 16.07 % vs frozen 8.31 %; F re-set - frozen -59.74 N.s/kg (-6.54 %); TSFC -2.06 %; frozen metal max over limit +238.2 K
+
+E6 afterburner lit at Tt7 2000 K (1500 K core):
+  dry: dF -6.66 %  dTSFC -1.69 %
+  lit: dF -1.85 %  dTSFC +2.09 %  ratio lit/dry dF 0.278
+
+E7 the taps:
+  pi 10.0: coolants [588.7, 588.7, 588.7, 588.7, 528.2, 588.7]  F taps-off -> on +0.087 %  air 8.284 -> 8.238 %
+  pi 10.25: coolants [593.2, 593.2, 593.2, 593.2, 531.8, 593.2]  F taps-off -> on +0.087 %  air 8.299 -> 8.252 %
+  pi 12.25: coolants [626.2, 626.2, 626.2, 626.2, 558.2, 626.2]  F taps-off -> on +0.088 %  air 8.418 -> 8.370 %
+
+E8 the turbofan design (alpha 6, pi_f 1.6, one lumped 3-stage turbine), per kg of all air:
+  Tt4 1300: fan dF -3.01 %  dTSFC +0.52 %  air 2.51 %   | jet dF -2.72 %  dTSFC -0.48 %
+  Tt4 1500: fan dF -5.62 %  dTSFC -0.86 %  air 6.44 %   | jet dF -6.66 %  dTSFC -1.69 %
+  Tt4 1800: fan dF -10.18 %  dTSFC -4.13 %  air 13.90 %   | jet dF -12.34 %  dTSFC -4.26 %
+
+E9 the largest single row at 2400 K per technology (cap 25 %), total (cap 50 %):
+  convection: max row 21.8 %  total 42.2 %
+  coated: max row 16.3 %  total 37.1 %
+  film: max row 10.9 %  total 29.9 %
+  transpiration: max row 8.7 %  total 26.1 %
+
+E10 how far E1's TSFC sign holds (film, n 3): dTSFC % at pi x Tt4, cruise / standing
+  pi 5.0: 1100c:-0.06 1100s:-0.14 1300c:-0.64 1300s:-1.16 1500c:-1.82 1500s:-2.90 1800c:-4.10 1800s:-5.92 2100c:-6.60 2100s:-9.04
+  pi 10.0: 1100c:-0.03 1100s:-0.11 1300c:-0.48 1300s:-0.96 1500c:-1.69 1500s:-2.79 1800c:-4.26 1800s:-6.18 2100c:-7.12 2100s:-9.71
+  pi 20.0: 1100c:+0.03 1100s:-0.05 1300c:-0.27 1300s:-0.77 1500c:-1.46 1500s:-2.67 1800c:-4.28 1800s:-6.54 2100c:-7.67 2100s:-10.70
+
+E11 the afterburner's sign over Tt4 x Tt7 (lit dTSFC %, lit/dry dF ratio):
+  Tt4 1300 Tt7 1900: lit dTSFC +0.91  dF lit -0.83 dry -2.72  ratio 0.306
+  Tt4 1300 Tt7 2000: lit dTSFC +0.90  dF lit -0.83 dry -2.72  ratio 0.304
+  Tt4 1300 Tt7 2200: lit dTSFC +0.88  dF lit -0.81 dry -2.72  ratio 0.300
+  Tt4 1500 Tt7 1900: lit dTSFC +2.12  dF lit -1.86 dry -6.66  ratio 0.280
+  Tt4 1500 Tt7 2000: lit dTSFC +2.09  dF lit -1.85 dry -6.66  ratio 0.278
+  Tt4 1500 Tt7 2200: lit dTSFC +2.05  dF lit -1.83 dry -6.66  ratio 0.274
+  Tt4 1800 Tt7 1900: lit dTSFC +3.67  dF lit -3.00 dry -12.34  ratio 0.243
+  Tt4 1800 Tt7 2000: lit dTSFC +3.62  dF lit -2.98 dry -12.34  ratio 0.242
+  Tt4 1800 Tt7 2200: lit dTSFC +3.52  dF lit -2.95 dry -12.34  ratio 0.239
+
+E12 the turbofan's TSFC sign over Tt4 (alpha 6, pi_f 1.6) and alpha (1500 K):
+  1200:+1.03 1300:+0.52 1350:+0.27 1400:-0.05 1450:-0.43 1500:-0.86 1800:-4.13
+  a0.0:-1.69 a1.0:-1.79 a2.0:-1.85 a4.0:-1.56 a6.0:-0.86 a8.0:+0.96
