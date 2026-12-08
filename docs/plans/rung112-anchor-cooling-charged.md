@@ -3,8 +3,8 @@
 **Status: PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 exists. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
-**D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine, its bars PROPOSED and frozen once O24
-(may an LP-compressor stage feed a tap — the user asked for research first) is answered; O25 is settled as D44.**
+**D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
+stages only) and O25 (D44, the LP law kept) were settled. Next: code.**
 
 **Origin.** Rung 113 (real seconds, `docs/plans/rung113-anchor-real-seconds.md`) sizes the turbine blades for creep
 at a metal temperature. Its D7 cools the blade to Gauntner's 1985 limit with rungs 91/93's cooling air and CHARGES
@@ -51,6 +51,7 @@ memory still point at the right line.
 | D41 *Controls*' own shares (O21) | **CHARGING WINS** (user, 2026-12-08, as recommended) — with the switch on, the vane/blade share knobs are greyed and ignored, with a note ("set by the metal while the cooling air is charged; turn charging off to set your own"); your own shares stay reachable with the switch off (today's rung-91 page). An old saved request with shares and no switch key runs charged: valid, not refused, its numbers moved. Experiment 19's closing sentence is rewritten to say so |
 | D42 the turbine a two-shaft design cools (O23) | **COOL THE LP TURBINE TOO** (user, 2026-12-08, as recommended). Whenever the design flies two shafts (bypass above 0 or fan ratio above 1, the page's opening design included), the stage knob counts the WHOLE turbine: one HP stage plus `n − 1` LP stages (`n ≥ 2` there), every row cooled as needed, the later vanes tapped. The HP stage's work is the HP compressor's; the LP stages share the LP compressor's (and fan's) work equally. The Design view splits its turbine the same way, so *Fly it* returns to it (D38, rung 111's gate 11). It widens D27's "LP stays uncooled" on the page's flown engine only; the rig views keep rung 93's engine. **DERIVED in § 3.3 (2026-12-08)**: the LP blade speed from its own shaft, the taps on two compressors (O24), rung 104's LP law (O25); the J57's 1 + 2 turbine sourced (NASM J57-P-4) |
 | D43 the share tolerance on the page (O22) | **1e−6 ON THE NEW PATHS ONLY** (user, 2026-12-08, as recommended) — every re-set path this rung adds stops at 1e−6 (a ten-thousandth of a percent of the air; O9 (v): about half rung 93's passes); *Cool the turbine* keeps rung 93's `SHARE_TOL` 1e−12, so gate 6's reduce to rung 93 stays bit for bit |
+| D45 where the LP turbine's tapped air comes from (O24) | **HP-COMPRESSOR STAGES ONLY** (user, 2026-12-08, as recommended, after asking to research first) — D31's rule runs over the HP compressor's stage exits only; an LP-compressor stage is never named (asserted). Sourced: Pratt & Whitney's E3 (NASA CR-167973 pp. 166–167) takes every LP-turbine air stream from HP-compressor stages; its LP airfoils are uncooled (p. 114), so the source covers where the air comes from, not that LP vanes are cooled (D42's). Every compressor passes the same core air; cost on the hand route's 232 cells where an LP stage would qualify: median −0.04 % of thrust, worst −5.6 % |
 | D44 rung 104's LP law with air joining between the LP rows (O25) | **KEEP IT, STATED** (user, 2026-12-08, as recommended) — the law as it ships, reading the LP turbine's overall expansion on the gas entering it, blind to the air joining between its rows (D39's convention, now on a default-ON law). Exact at the design point and in D20's fixed mode; in re-set mode off by however much the ~2 % of core air joining between the LP rows moves with throttle — a concession in the spec. The capture is the cooled design's (D38) |
 
 ## 0. What it adds, in one paragraph
@@ -108,7 +109,7 @@ NPSS off-design convention). Quotes and pages in § 7 O15.
 - 3.3 Each engine (D13, D16): one shaft steady (Design, Engine, Burner's nozzle reading — D17) and flown (*Fly it*,
   slams); the turbofan (rung 109) and its flown two shafts (110/111); the afterburner (102); the rig views' two-shaft
   engine — every *Controls* fuel-limiter and airflow-lever cell that refuses cooling today (`refuse_cooling`).
-  **D42's split turbine DERIVED 2026-12-08**, below (after § 3.1). Two items need the user (O24, O25).
+  **D42's split turbine DERIVED 2026-12-08**, below (after § 3.1); O24, O25 settled as D45, D44.
 - 3.4 The one-shaft stage split (D21), the turbine blade speed (D23, D24) and the spin-up with its pre-swirl (D22,
   D25) — **DERIVED 2026-12-08, rewritten the same day per D27** (every stage cooled), below. Its later rows' coolant
   is D29 (a compressor tap), narrowed and placed by D30–D34 (O15 settled). O16 and O17 are settled as D35 (a tap
@@ -206,7 +207,7 @@ Rows, flows and the shares' closed form are § 3.4's, unchanged (`V1, B1, V2, B2
   LP: `Δh_L·Σ_{j≥2} R_j = P_LP/η_m,L + (1 − k)·U_L²·Σ_{j≥2} ε_bj`
 
 - `P_HPC = (h3 − h25) − Σ_taps on HP ε_vj·(h3 − h_tap,j)`; `P_LP = (h25 − h2) + α·(h13 − h2)` — **the LP shaft carries
-  the fan's bypass work** (rung 110's balance), and a tap on the LP compressor (O24) would subtract from both lines.
+  the fan's bypass work** (rung 110's balance); no tap sits on the LP compressor (D45), so `P_LP` carries none.
 - **Equal work per kg within the LP turbine** — § 3.4's argument per shaft: one LP shaft, one radius, one loading.
   The two shafts' stages do NOT share a work: the HP stage's is the HP compressor's.
 - **Blade speeds, each shaft its own (D23/D24 per shaft):** at design `U_H,d² = Δh_H,d/ψ`, `U_L,d² = Δh_L,d/ψ`; off
@@ -247,8 +248,10 @@ mixer, `Tt45 + S`, pattern factor 0.13.
   any difference stated on the page, not hidden). Hand estimate at the opening design (rung 85's formula re-typed in
   the hand route, checked: it gives the Engine view's real 5 on the one-shaft default): **1 LP + 4 HP stages — the same
   five stages, drawn as two compressors**, with the switch on.
-- **The rule (D31) over both compressors:** each later vane (vanes 2 … `n`, all on the LP turbine) takes the lowest
-  stage exit, in flow order (LP stages, then HP), whose design pressure is ≥ 1.02 × the vane's inlet total pressure.
+- **The rule (D31) over the HP compressor only (D45):** each later vane (vanes 2 … `n`, all on the LP turbine) takes
+  the lowest HP-compressor stage exit whose design pressure is ≥ 1.02 × the vane's inlet total pressure; an
+  LP-compressor stage is never named (asserted). So every compressor passes the same core air, and only the HP
+  compressor's power drops. (The analysis below, made before D45, ran the rule over both compressors.)
   **Off design a tap keeps its share of ITS OWN compressor's pressure rise** (the NPSS convention, O15, per
   compressor), its temperature by that compressor's polytropic `e_c`. D35's exit-air valve and D37's gap apply to
   every tap, each reading its own margin.
@@ -256,7 +259,7 @@ mixer, `Tt45 + S`, pattern factor 0.13.
   2–5 × `Tt4` 1300–2100 K, cells the page would refuse left out):** at the opening design and P7's turbofan (bypass 6,
   `π_f` 1.6, `π_c` 10) on HP stages; at the opening design vane 2 taps HP stage 3 of 4 (524 K) and vane 3 HP stage 2
   of 4 (460 K), against `Tt3` 589 K. **But in 232 of 2 358 cells an LP-compressor stage qualifies** — high fan ratios (2–4), or low `π_c` with high bypass
-  and 4–5 turbine stages. **That is O24.** Taking an LP stage makes the HP compressor pass less air than the LP one (a
+  and 4–5 turbine stages. **That was O24, settled as D45 (HP stages only).** Taking an LP stage makes the HP compressor pass less air than the LP one (a
   mass split between the compressors, which rung 42's interstage bleed ships on rung 39's matcher, not on rungs
   110/111's flown turbofan); restricting the rule to HP stages costs, on those cells, a median −0.04 % of thrust (worst
   −5.6 %, TSFC up to +5.7 %); every one of them still runs.
@@ -293,7 +296,7 @@ stage knob at 3 asks for; it costs almost nothing (the spin-up goes with `U²`).
 - *Fly it* returns to the split cooled design (gate 7), the design re-run on *Fly it*'s gas;
 - with the switch on, the Engine view draws `k_L + k_H` compressor stages and 1 + `(n − 1)` turbine stages on a
   two-shaft design; with it off, today's drawing bit for bit (gates 6 and 14);
-- the rule's outcome on O24's answer is asserted: if HP stages only, no tap ever names an LP stage.
+- no tap ever names an LP-compressor stage (D45), asserted at every placement.
 
 ### 3.4 The stages, the blade speed and the spin-up
 
@@ -689,7 +692,7 @@ window below is a factor 2–3 wide, and the content sits in the SIGNS.
 | P4 | **Re-set against fixed at design: the sign flips at the design throttle.** Flown at the design flight, the re-set thrust is ABOVE the fixed engine's below the design throttle and BELOW it above. TSFC goes the opposite way (P1's sign). In fixed mode the hottest row's metal exceeds its limit at every throttle above design by 40–160 K per 100 K over design. At 1600 K, re-set minus fixed thrust is −1 % to −5 % | *Fly it* on ONE shaft (fan ratio 1, thermally perfect, the design flight), throttle `Tt4` {1200, 1300, 1400, 1600, 1700, 1800}: 6 × 2 signs + 3 metal + 1 magnitude |
 | P5 | **Rung 93's crossings belong to its uncooled sizing.** On *Cool the turbine* with D40's default (cooled) sizing, *Fixed* and *Fresh* are one engine at 1500 K (a gate), so every technology's B − A passes through zero AT the design temperature (rung 93: 1624 / 1672 / 1875 K, none for convection up to 2200 K). The content is the DIRECTION, which differs by technology: (a) film and transpiration: B − A < 0 at 1300 and 1400 K, and > 0 at 1600 … 2200 K by 100; (b) **convection the other way round, locally:** B − A > 0 at 1400 K and < 0 at 1600 K (nothing claimed further out); (c) coated: no sign claimed (its local slope is flat), reported only. Each scored \|B − A\| ≥ 1e−5 of HP air. (d) On rung 93's uncooled sizing with `k` 0.5, every crossing sits within 25 K of rung 93's, and convection still has none up to 2200 K: the spin-up alone does not move them | flat map: (a) 2 × 9 = 18; (b) 2; (d) 4 |
 | P6 | **Lit, the sign flips: the charge RAISES the fuel bill.** With the afterburner lit, TSFC charged sits ABOVE TSFC uncooled at every cell. The lit thrust lost is under half the dry thrust lost at the same core | Design view with the afterburner, one shaft, {equilibrium, thermally perfect} × `Tt4` {1300, 1500, 1800} × `Tt7` {1900, 2000, 2200} = 18 × 2 parts |
-| P7 | **RE-ESTIMATED on D42's split turbine (§ 3.3); bars PROPOSED, frozen with O24/O25's answers** (no P7 cell taps an LP stage, and all are design points, so neither answer is expected to move them — checked on the hand route). Design view, two shafts, `π_c` 10, `n` 3. **(a) A fan can flip P1's sign at low temperature.** On the turbofan `α` 6, `π_f` 1.6 (rung 110's grid), TSFC charged sits ABOVE uncooled at 1200 K and BELOW at 1800 K, with the sign change between 1250 and 1650 K (probed by 50 K). At 1500 K the fan's TSFC saving is smaller than the opening design's (`α` 0, `π_f` 1.6, same core, two shafts). **(b) The opening design, the engine every visitor sees:** TSFC charged below uncooled by ≥ 0.1 % at 1300, 1500 and 1800 K; at 1500 K thrust falls by 2.1–13 %; and its total cooling air is BELOW the one-shaft design's (fan ratio 1, same `π_c`, `Tt4`, `n`) — the split turbine is the cheaper one to cool | {equilibrium, thermally perfect} × ((a) 2 signs + 1 bracket + 1 order; (b) 3 signs + 1 magnitude + 1 order) = 18 |
+| P7 | **RE-ESTIMATED on D42's split turbine (§ 3.3); bars FROZEN 2026-12-08 after D44/D45** (no P7 cell taps an LP stage on the hand route, and all are design points, so neither decision moved them). Design view, two shafts, `π_c` 10, `n` 3. **(a) A fan can flip P1's sign at low temperature.** On the turbofan `α` 6, `π_f` 1.6 (rung 110's grid), TSFC charged sits ABOVE uncooled at 1200 K and BELOW at 1800 K, with the sign change between 1250 and 1650 K (probed by 50 K). At 1500 K the fan's TSFC saving is smaller than the opening design's (`α` 0, `π_f` 1.6, same core, two shafts). **(b) The opening design, the engine every visitor sees:** TSFC charged below uncooled by ≥ 0.1 % at 1300, 1500 and 1800 K; at 1500 K thrust falls by 2.1–13 %; and its total cooling air is BELOW the one-shaft design's (fan ratio 1, same `π_c`, `Tt4`, `n`) — the split turbine is the cheaper one to cool | {equilibrium, thermally perfect} × ((a) 2 signs + 1 bracket + 1 order; (b) 3 signs + 1 magnitude + 1 order) = 18 |
 | P8 | **The exit-air valve (D35/D37) is a small step with a thin gap.** On the near-rule designs (`π_c` 10.25, 12.25, 19.5; design `Tt4` 1240 K), flown at 11, 15 and 20 km × Mach 0, 0.3, 0.6, with the throttle swept by 1 K: (a) thrust steps by ≤ 0.3 % where a vane's feed switches; (b) the steady no-balance zone, where one exists, is ≤ 10 K wide in throttle. All on ONE shaft (fan ratio 1). **Each switch is found by a 5 K scan, then bracketed and bisected to 0.01 K**, and the zone is measured there, so a zone narrower than the scan step cannot read as "none" | every switch found; (b) every zone found |
 | P9 | **What is new on the *Controls* slam.** Under re-set, the default fuel slam's peak total share moves from the 7.4–7.6 % measured on the shipped rig (O9 (v), D38's sizing absent, no spin-up) by −0.2 … +1.0 percentage points, and stays under `SHARE_MAX` and `TOTAL_MAX` | 4 map shapes |
 | P10 | **No hottest-is-best: charging leaves thrust rising with `Tt4`.** On the Design view, the charged specific thrust rises strictly with `Tt4` from 1100 to 2400 K by 100, for every technology, and no point is refused at a cap | Design view, one shaft, equilibrium × 4 technologies × 13 steps = 52 |
@@ -795,7 +798,7 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O24 — OPEN: RESEARCH FIRST (user, 2026-12-08, option C).** From § 3.3. May an LP-compressor stage feed an LP-turbine vane's tap?
+- **O24 — SETTLED 2026-12-08 as D45 (HP-compressor stages only), after the research the user asked for.** From § 3.3. May an LP-compressor stage feed an LP-turbine vane's tap?
   D31's rule ("the lowest stage exit with ≥ 2 % over the row's inlet") runs over both compressors in flow order, and
   on the hand route it picks an LP stage in 232 of 2 358 design cells: high fan ratios (2–4), or low `π_c` with high
   bypass and 4–5 turbine stages; never at the opening design or P7's turbofan (hand route, 2 358 cells). **Options:**

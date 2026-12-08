@@ -188,3 +188,8 @@ or show exactly where it doesn't (here: 232 cells, never at the default).
 Lesson (advisor, same step): a formula RE-TYPED from the code for a hand route must be checked against one value the
 page already shows before any number from it is quoted (the stage count missed the chart slope: 3 vs the real 5);
 and a source that never faced the choice (a one-compressor core) cannot support an option about two compressors.
+**Same day, ANSWERED:** D44 (O25) rung 104's LP law kept, blind to the air joining between LP rows, stated (exact in
+fixed mode; ~2 % of core air moves in re-set). D45 (O24) HP-compressor stages only — the user chose "research first";
+P&W E3 (NASA CR-167973 pp. 166–167, read off page images, PDF page = report page + 20) takes every LP-turbine air
+stream from HP-compressor stages (its LP airfoils uncooled, p. 114). P7 FROZEN (unchanged under D45: 0.0 difference
+on its cells). § 3 and § 4 complete — NEXT: CODE (rung 112's build).
