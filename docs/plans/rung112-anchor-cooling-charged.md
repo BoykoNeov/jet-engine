@@ -2,8 +2,8 @@
 
 **Status: PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
-exists. Two items wait on the user (§ 7): O22 (the share tolerance, which blocks P11, the cost) and O23 (the turbine
-a two-shaft design cools, which blocks P7).
+exists. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
+P7 waits on D42's derivation in § 3.3, then is re-estimated.
 
 **Origin.** Rung 113 (real seconds, `docs/plans/rung113-anchor-real-seconds.md`) sizes the turbine blades for creep
 at a metal temperature. Its D7 cools the blade to Gauntner's 1985 limit with rungs 91/93's cooling air and CHARGES
@@ -48,6 +48,8 @@ memory still point at the right line.
 | D39 the vane law with cooling (O19) | **AS TWO SHAFTS** (user, 2026-12-08, as recommended) — rung 105's law reads the turbine's expansion on the burner gas and does not see the vane air between its rows, as `cooled_a4_trial` already ships on two shafts; no shortcut while any share is active |
 | D40 *Cool the turbine*'s sizing (O20) | **A SIZING SWITCH** (user, 2026-12-08, over my "follow D38") — "throats sized: cooled at design / uncooled (rung 93)" on the *Fixed* framing (its limited shares, its knob form and its bare columns); **default cooled at design**, so by default the *Fixed* engine is the *Controls* engine (D38) and rung 93's published result stays one click away. *Fresh* is unaffected. Reduce: uncooled sizing with `k = 1` ⇒ rung 93's view bit for bit. Experiment 19's numbers move (default sizing and the spin-up) |
 | D41 *Controls*' own shares (O21) | **CHARGING WINS** (user, 2026-12-08, as recommended) — with the switch on, the vane/blade share knobs are greyed and ignored, with a note ("set by the metal while the cooling air is charged; turn charging off to set your own"); your own shares stay reachable with the switch off (today's rung-91 page). An old saved request with shares and no switch key runs charged: valid, not refused, its numbers moved. Experiment 19's closing sentence is rewritten to say so |
+| D42 the turbine a two-shaft design cools (O23) | **COOL THE LP TURBINE TOO** (user, 2026-12-08, as recommended). Whenever the design flies two shafts (bypass above 0 or fan ratio above 1, the page's opening design included), the stage knob counts the WHOLE turbine: one HP stage plus `n − 1` LP stages (`n ≥ 2` there), every row cooled as needed, the later vanes tapped. The HP stage's work is the HP compressor's; the LP stages share the LP compressor's (and fan's) work equally. The Design view splits its turbine the same way, so *Fly it* returns to it (D38, rung 111's gate 11). It widens D27's "LP stays uncooled" on the page's flown engine only; the rig views keep rung 93's engine. To derive in § 3.3 before P7 is re-estimated: the LP blade speed from its own shaft, the taps on two compressors; to source: a real engine of this shape (the J57) |
+| D43 the share tolerance on the page (O22) | **1e−6 ON THE NEW PATHS ONLY** (user, 2026-12-08, as recommended) — every re-set path this rung adds stops at 1e−6 (a ten-thousandth of a percent of the air; O9 (v): about half rung 93's passes); *Cool the turbine* keeps rung 93's `SHARE_TOL` 1e−12, so gate 6's reduce to rung 93 stays bit for bit |
 
 ## 0. What it adds, in one paragraph
 
@@ -312,7 +314,7 @@ closed form, `P = Π_r(1 + w_r)`); the nozzle gas's fuel ratio is `f_n = (1 − 
 The page's one-shaft off-design paths all run through rung 34's `SpoolTransient` (`fly_solver`, `sandbox.rs:1384`).
 **But a DEFAULT *Fly it* request is not one-shaft:** since rung 111, a design with a fan ratio above 1 (the page's
 opening design has 1.6 at bypass 0) flies TWO shafts (`sandbox_two_shaft::two_shafts`), and one shaft needs the fan
-ratio set to 1 (`FlySettings::one_shaft`). Which turbine such a design cools is O23 (§ 7).
+ratio set to 1 (`FlySettings::one_shaft`). Such a design cools one HP stage plus `n − 1` LP stages (D42).
 No page view calls rung 31's bare `match_point` on one shaft (grep), so the bare matcher gets no cooled form.
 
 **(a) Where the throats are sized — a DECISION (O18), not a derivation.** Today `OffDesignMatcher::with_hooks`
@@ -509,7 +511,7 @@ window below is a factor 2–3 wide, and the content sits in the SIGNS.
   mixer concession (§ 3.1).
 - **Every grid names its engine.** The one-shaft engine is reached with the fan ratio set to 1 (the Design view
   then runs `build_turbojet`, *Fly it* rung 34's spool). The page's opening design (fan ratio 1.6, bypass 0) flies
-  two shafts and waits on O23, so no claim but P7 (blocked) and P9 (the rig) uses it.
+  two shafts (D42's split turbine, still to derive), so no claim but P7 (blocked) and P9 (the rig) uses it.
 - **What a HIT cannot prove.** The hand route is independent of the code, but not of § 3's modelling choices (equal
   work per stage, the 0.92 factor on every rotor, Gauntner's correlation on every row, the tap rule). A HIT says the
   code agrees with the derivation, not that the derivation is right.
@@ -560,16 +562,16 @@ window below is a factor 2–3 wide, and the content sits in the SIGNS.
 | P4 | **Re-set against fixed at design: the sign flips at the design throttle.** Flown at the design flight, the re-set thrust is ABOVE the fixed engine's below the design throttle and BELOW it above. TSFC goes the opposite way (P1's sign). In fixed mode the hottest row's metal exceeds its limit at every throttle above design by 40–160 K per 100 K over design. At 1600 K, re-set minus fixed thrust is −1 % to −5 % | *Fly it* on ONE shaft (fan ratio 1, thermally perfect, the design flight), throttle `Tt4` {1200, 1300, 1400, 1600, 1700, 1800}: 6 × 2 signs + 3 metal + 1 magnitude |
 | P5 | **Rung 93's crossings belong to its uncooled sizing.** On *Cool the turbine* with D40's default (cooled) sizing, *Fixed* and *Fresh* are one engine at 1500 K (a gate), so every technology's B − A passes through zero AT the design temperature (rung 93: 1624 / 1672 / 1875 K, none for convection up to 2200 K). The content is the DIRECTION, which differs by technology: (a) film and transpiration: B − A < 0 at 1300 and 1400 K, and > 0 at 1600 … 2200 K by 100; (b) **convection the other way round, locally:** B − A > 0 at 1400 K and < 0 at 1600 K (nothing claimed further out); (c) coated: no sign claimed (its local slope is flat), reported only. Each scored \|B − A\| ≥ 1e−5 of HP air. (d) On rung 93's uncooled sizing with `k` 0.5, every crossing sits within 25 K of rung 93's, and convection still has none up to 2200 K: the spin-up alone does not move them | flat map: (a) 2 × 9 = 18; (b) 2; (d) 4 |
 | P6 | **Lit, the sign flips: the charge RAISES the fuel bill.** With the afterburner lit, TSFC charged sits ABOVE TSFC uncooled at every cell. The lit thrust lost is under half the dry thrust lost at the same core | Design view with the afterburner, one shaft, {equilibrium, thermally perfect} × `Tt4` {1300, 1500, 1800} × `Tt7` {1900, 2000, 2200} = 18 × 2 parts |
-| P7 | **BLOCKED on O23** (which turbine a two-shaft design cools; the bars below are for a lumped three-stage fan turbine and are re-estimated once O23 is settled). **A fan can flip P1's sign at low temperature.** On the turbofan design `α` 6, `π_f` 1.6 (rung 110's grid), TSFC charged sits ABOVE uncooled at 1200 K and BELOW at 1800 K, with the sign change between 1250 and 1650 K (probed by 50 K). At 1500 K the fan's TSFC saving is smaller than the turbojet's (`α` 0, same core) | {equilibrium, thermally perfect} × (2 signs + 1 bracket + 1 order) = 8 |
+| P7 | **BLOCKED on D42's derivation** (§ 3.3: one HP stage + `n − 1` LP stages, all cooled; the bars below are for a lumped three-stage fan turbine and are re-estimated, then re-frozen, before any code). **A fan can flip P1's sign at low temperature.** On the turbofan design `α` 6, `π_f` 1.6 (rung 110's grid), TSFC charged sits ABOVE uncooled at 1200 K and BELOW at 1800 K, with the sign change between 1250 and 1650 K (probed by 50 K). At 1500 K the fan's TSFC saving is smaller than the turbojet's (`α` 0, same core) | {equilibrium, thermally perfect} × (2 signs + 1 bracket + 1 order) = 8 |
 | P8 | **The exit-air valve (D35/D37) is a small step with a thin gap.** On the near-rule designs (`π_c` 10.25, 12.25, 19.5; design `Tt4` 1240 K), flown at 11, 15 and 20 km × Mach 0, 0.3, 0.6, with the throttle swept by 1 K: (a) thrust steps by ≤ 0.3 % where a vane's feed switches; (b) the steady no-balance zone, where one exists, is ≤ 10 K wide in throttle. All on ONE shaft (fan ratio 1). **Each switch is found by a 5 K scan, then bracketed and bisected to 0.01 K**, and the zone is measured there, so a zone narrower than the scan step cannot read as "none" | every switch found; (b) every zone found |
 | P9 | **What is new on the *Controls* slam.** Under re-set, the default fuel slam's peak total share moves from the 7.4–7.6 % measured on the shipped rig (O9 (v), D38's sizing absent, no spin-up) by −0.2 … +1.0 percentage points, and stays under `SHARE_MAX` and `TOTAL_MAX` | 4 map shapes |
 | P10 | **No hottest-is-best: charging leaves thrust rising with `Tt4`.** On the Design view, the charged specific thrust rises strictly with `Tt4` from 1100 to 2400 K by 100, for every technology, and no point is refused at a cap | Design view, one shaft, equilibrium × 4 technologies × 13 steps = 52 |
-| P11 | **The cost, per view (O9 (v)).** **BLOCKED on O22** (§ 7): the share tolerance on the page's path decides the bar. Registered: the re-set run against the same run with fixed shares, measured on the page's own path (WebAssembly in the browser, or native times a stated native-to-browser factor), one bar per view (Design, *Fly it* sweep, one-shaft slam, *Controls* slam) | after O22 |
+| P11 | **The cost, per view (O9 (v)), at D43's tolerance.** (a) On the *Controls* rig, the default fuel slam with the shares re-set at every instant to 1e−6 takes ≤ 8× the same slam with the shares fixed (O9 (v): 4.9 passes from a zero start at 1e−6, so about ×5 plus the solve's overhead), native; (b) the one-shaft views (Design, *Fly it* sweep, one-shaft slam) are MEASURED on the first one-shaft march built, on the page's own path (WebAssembly in the browser, or native times a stated native-to-browser factor), and put to the user before more is built on them — no bar frozen, as no estimate exists | (a) 4 map shapes; (b) reported |
 
 **Vacuity guards (asserted).**
 - P4 scores ≥ 1 cell on each side of the design throttle.
 - P5 (a) scores ≥ 1 cell below and above 1500 K for film and for transpiration; P5 (b) scores both convection cells.
-- P7: no guard until O23 re-estimates it.
+- P7: no guard until D42's derivation re-estimates it.
 - P8 (a) finds ≥ 1 switch on its grid, else VACUOUS. Its grid was chosen because the default design never switches
   (O16: +13 % worst).
 - P8 (b) is vacuous if no zone exists (reported, not a miss).
@@ -625,7 +627,7 @@ window below is a factor 2–3 wide, and the content sits in the SIGNS.
   is bought back with afterburner fuel, burnt at a low pressure, and the main burner's saving is spent there. Thrust
   sees only the lower turbine-exit pressure. Hand route: lit TSFC +0.9 … +3.7 % (dry −1.7 … −4.3 %); lit over dry
   thrust lost 0.24–0.31, against the bar 0.5.
-* **P7 (blocked on O23; the reasoning stays for the re-estimate).** On a turbofan the core jet is what is left after the fan is driven. A cooling bill comes out of that remainder
+* **P7 (blocked on D42's derivation; the reasoning stays for the re-estimate).** On a turbofan the core jet is what is left after the fan is driven. A cooling bill comes out of that remainder
   while the fan's thrust stays. At a low `Tt4` the remainder is small, so the thrust lost outweighs the fuel saved.
   Hand route (`α` 6): TSFC +1.03 % (1200 K), +0.27 (1350), −0.05 (1400), −0.86 (1500), −4.13 (1800), so the change of
   sign sits near 1400 K. Against `α`: −1.7 % (`α` 0) … −0.9 % (`α` 6) … +1.0 % (`α` 8) at 1500 K. **The likeliest miss
@@ -659,7 +661,7 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
 
 ## 7. OPEN and SETTLED items (moved from the joint anchor, 2026-12-07)
 
-- **O23 — OPEN 2026-12-08 (from § 4, the advisor's check; blocks P7, and § 3.3's two-shaft line).** Which turbine
+- **O23 — SETTLED 2026-12-08 as D42 (cool the LP turbine too).** Was OPEN (from § 4, the advisor's check; blocked P7 and § 3.3's two-shaft line). Which turbine
   does a design cool when the page flies it on TWO shafts? **The fact:** since rung 111, *Fly it* flies two shafts
   whenever the design has a bypass stream or a fan ratio above 1 (`sandbox_two_shaft::two_shafts`). The page's OPENING
   design has fan ratio 1.6 at bypass 0, so the default *Fly it* is the two-shaft engine. Its Design view, meanwhile,
@@ -686,7 +688,7 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
   - **(C) Keep the two structures and give up return-to-design on two-shaft requests**, stated in words. Not
     recommended: rung 110's rule exists to forbid exactly this.
 
-- **O22 — OPEN 2026-12-08 (from § 4 P11; blocks only the cost bar).** The share tolerance on the page's path. Rung
+- **O22 — SETTLED 2026-12-08 as D43 (1e−6 on the new paths only).** Was OPEN (from § 4 P11; blocked only the cost bar). The share tolerance on the page's path. Rung
   93's fixed point stops at `SHARE_TOL` = 1e−12 (`metal_temperature.rs:294`). O9 (v) measured that the passes are the
   TOLERANCE's: 1e−12 takes 9 a slam instant, 1e−6 takes 4.9, about half the cost. 1e−6 is a ten-thousandth of a
   percent of the air (memory `needless-precision`: set tolerances by physical meaning). But § 3.6 promises rung 93's
