@@ -1202,3 +1202,11 @@ tolerance it settles in 5–6 passes, and thrust sits within 1e−6 of the answe
 
 **Gates of § 4.1 still open, because they need a flown engine or the page:** 7, 10, 11, 14, the parts of 6 about the page
 switch, *Cool the turbine* and `P` = 1, and D37's refusal in 13.
+
+**The gate, and what is owed on the Windows machine.** Built in a Linux container without PowerShell, so every test
+program was run by hand, four at a time: 180 of 250 pass, `rung112` and every `sandbox*` program among them. The other
+70 (169 tests: mostly the bit-for-bit oracles, the seat matrices, `cli_golden`, `fingerprint`, `visuals`) fail THE SAME
+169 tests on the commit before this one (`2b118f5`), so they are this platform's, not this rung's. **Owed there:**
+`rust\sandbox-wasm\build.ps1` (the page's behaviour is untouched, but the new source moves 8 bytes of its compiled
+data, and a Linux build does not reproduce the committed page's bytes even from unchanged source), then
+`rust\test-all.ps1`, then commit the rebuilt page. The browser check was not run here.
