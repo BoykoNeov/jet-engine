@@ -50,7 +50,7 @@ pub const TAP_MARGIN: f64 = 0.02;
 pub const STAGES_MAX: usize = 6;
 /// Passes after which a tap may only move UP the compressor. Placing a tap on a whole stage is a step, and a step
 /// inside a fixed point can alternate for ever at its edge; moving up only always keeps the 2 % margin.
-const TAP_FREE_PASSES: usize = 12;
+pub(crate) const TAP_FREE_PASSES: usize = 12;
 
 /// The rung's knobs: what the metal allows, and the turbine it is cooling.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -224,7 +224,8 @@ impl CompressorStages {
 /// The gas path between components: the state, and on the equilibrium gas the mixture it is frozen at with the
 /// condition it was frozen at (what [`try_afterburn`] needs to start from).
 #[derive(Clone)]
-pub(crate) struct Stream { pub(crate) s: FlowState, comp: Option<Vec<(&'static str, f64)>>, frozen_at: FlowState }
+pub(crate) struct Stream { pub(crate) s: FlowState, comp: Option<Vec<(&'static str, f64)>>,
+                             pub(crate) frozen_at: FlowState }
 
 impl Stream {
     /// The burner's exit gas. On the equilibrium gas its mixture is frozen here, into `gas`.
@@ -320,8 +321,10 @@ fn equilibrium_join(
 pub struct StageGas { pub inlet: FlowState, pub after_vane: FlowState, pub after_rotor: FlowState, pub exit: FlowState }
 
 /// Stations 0–4 of the uncooled engine — fixed at a design point, whatever the turbine is cooled with.
-struct Front { s0: FlowState, v0: f64, s2: FlowState, s3: FlowState, s4: FlowState, mdot: f64, burner: Burner,
-               turbine: Turbine, nozzle: Nozzle, eta_m: f64 }
+pub(crate) struct Front {
+    pub(crate) s0: FlowState, pub(crate) v0: f64, pub(crate) s2: FlowState, pub(crate) s3: FlowState, pub(crate) s4: FlowState,
+    pub(crate) mdot: f64, pub(crate) burner: Burner, turbine: Turbine, pub(crate) nozzle: Nozzle, pub(crate) eta_m: f64,
+}
 
 struct March { gas: Gas, stages: Vec<StageGas>, end: Stream, path: Path, dh: f64, u2: f64, spin: f64, work_c: f64, p_in: Vec<f64> }
 
@@ -350,7 +353,7 @@ fn polytropic(gas: &Gas, inlet: &FlowState, turbine: &Turbine, dh: f64) -> f64 {
     }
 }
 
-fn front(gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fl: &FlightCondition, mdot: f64) -> (Front, Gas) {
+pub(crate) fn front(gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fl: &FlightCondition, mdot: f64) -> (Front, Gas) {
     let eng = build_turbojet(gas.clone(), pi_c, tt4, fl.p0, losses);
     let (s0, v0) = eng.freestream_or_static(fl, mdot);
     let (mut s, mut s2, mut s3) = (s0, s0, s0);

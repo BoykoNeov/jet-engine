@@ -1,8 +1,9 @@
 # Rung 112 anchor — THE COOLING AIR CHARGED (the page pays for its turbine cooling)
 
-**Status: PARTS 1 AND 2 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`, § 8) and that
-engine flown and slammed (`rust/src/charged_fly.rs`, § 9). P1, P2, P3, P6, P10 hold; P4 and P8 each hold in part. Not on
-the page yet; next is the user's word on the cost (§ 9, P11 (b)), then two shafts (§ 3.3).**
+**Status: PARTS 1 TO 3 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`, § 8) and that
+engine flown and slammed (`rust/src/charged_fly.rs`, § 9); then two shafts and the turbofan at the design point
+(`rust/src/charged_two.rs`, § 10). P1, P2, P3, P6, P7, P10 hold; P4 and P8 each hold in part. The user accepted § 9's cost
+(P11 (b)). Not on the page yet; next, two shafts flown.**
 **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
@@ -1279,3 +1280,23 @@ beside it), so several seconds in WebAssembly; its slams were not timed. The rea
 
 **Not built here:** the afterburner on the flown cooled engine, rung 105's vane law with cooling (refused in words; D39 stands),
 the T–s and station rebuild for the page.
+
+## 10. BUILT, part 3 — two shafts and the turbofan at the design point (2026-12-23)
+
+**Code:** `rust/src/charged_two.rs` (`try_two_shaft_design`): § 3.3 as derived — one HP stage on the HP compressor's work, `n − 1`
+equal LP stages on the LP compressor's and the fan's, part 1's march once per turbine, taps on the HP compressor only (D45).
+**Tests:** `rust/tests/rung112_two.rs` (7).
+
+**P7: 18 of 18.** Turbofan (bypass 6, `π_f` 1.6): TSFC +1.67 / −5.12 % at 1200 / 1800 K on the equilibrium gas (+1.52 / −4.67 %
+thermally perfect), the sign changing between 1350 and 1400 K on both. At 1500 K −1.20 % against the opening design's
+−1.91 % (−1.08 / −1.79). Opening design: TSFC −0.53 / −1.91 / −5.10 % at 1300 / 1500 / 1800 K; thrust −4.90 % at 1500 K; air 6.72 %
+against 8.42 % on one shaft. **In plain words: a fan makes cooling dearer.** The bill comes out of the core jet, which on a
+turbofan is what is left after the fan is driven, so below about 1375 K the thrust lost outweighs the fuel saved.
+
+**An independent route agrees.** § 3.3's hand route on this model's constants (`scratch-archive/rung112/hand_two_on_model_constants.py`),
+six designs: air within 2e−4 percentage points, both blade speeds to the printed hundredth, every tap on the same stage, thrust
+and TSFC within 8e−4 (it uses one polytropic efficiency for every rotor).
+
+**On this model's constants the opening design's vane 2 taps HP stage 2, not stage 3** as § 3.3's table has it on real-gas constants
+(vane inlet 4.433 `pt2` against stage 2's 4.554, just inside the 2 % rule). Three quarters of a percent decides it, so P8's
+switch points are near the page's opening design on two shafts, where one shaft had none.
