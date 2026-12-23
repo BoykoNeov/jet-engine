@@ -1,8 +1,9 @@
 # Rung 112 anchor — THE COOLING AIR CHARGED (the page pays for its turbine cooling)
 
-**Status: PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+**Status: PART 1 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2, P3, P6 and
+P10 scored: § 8. Not on the page yet; next is the one-shaft *Fly it* and slam (§ 3.5).** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
-exists. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
+existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
 stages only) and O25 (D44, the LP law kept) were settled. Next: code.**
 
@@ -1159,3 +1160,45 @@ each later vane's tap piped from its compressor stage (D31, D34) and the tap sta
      cooled ⇒ hollow.
   6. **Who pays.** P5 (`Tt4` 1500 K) is where the charge bites. P2 at `π_c` 6 sits just over the blade limit
      (1171–1179 K over `π_c` 4–6), so the sensitivity run would pay a tiny charge — stated now, before any run.
+
+## 8. BUILT, part 1 — the one-shaft design point (2026-12-23)
+
+**Code:** `rust/src/charged_cooling.rs` (`try_charged_design`), beside the shipped cycle: `build_turbojet(…).run` is
+untouched (D12) and no page view calls it yet. **Tests:** `rust/tests/rung112.rs` (17, half a second).
+
+**Scored on the frozen bars: 229 HIT of 229.**
+
+| | score | measured |
+|---|---|---|
+| P1 | 116 of 116 | default: thrust −6.03 %, TSFC −2.55 %, air 8.42 % of the compressor's |
+| P2 | 16 of 16 | equilibrium gas, 1500 K, 3 → 4 stages: charged over uncooled thrust 0.9397 → 0.9287 |
+| P3 | 9 of 9 | default, `k` 0.5 → 1: thrust +0.083 % |
+| P6 | 18 of 18, twice | equilibrium gas, 1800 K lit to 2200 K: TSFC +3.81 %; 1500 K lit to 1900 K: thrust −1.84 % lit, −6.03 % dry |
+| P10 | 52 of 52 | convection at 2400 K, the closest call, runs: 46.9 % of the air against the 50 % cap |
+
+**What the score does not say.** The bars were sized by a hand route that shares § 3's modelling choices (§ 4's "what
+a HIT cannot prove"). A full score says the code is the derivation, not that the derivation is an engine.
+
+**Checks beyond § 4.1.**
+- **The hand route on the model's own perfect-gas constants** (`scratch-archive/rung112/hand_on_model_constants.py`),
+  six designs: air equal to 0.0001 points, blade speed to 0.01 m/s, thrust within 0.015 %.
+- **The whole engine's energy** closes to 1e−6 of the fuel's heat on all five gases (120 designs). It is blind to the
+  stages, so it checks them: dropping the heat half of the spin-up opened it to 7e−4, and charging tapped air the full
+  compressor work opened it to 6e−5 (both tried, both caught).
+- **A census** of 5 328 designs (three gases, `π_c` 2–40, 1000–2400 K, 1–6 stages, two technologies): no crash. The 131
+  refusals are all an air cap, in words.
+
+**Decided in code, not in § 3.**
+- **A tap at its step.** Placing a tap on a whole compressor stage is a step inside the fixed point, which can alternate
+  between two stages for ever (rungs 83–84's trap). After 12 passes a tap may only move UP the compressor. That always
+  keeps D32's 2 %, but near a step the tap can sit one stage higher than the lowest that qualifies. Most passes seen: 21.
+- **Backflow is checked at the converged point only.** A trial pass can put a tap briefly under its row's pressure; the
+  first version refused there, on designs that settle.
+- **No stage exit 2 % above the row** (a very weak compressor): the row takes compressor-exit air.
+- **The stage knob runs 1 to 6** here (P2 needs 5).
+
+**Cost:** a default design takes 3.8 ms on the equilibrium gas and 0.01 ms on the perfect gas, native. At D43's
+tolerance it settles in 5–6 passes, and thrust sits within 1e−6 of the answer at a tolerance a million times finer.
+
+**Gates of § 4.1 still open, because they need a flown engine or the page:** 7, 10, 11, 14, the parts of 6 about the page
+switch, *Cool the turbine* and `P` = 1, and D37's refusal in 13.

@@ -39,3 +39,5 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   quantity read. Scratch crate `W:\temp\claude\rung112-cellcheck` (deleted after use), each cell under `catch_unwind`
   (the page turns a model panic into words). 293 cells; the six refused are Fork B at 2100 K (the page's
   burner-overreach words), left out of P1.
+- `hand_on_model_constants.py` — anchor § 8: `hand_estimates.py` run on the model's own perfect-gas constants, the
+  independent figures `rust/tests/rung112.rs` holds the code to. Run from this folder: `py hand_on_model_constants.py`.

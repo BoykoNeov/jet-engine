@@ -143,6 +143,7 @@ pub mod burner_hold;
 pub mod bleed;
 pub mod bleed_transient;
 pub mod combustor;
+pub mod charged_cooling;
 pub mod components;
 pub mod corrected_tables;
 pub mod mach_axis;

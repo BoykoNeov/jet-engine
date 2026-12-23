@@ -261,7 +261,7 @@ pub fn read(inp: &MetalInputs, lim: &MetalLimit) -> MetalReading {
 /// The two streams each row needs AT THIS POINT's temperatures, as shares of the HP compressor's
 /// air: with `w` the needed stream over each row's gas and `A = 1 + f`, the gas per HPC air is
 /// `G = (1 − ε₁ − ε₂)A`, so `ε₁ = w_v G` and `ε₂ = w_b (G + ε₁)` — linear, solved exactly.
-fn shares_for(w_v: f64, w_b: f64, f: f64) -> (f64, f64) {
+pub fn shares_for(w_v: f64, w_b: f64, f: f64) -> (f64, f64) {
     let a = 1.0 + f;
     let det = (1.0 + w_v * a) * (1.0 + w_b * a) - w_v * a * (w_b * a - w_b);
     (w_v * a / det, w_b * a * (1.0 + w_v) / det)
