@@ -1273,5 +1273,9 @@ not timed in a browser. "Off" is the model's own uncooled path.
 | default slam, temperature commanded | 287 | 1191 | 732 | 3100 | 1761 |
 | default slam, fuel metered | 306 | 1567 | 680 | 4000 | 1660 |
 
+On the full equilibrium gas a cooled *Fly it* point takes 1.0 to 2.1 s native against 0.2 s off (timed once, with a build running
+beside it), so several seconds in WebAssembly; its slams were not timed. The reacting gas stops at 2400 K with the charge on exactly as it does off
+(its burner goes rich from about 2340 K; the page already says so).
+
 **Not built here:** the afterburner on the flown cooled engine, rung 105's vane law with cooling (refused in words; D39 stands),
 the T–s and station rebuild for the page.
