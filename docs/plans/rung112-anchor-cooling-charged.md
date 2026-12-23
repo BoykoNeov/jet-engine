@@ -1,7 +1,9 @@
 # Rung 112 anchor — THE COOLING AIR CHARGED (the page pays for its turbine cooling)
 
-**Status: PART 1 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2, P3, P6 and
-P10 scored: § 8. Not on the page yet; next is the one-shaft *Fly it* and slam (§ 3.5).** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+**Status: PARTS 1 AND 2 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`, § 8) and that
+engine flown and slammed (`rust/src/charged_fly.rs`, § 9). P1, P2, P3, P6, P10 hold; P4 and P8 each hold in part. Not on
+the page yet; next is the user's word on the cost (§ 9, P11 (b)), then two shafts (§ 3.3).**
+**PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
@@ -1210,3 +1212,66 @@ program was run by hand, four at a time: 180 of 250 pass, `rung112` and every `s
 `rust\sandbox-wasm\build.ps1` (the page's behaviour is untouched, but the new source moves 8 bytes of its compiled
 data, and a Linux build does not reproduce the committed page's bytes even from unchanged source), then
 `rust\test-all.ps1`, then commit the rebuilt page. The browser check was not run here.
+
+## 9. BUILT, part 2 — the one-shaft engine flown and slammed (2026-12-23)
+
+**Code:** `rust/src/charged_fly.rs` (`ChargedEngine`): the cooled design's throats (D38), both air modes (D20), the exit-air
+valve (D35, D37), on rung 34's spool. No page view calls it yet. **Tests:** `rust/tests/rung112_fly.rs` (11).
+
+| | score | measured |
+|---|---|---|
+| P4 thrust sign | 6 of 6 | re-set over fixed: +16.6 % at 1200 K … −20.0 % at 1800 K |
+| P4 TSFC sign | **0 of 6** | −1.87 % at 1200 K, +0.20 % at 1600 K: the opposite of the claim at every throttle |
+| P4 fixed metal | 3 of 3 | 75 K over the limit per 100 K over design |
+| P4 size at 1600 K | **0 of 1** | −6.80 % against −1 to −5 % (−2.02 % per kg of air, the hand route's −2.3 %) |
+| P8 (a) step at a switch | **9 of 45** | −0.10 to −0.79 % of thrust against 0.3 % |
+| P8 (b) width of the gap | 45 of 45 | 0.6 to 3.7 K of throttle, at every switch |
+| P11 (b) cost | reported | below |
+
+**Why P4 and P8 (a) miss: on a flown engine the cooling air also sets the SHAFT SPEED.** The estimates came from design
+points, which hold the pressure ratio. Flown, more air for the metal means less gas through the first turbine wheels and
+a slower shaft, so the pressure ratio and the air flow fall. Taken one at a time as designs at 1600 K: the air alone changes TSFC by
+−1.01 % (P1's sign), the lower pressure ratio (11.22 → 10.35) by +1.24 %. The second wins at all six throttles. So
+**P1's "more air, less fuel per thrust" holds between designs, not between air settings on one flown engine.** (Cooled against
+uncooled on fixed hardware was not claimed and not measured.) The same for the valve: nearly all of each thrust step is lost
+air flow.
+
+**This corrects what D35 was accepted on.** The user took the switch at "about 0.1 % of thrust"; it is up to 0.8 %. The
+default design never switches on O16's grid, so it shows only on designs whose tap sits near the 2 % rule.
+
+**P8's reading.** "`π_c` 10.25, 12.25, 19.5; design `Tt4` 1240 K" is read as O16's list: four designs, three at 1500 K and one at
+`π_c` 10. The last one's nine changes are left out of the count: its vane 2 takes no air until 1135 K and then begins
+on exit air, so nothing switches (counted, they would be nine more HITs of (a)). Scan range 700–2400 K.
+
+**Checks beyond § 4.1.**
+- **A flown point is a design at its own pressure ratio.** Part 1's march finds the turbine's work from the shaft; the flown
+  engine finds it from the nozzle. Given the same pressure ratio, efficiencies, shares and wheel speed they give the same
+  thrust and TSFC to 1e−7, in both air modes, 1200–2000 K.
+- **Return to design (gate 7)** within 2e−5 on all five gases, unchoked designs included. **Gate 8** bit for bit, a slam
+  included. **Gate 11** within twice the share tolerance from zero, half, exact and double the air.
+- In the default slam, re-set air holds the metal at its limit through the fuel overshoot (peak 1698 K, 13.2 % of the air);
+  fixed air lets it run 177 K over (peak 1756 K).
+
+**Decided in code, not in § 3.**
+- **The search is on the stage work, not on `pt5/pt4`** (§ 3.5 (b)): the march is then explicit, one nested root fewer.
+- **One nozzle residual, choked or not,** so there is no hand-over between branches and rung 34's gap near Mach 1 cannot stop a
+  cooled point.
+- **The uncooled engine's speed starts the steady search.** Where the cooled engine cannot be evaluated there it is only a
+  lost guess; the first version refused such points and left single holes in the running line (a gate now).
+- **The valve is read once a step in a slam** and held through the step's four stages; the caps are checked at recorded instants.
+- **Time is still counted in the uncooled design's compressor power** (rung 34's `P_ref`), so a slam's clock is the same with
+  the charge on and off.
+
+**P11 (b), the cost — for the user before more is built.** Default design, thermally perfect gas, best of five, in ms.
+WebAssembly is this code compiled for the page and run in Node on the build container (`scratch-archive/rung112/fly_cost.rs`),
+not timed in a browser. "Off" is the model's own uncooled path.
+
+| | native off | native on | WebAssembly off | WebAssembly on | on, air fixed at design |
+|---|---|---|---|---|---|
+| one *Fly it* point | 5 | 37 (+4 sizing) | 25 | 183 | |
+| the running line, 17 points | 92 | 512 | 393 | 1455 | |
+| default slam, temperature commanded | 287 | 1191 | 732 | 3100 | 1761 |
+| default slam, fuel metered | 306 | 1567 | 680 | 4000 | 1660 |
+
+**Not built here:** the afterburner on the flown cooled engine, rung 105's vane law with cooling (refused in words; D39 stands),
+the T–s and station rebuild for the page.

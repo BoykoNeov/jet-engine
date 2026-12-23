@@ -41,3 +41,6 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   burner-overreach words), left out of P1.
 - `hand_on_model_constants.py` — anchor § 8: `hand_estimates.py` run on the model's own perfect-gas constants, the
   independent figures `rust/tests/rung112.rs` holds the code to. Run from this folder: `py hand_on_model_constants.py`.
+- `valve_scan.rs`, `valve_scan.txt` — anchor § 9, P8: every place a vane's feed switches (an example program: copy into
+  `rust/examples/`, run with the scan step in K, 5 for the archived output). `rust/tests/rung112_fly.rs` flies each switch again.
+- `fly_cost.rs` — anchor § 9, P11 (b): what was timed. It was compiled into a scratch copy of the model and its browser shell.

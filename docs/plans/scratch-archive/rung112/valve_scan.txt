@@ -1,0 +1,90 @@
+pi 10 design 1240 K, 11 km Mach 0: 340 points
+  switch at 1135.13, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0018 %
+pi 10 design 1240 K, 11 km Mach 0.3: 340 points
+  switch at 1135.57, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0019 %
+pi 10 design 1240 K, 11 km Mach 0.6: 340 points
+  switch at 1136.88, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0020 %
+pi 10 design 1240 K, 15 km Mach 0: 340 points
+  switch at 1135.11, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0018 %
+pi 10 design 1240 K, 15 km Mach 0.3: 340 points
+  switch at 1135.55, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0019 %
+pi 10 design 1240 K, 15 km Mach 0.6: 340 points
+  switch at 1136.87, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0020 %
+pi 10 design 1240 K, 20 km Mach 0: 340 points
+  switch at 1135.11, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0018 %
+pi 10 design 1240 K, 20 km Mach 0.3: 340 points
+  switch at 1135.55, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0019 %
+pi 10 design 1240 K, 20 km Mach 0.6: 340 points
+  switch at 1136.87, no zone, Run([false, false], [false, false]) -> Run([true, false], [false, false]), thrust step +0.0020 %
+pi 10.25 design 1500 K, 11 km Mach 0: 340 points
+  zone 1336.36..1336.98 width 0.62 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1065 %
+  zone 1531.46..1533.04 width 1.59 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4036 %
+pi 10.25 design 1500 K, 11 km Mach 0.3: 339 points
+  zone 1347.52..1348.26 width 0.74 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1213 %
+  zone 1538.72..1540.40 width 1.68 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4144 %
+pi 10.25 design 1500 K, 11 km Mach 0.6: 340 points
+  zone 1380.28..1381.39 width 1.10 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1690 %
+  zone 1560.49..1562.47 width 1.98 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4459 %
+pi 10.25 design 1500 K, 15 km Mach 0: 340 points
+  zone 1336.00..1336.62 width 0.63 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1047 %
+  zone 1531.23..1532.81 width 1.58 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4035 %
+pi 10.25 design 1500 K, 15 km Mach 0.3: 339 points
+  zone 1347.17..1347.90 width 0.73 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1212 %
+  zone 1538.49..1540.17 width 1.68 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4137 %
+pi 10.25 design 1500 K, 15 km Mach 0.6: 339 points
+  zone 1379.92..1381.02 width 1.10 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1688 %
+  zone 1560.24..1562.22 width 1.98 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4452 %
+pi 10.25 design 1500 K, 20 km Mach 0: 340 points
+  zone 1336.00..1336.62 width 0.63 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1047 %
+  zone 1531.23..1532.81 width 1.58 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4035 %
+pi 10.25 design 1500 K, 20 km Mach 0.3: 339 points
+  zone 1347.17..1347.90 width 0.73 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1212 %
+  zone 1538.49..1540.17 width 1.68 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4137 %
+pi 10.25 design 1500 K, 20 km Mach 0.6: 339 points
+  zone 1379.92..1381.02 width 1.10 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.1688 %
+  zone 1560.24..1562.22 width 1.98 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.4452 %
+pi 12.25 design 1500 K, 11 km Mach 0: 339 points
+  zone 1550.41..1552.77 width 2.36 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5218 %
+  zone 1728.04..1730.75 width 2.71 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7127 %
+pi 12.25 design 1500 K, 11 km Mach 0.3: 338 points
+  zone 1558.27..1560.80 width 2.53 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5393 %
+  zone 1732.65..1735.49 width 2.85 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7242 %
+pi 12.25 design 1500 K, 11 km Mach 0.6: 339 points
+  zone 1581.86..1584.92 width 3.06 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5950 %
+  zone 1746.83..1750.05 width 3.22 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7579 %
+pi 12.25 design 1500 K, 15 km Mach 0: 339 points
+  zone 1550.16..1552.53 width 2.37 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5200 %
+  zone 1727.89..1730.60 width 2.71 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7120 %
+pi 12.25 design 1500 K, 15 km Mach 0.3: 338 points
+  zone 1558.02..1560.54 width 2.53 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5381 %
+  zone 1732.50..1735.34 width 2.84 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7239 %
+pi 12.25 design 1500 K, 15 km Mach 0.6: 340 points
+  zone 1581.59..1584.65 width 3.06 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5943 %
+  zone 1746.67..1749.88 width 3.21 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7575 %
+pi 12.25 design 1500 K, 20 km Mach 0: 339 points
+  zone 1550.16..1552.53 width 2.37 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5200 %
+  zone 1727.89..1730.60 width 2.71 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7120 %
+pi 12.25 design 1500 K, 20 km Mach 0.3: 338 points
+  zone 1558.02..1560.54 width 2.53 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5381 %
+  zone 1732.50..1735.34 width 2.84 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7239 %
+pi 12.25 design 1500 K, 20 km Mach 0.6: 340 points
+  zone 1581.59..1584.65 width 3.06 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.5943 %
+  zone 1746.67..1749.88 width 3.21 K, Run([false, true], [true, true]) -> Run([true, true], [true, true]), thrust step -0.7575 %
+pi 19.5 design 1500 K, 11 km Mach 0: 339 points
+  zone 1633.54..1636.52 width 2.98 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7147 %
+pi 19.5 design 1500 K, 11 km Mach 0.3: 339 points
+  zone 1638.47..1641.61 width 3.14 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7310 %
+pi 19.5 design 1500 K, 11 km Mach 0.6: 339 points
+  zone 1653.54..1657.23 width 3.68 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7854 %
+pi 19.5 design 1500 K, 15 km Mach 0: 339 points
+  zone 1633.39..1636.36 width 2.97 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7141 %
+pi 19.5 design 1500 K, 15 km Mach 0.3: 339 points
+  zone 1638.31..1641.45 width 3.13 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7304 %
+pi 19.5 design 1500 K, 15 km Mach 0.6: 339 points
+  zone 1653.38..1657.04 width 3.67 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7852 %
+pi 19.5 design 1500 K, 20 km Mach 0: 339 points
+  zone 1633.39..1636.36 width 2.97 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7141 %
+pi 19.5 design 1500 K, 20 km Mach 0.3: 339 points
+  zone 1638.31..1641.45 width 3.13 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7304 %
+pi 19.5 design 1500 K, 20 km Mach 0.6: 339 points
+  zone 1653.38..1657.04 width 3.67 K, Run([false, false], [true, true]) -> Run([false, true], [true, true]), thrust step -0.7852 %
