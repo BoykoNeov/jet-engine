@@ -45,3 +45,4 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   `rust/examples/`, run with the scan step in K, 5 for the archived output). `rust/tests/rung112_fly.rs` flies each switch again.
 - `fly_cost.rs` — anchor § 9, P11 (b): what was timed. It was compiled into a scratch copy of the model and its browser shell.
 - `hand_two_on_model_constants.py` — anchor § 10: the two-shaft hand route on the model's own perfect-gas constants.
+- `valve_scan_two.rs` — anchor § 11: every valve switch on two shafts, bisected (run with 0 … 3; `valve_scan_two.txt`).

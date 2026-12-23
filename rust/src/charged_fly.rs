@@ -83,6 +83,15 @@ pub struct FlownRow {
     pub on_exit_air: bool,
 }
 
+/// Does a slam's valve move here (D37)? It opens when its tap's margin falls below 2 % and closes only above 2.5 %.
+pub(crate) fn valve_moves(r: &FlownRow, open: bool) -> bool {
+    r.share > 0.0 && match r.margin {
+        Some(m) if open => m > VALVE_CLOSES,
+        Some(m) => m < TAP_MARGIN,
+        None => false,
+    }
+}
+
 /// One quasi-steady state of the cooled engine.
 #[derive(Clone, Debug)]
 pub struct Flown {
@@ -474,11 +483,7 @@ impl ChargedEngine {
         let mut moved = vec![false; open.len()];
         loop {
             let at = self.try_instant_from(fl, nu, thr, cmap, open, true, guess)?;
-            let flip = (0..open.len()).find(|&r| !moved[r] && at.rows[r].share > 0.0 && match at.rows[r].margin {
-                Some(m) if open[r] => m > VALVE_CLOSES,
-                Some(m) => m < TAP_MARGIN,
-                None => false,
-            });
+            let flip = (0..open.len()).find(|&r| !moved[r] && valve_moves(&at.rows[r], open[r]));
             match flip {
                 Some(r) => { open[r] = !open[r]; moved[r] = true }
                 None => {

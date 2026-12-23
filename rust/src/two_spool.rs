@@ -827,7 +827,7 @@ pub struct TwoSpoolCore {
     /// HP turbine NGV throat area, m².
     pub a4: f64,
     /// LP turbine NGV throat area, m² — **the third throat, and rung 38's structural novelty.**
-    a45: f64,
+    pub(crate) a45: f64,
     /// Nozzle throat area, m².
     pub a8: f64,
     /// The design run, kept because rung 39 reads five further stations off it.
@@ -926,6 +926,9 @@ pub struct TwoSpoolCore {
     /// on. On: the fan's bar (`FAN_TOL`, `FAN_MAX`, the rounding-floor stop) with or without a fan, and the loop jumps
     /// to where its passes are heading once three plain steps shrink by one ratio ([`TwoSpoolCore::JUMP_FROM`]).
     pub fast_joint: std::cell::Cell<bool>,
+    /// RUNG 112: the share of the face air that passes the burner and vane 1 — the transient closures' `A4` then stands for
+    /// the face air it draws. 1 except for the length of one cooled closure ([`crate::charged_two_fly`]).
+    pub(crate) burner_air: std::cell::Cell<f64>,
 }
 
 /// RUNG 105: a closure trial's warm start, set for the length of the trial and cleared on every exit, panics included.
@@ -1045,20 +1048,29 @@ impl TwoSpoolCore {
         &self, fan: &FanHw, wgas: &Gas, tt2: f64, pt2: f64, tt4: f64, f: f64, tt45: f64, tt5: f64, a4: f64,
         mfp4_pin: f64, face: FanFace, eta_root: f64, eta_f: f64,
     ) -> Result<FanSplit, Abort> {
-        let b = fan.bypass;
         let mdot_core = a4 * face.pt4 * mfp4_pin / powp(tt4, 0.5) / (1.0 + f);
-        let w = b.eta_m_lp * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
+        let w = fan.bypass.eta_m_lp * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
+        self.try_fan_split_on(fan, wgas, tt2, pt2, mdot_core, w, face.p0, eta_root, eta_f)
+    }
+
+    /// The split at a given core airflow `mdot_core` (kg/s) and LP-shaft work `w` (J per kg of core air). RUNG 112's
+    /// cooled engine enters here: its turbine's gas is not one mass at one mixture.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn try_fan_split_on(
+        &self, fan: &FanHw, wgas: &Gas, tt2: f64, pt2: f64, mdot_core: f64, w: f64, p0: f64, eta_root: f64, eta_f: f64,
+    ) -> Result<FanSplit, Abort> {
+        let b = fan.bypass;
         let (h2, pr2) = (wgas.h_c(tt2), wgas.pr_c(tt2));
         let dhs = |pf: f64| wgas.h_c(wgas.t_from_pr_c(pr2 * pf)) - h2;
         let alpha = |pf: f64, dh: f64| -> f64 {
             let s13 = FlowState { tt: wgas.t_from_h_c(h2 + dh / eta_f), pt: pf * pt2, mdot: 1.0, far: 0.0 };
-            fan.a18 * b.flux(&s13, face.p0, wgas) / mdot_core
+            fan.a18 * b.flux(&s13, p0, wgas) / mdot_core
         };
         let g = |pf: f64| -> f64 {
             let dh = dhs(pf);
             dh * (1.0 / eta_root + alpha(pf, dh) / eta_f) - w
         };
-        let lo0 = f64::max(1.0, face.p0 / (b.pi_fn * pt2));
+        let lo0 = f64::max(1.0, p0 / (b.pi_fn * pt2));
         if !(g(lo0) < 0.0) {
             return Err(Abort(FAN_NOZZLE_DRY.to_string()));
         }
@@ -1252,6 +1264,7 @@ impl TwoSpoolCore {
             hp_last: std::cell::Cell::new(f64::NAN),
             fan,
             fast_joint: std::cell::Cell::new(false),
+            burner_air: std::cell::Cell::new(1.0),
         }
     }
 
@@ -1977,7 +1990,7 @@ impl TwoSpoolMapCore {
     ) -> Result<f64, Abort> {
         let b = &self.base;
         if b.hp_vane() == crate::hp_vane::HpVane::Pin {
-            return Ok(b.a4);
+            return Ok(b.a4 / b.burner_air.get());
         }
         let eta_hpt = self.map_hp().eta_t_at(b.eta_hpt, nu_hp * powp(self.tt4_d / tt4, 0.5));
         let lp_eta = |tt45: f64| self.map_lp().eta_t_at(b.eta_lpt, nu_lp * powp(self.tt45_d / tt45, 0.5));
@@ -2222,11 +2235,21 @@ impl TwoSpoolMapCore {
         &self, fan: &FanHw, wgas: &Gas, tt2: f64, pt2: f64, tt4: f64, f: f64, tt45: f64, tt5: f64, a4: f64,
         mfp4_pin: f64, face: FanFace,
     ) -> Result<FanChart, Abort> {
+        let mdot_core = a4 * face.pt4 * mfp4_pin / powp(tt4, 0.5) / (1.0 + f);
+        let w = fan.bypass.eta_m_lp * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
+        self.try_fan_chart_on(fan, wgas, tt2, pt2, tt4, mdot_core, w, face.p0)
+    }
+
+    /// The fan's chart at a given core airflow and LP-shaft work ([`TwoSpoolCore::try_fan_split_on`]).
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn try_fan_chart_on(
+        &self, fan: &FanHw, wgas: &Gas, tt2: f64, pt2: f64, tt4: f64, mdot_core: f64, w: f64, p0: f64,
+    ) -> Result<FanChart, Abort> {
         let b = &self.base;
         let cmap = self.map_lp();
         let (root_d, tip_d) = (b.eta_lpc, fan.bypass.eta_f);
         let at = |d: f64| -> Result<(FanSplit, f64, f64), Abort> {
-            let sp = b.try_fan_split_at(fan, wgas, tt2, pt2, tt4, f, tt45, tt5, a4, mfp4_pin, face, root_d - d, tip_d - d)?;
+            let sp = b.try_fan_split_on(fan, wgas, tt2, pt2, mdot_core, w, p0, root_d - d, tip_d - d)?;
             let m = (1.0 + sp.alpha) * sp.mdot_core * powp(tt2, 0.5) / pt2 / self.mcorr_fan_d;
             let tau = wgas.t_from_h_c(wgas.h_c(tt2) + sp.w / (1.0 + sp.alpha)) / tt2;
             Ok((sp, m, tau))

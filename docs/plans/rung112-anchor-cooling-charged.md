@@ -1,9 +1,9 @@
 # Rung 112 anchor — THE COOLING AIR CHARGED (the page pays for its turbine cooling)
 
-**Status: PARTS 1 TO 3 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`, § 8) and that
+**Status: PARTS 1 TO 4 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`, § 8) and that
 engine flown and slammed (`rust/src/charged_fly.rs`, § 9); then two shafts and the turbofan at the design point
-(`rust/src/charged_two.rs`, § 10). P1, P2, P3, P6, P7, P10 hold; P4 and P8 each hold in part. The user accepted § 9's cost
-(P11 (b)). Not on the page yet; next, two shafts flown.**
+(`rust/src/charged_two.rs`, § 10), then flown and slammed (`rust/src/charged_two_fly.rs`, § 11). P1, P2, P3, P6, P7,
+P10 hold; P4 and P8 each hold in part. The user accepted § 9's cost (P11 (b)). Not on the page yet; next, the rig views (P5, P9), on the user's word.**
 **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
@@ -1300,3 +1300,47 @@ and TSFC within 8e−4 (it uses one polytropic efficiency for every rotor).
 **On this model's constants the opening design's vane 2 taps HP stage 2, not stage 3** as § 3.3's table has it on real-gas constants
 (vane inlet 4.433 `pt2` against stage 2's 4.554, just inside the 2 % rule). Three quarters of a percent decides it, so P8's
 switch points are near the page's opening design on two shafts, where one shaft had none.
+
+## 11. BUILT, part 4 — two shafts and the turbofan FLOWN and slammed (2026-12-23)
+
+**Code:** `rust/src/charged_two_fly.rs` (`TwoChargedEngine`). **Tests:** `rust/tests/rung112_two_fly.rs` (10).
+**No prediction of § 4.2 scores here** (they fly one shaft, or the rigs), so everything below is a measurement, not a hit.
+
+**The equations** (§ 3.5 (g), carried to `n − 1` LP stages and real gases). Three throats, each on the gas that reaches it:
+
+    vane 1    ṁ·(1 − Σε)·(1 + f)  = A4·pt4·MFP*(Tt4)/√Tt4        only the burner's gas has joined
+    LP inlet  ṁ·M_1·√Tt45/pt45    = W45(pt5/pt45)                rung 104's law; blade 1's air is in it (D44)
+    nozzle    ṁ·M_n               = A8·ρ9·V9                     everything is back; choked or not
+
+The two stage works are the unknowns of the last two. Each turbine's rotors, less its blades' spin-up at the flown speed, then
+pay for their own compressor (the LP: and the fan), and the charts give speeds and pressures, as on rungs 39 and 111. With no
+air: rung 111's `try_match` and rung 40/43's instants themselves, on these throats.
+
+**The steady solve** widens rung 39's joint loop: mixture, `pt4`, coolants, speeds and shares settle together (about 11 passes a
+point). Inside a pass the two works are found by Newton; where it does not land, a nested search decides (gated equal).
+**The slam** runs rung 40's or 43's closure with the burner's share of the air behind `A4`, at bypass 0 only, as on the page;
+a turbofan's is refused in words.
+
+**Checks.** Return to design: every gas, bypass 0 / 2 / 6, cruise and standing, within 1e−8 with fixed air and 3e−5 re-set (the share
+tolerance). Two independent routes meet: at the steady point's speeds the slam's closure, which never reads a shaft, finds both
+balanced to 3e−7. A turbofan's throats and shafts are re-done from the outputs in the test, to 1e−8. A sweep of 6 144 points
+on the perfect gas (6 designs × 3 temperatures × 2, 3, 5 stages × `k` 0 / 0.5 × both air modes × 4 flights × 8 throttles; 24 of
+the 216 engines are refused at design, their fan too big for the turbine) and a seventh of it thermally perfect: no panics, every refusal in words.
+
+**What the sweep shows, in plain words:**
+
+- **Re-set air tames the slam's overshoot.** Opening design, 1100 → 1500 K on metered fuel, perfect
+  gas: re-set air peaks at 12.9 % and holds every row at its limit while the gas reaches 1825 K; fixed air (5.9 %) lets the gas
+  reach 1890 K and a row pass its limit by 284 K.
+- **The valve's gap is wider on two shafts** (`scratch-archive/rung112/valve_scan_two.rs`: 8 designs × 3 flights, 1000–2000 K). A vane's
+  switch to compressor-exit air drops the HP speed by 0.1–1.1 % and thrust by up to 1.0 %, and leaves a band of throttle with no
+  steady balance of **2–23 K** (one shaft: 0.6–3.7 K). Every gap lies above the design throttle. The opening design's
+  is 1736.5–1744.9 K at cruise. (Not derived: the likely reason is that the HP shaft alone pays for the dearer air, so its speed answers more.) Where a vane first needs
+  air with its tap already too weak, it starts on exit air and nothing steps.
+- **An engine that always gives up its air cannot idle.** Fixed air, bypass 6, design 1800 K, standing: below about 1030 K there is
+  no running point. The loop's passes grow 37, 60, 118 at 1200, 1100, 1050 K, as `1/√(T − T_fold)`: a fold, not a solver fault.
+  Refused as "cannot keep itself running". Re-set air has no such wall there: it needs almost none.
+
+**Cost.** A steady point is cheaper than today's uncooled one (it starts from the design and never tries the choked solve first). A slam
+takes about as long as today's uncooled two-shaft slam on the reacting gas (0.7–1.4×, on one busy machine).
+On the equilibrium gas a slam would take about 4×; the page refuses that slam already, and metered fuel is refused here in words.
