@@ -1436,3 +1436,7 @@ on two shafts:** its reason was the wait, and here an equilibrium point took 0.5
 
 **Not built:** the cooled slam on two shafts (that branch has one, bypass 0 only), its page view on any shaft count, an
 afterburner with cooling, the Design and Engine views, D14's switch ON. The two-shaft HP vane law with a fan stays refused.
+
+**Tests run.** GitHub's Windows gate on the build commit (`0bef2cd`, run 51672102819): every program passes but `sandbox_page` and
+`sandbox-browser`, which saw the page of the commit before. The page committed next is that run's own build. In the Linux container
+the 36 programs with a fan, the cooling or the page: `cli_golden`, `rung104` and `visuals` fail there and pass on Windows (§ 12).
