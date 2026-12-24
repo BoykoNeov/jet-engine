@@ -449,13 +449,16 @@ try {
   const inc = await ev(`window.sandbox.controls({floor_ref: 'incidence'}).then(r => r.run)`);
   check('the_incidence_floor_lets_the_run_complete', inc && !inc.stop && inc.s.length === inc.expected_points, JSON.stringify(inc && inc.stop));
   // A knob moved during a run stops it (its worker is killed), and the new run finishes.
+  // The run must outlast the page's 200 ms settle delay: a governed one takes 0.9 s, the plain one 0.3 s, which a busy
+  // machine finished first (GitHub run 51681826154). So the governed one, and the knob moves as soon as it has started.
   const ck0 = await ev('window.sandbox.kills');
-  await ev(`window.sandbox.controls({lever: 'none', floor_ref: 'phi', floor_on: 1, redline_on: 1, accel_on: 1, settle: 8}); null`);
-  await waitFor(`window.sandbox.ctlState === 'running'`, 5000);
-  await ev(`(() => { const a = document.getElementById('ctl-ramp'); a.value = '0.3'; a.dispatchEvent(new Event('input')); })()`);
+  await ev(`window.sandbox.controls({lever: 'none', floor_ref: 'phi', floor_on: 1, redline_on: 1, accel_on: 1, settle: 8, govern: 1, hold: 'thrust'});
+    const a = document.getElementById('ctl-ramp'); a.value = '0.3'; a.dispatchEvent(new Event('input')); window.sandbox.ctlState`)
+    .then(st => check('the_run_to_be_stopped_had_started', st === 'running', st));
   const cfin = await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.controls && window.sandbox.last.controls.ramp === 0.3`, 60000);
   check('a_knob_move_stops_a_running_controls_run_and_the_new_one_finishes', cfin && (await ev('window.sandbox.kills')) > ck0,
         `finished ${cfin}, kills ${ck0} -> ${await ev('window.sandbox.kills')}`);
+  await ev(`window.sandbox.controls({govern: 0, hold: 'tt4'}).then(r => r.state)`);
   // Rung 86: BOTH levers beside a fuel limiter, refused as open physics until then. A flow-coefficient
   // floor at 0.759 starves the stators-alone run; with the bleed beside them it runs to the end.
   const both = await ev(`window.sandbox.controls({lever: 'both', floor_on: 1, floor_ref: 'phi', floor_phi: 0.759,
