@@ -234,5 +234,7 @@ GitHub, Windows, wall clock of the whole gate (four cores a shard; machines diff
 |---|---|---|---|---|
 | 51637510068 | `aa8a084`, before | 7 | 21–34 min | 67 min |
 | 51663090551 | `2513088` | 8, dealt by the OLD times | 48–66 s | 13 min |
+| 51666053895 | `2e98c24`, all of the above | 10 | 37–63 s | 11 min |
 
-In the second run every test passed but the page's freshness check (the page is a Windows build and had yet to be rebuilt).
+Nine of those ten shards were done within 9 minutes; the last is held by one program, the sandbox browser check (527 s),
+and after it `rung111` (443 s). Those two are what is left to shorten. In the second and third runs every test passed but the page's freshness check (the page is a Windows build and had yet to be rebuilt).
