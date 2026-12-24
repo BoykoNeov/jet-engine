@@ -65,6 +65,9 @@ writes. It is the only Python left; it draws and does no physics.
 After changing the model or the page template, rebuild the sandbox page with
 `powershell -File rust\sandbox-wasm\build.ps1` and commit it — the test suite fails while it is stale.
 
+Every push also runs the whole suite on GitHub's Windows machines (`.github/workflows/windows-gate.yml`), with the
+Rust version pinned there: a different compiler builds a different page.
+
 ## How the project works
 
 - **Derive before coding.** Every station gets its governing equation and a one-line reason first.

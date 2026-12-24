@@ -1,0 +1,98 @@
+# The gate (rust\test-all.ps1) on GitHub's Windows machines, split into shards that run side by side.
+# Rust is PINNED: the committed sandbox page must equal a fresh build byte for byte, so a new compiler
+# means rebuilding the page (rust\sandbox-wasm\build.ps1) and changing RUST_VERSION in the same commit.
+name: Windows gate
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_VERSION: 1.100.0
+
+jobs:
+  # The one list of shards. Fails if any test program matches no pattern, or more than one:
+  # a new test file can then never be left out of the gate without anyone noticing.
+  plan:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: plan
+        shell: powershell
+        run: |
+          $shards = [ordered]@{
+            'rungs-1-4'  = 'rung[1-4]*'
+            'rungs-5-9'  = 'rung[5-9]*'
+            'sandbox'    = 'sandbox*'
+            'slices-a-f' = 'slice_a[a-f]*'
+            'slices-g-j' = 'slice_a[g-z]*'
+            'slices-l-z' = 'slice_[b-z]*'
+            'others'     = '[a-q]* r[a-tv-z]* rung_* s[b-km-z]* [t-z]*'
+          }
+          $names = @(Get-ChildItem rust\tests -Filter *.rs | ForEach-Object BaseName)
+          $names += 'turbojet (unit tests, lib)', 'turbojet (unit tests, bin)', 'doc-tests', 'sandbox-browser'
+          $patterns = @($shards.Values | ForEach-Object { $_ -split ' ' })
+          $bad = 0
+          foreach ($n in $names) {
+            $hits = @($patterns | Where-Object { $n -like $_ })
+            if ($hits.Count -ne 1) { $bad++; Write-Host "::error::'$n' matches $($hits.Count) shard patterns: $hits" }
+          }
+          if ($bad) { exit 1 }
+          Write-Host "$($names.Count) programs, each in exactly one shard"
+          $list = @($shards.Keys | ForEach-Object { @{ name = $_; only = $shards[$_] } })
+          $json = ConvertTo-Json -Compress -InputObject @{ include = $list }
+          [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "matrix=$json`n")
+
+  gate:
+    needs: plan
+    name: ${{ matrix.name }}
+    runs-on: windows-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned Rust
+        shell: powershell
+        run: |
+          rustup toolchain install $env:RUST_VERSION --profile minimal --target wasm32-unknown-unknown --no-self-update
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustup default $env:RUST_VERSION
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          rustc -vV
+          node --version
+      - name: Run this shard of the gate
+        shell: powershell
+        env:
+          ONLY: ${{ matrix.only }}
+        run: |
+          # browser.mjs keeps its Chrome profile under W:\temp\claude
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\w\temp\claude" | Out-Null
+          subst W: "$env:RUNNER_TEMP\w"
+          $failed = @()
+          foreach ($only in $env:ONLY -split ' ') {
+            Write-Host "=== $only"
+            powershell -NoProfile -ExecutionPolicy Bypass -File rust\test-all.ps1 -Jobs 4 -Only $only
+            if ($LASTEXITCODE) { $failed += $only }
+          }
+          if ($failed) { Write-Host "::error::failed: $failed"; exit 1 }
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: logs-${{ matrix.name }}
+          path: |
+            rust/target/test-all/*.out
+            rust/target/test-all/*.err
+          retention-days: 14
