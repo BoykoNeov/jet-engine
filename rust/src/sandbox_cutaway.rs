@@ -308,11 +308,12 @@ pub fn ab_check_designs() -> Vec<Settings> {
 }
 
 /// The engines with the cooling air charged that the gates draw (rung 112): one shaft, the opening two, a turbofan with four
-/// turbine stages, a lit afterburner on two shafts, and one too cool to need any air.
+/// turbine stages, a lit afterburner on two shafts, one too cool to need any air, and one split at another place.
 pub fn cooled_check_designs() -> Vec<Settings> {
     let d = Settings { cooling: true, ..Settings::defaults() };
     vec![Settings { pi_f: 1.0, ..d }, d, Settings { alpha: 6.0, tt4: 1650.0, cool_stages: 4.0, ..d },
-         Settings { afterburner: true, tt4: 1400.0, ..d }, Settings { tt4: 950.0, ..d }]
+         Settings { afterburner: true, tt4: 1400.0, ..d }, Settings { tt4: 950.0, ..d },
+         Settings { pi_c: 25.0, pi_f: 3.0, ..d }]
 }
 
 /// Their requests, appended last in [`crate::sandbox::check_requests`]; the last draws the first one's ideal twin.

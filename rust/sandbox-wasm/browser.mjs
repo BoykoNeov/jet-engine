@@ -1328,7 +1328,7 @@ try {
   // RUNG 112: the cooling air charged (turbojet::sandbox_cutaway::cooled_check_designs -- the same designs). The drawing has
   // the charged design's own rows, split between the two shafts, each low-pressure one turning at its shaft's one rate; one
   // stream per row that takes air, from the stage the model taps, as wide as its share; the gas's temperatures inside the turbine.
-  const coolDesigns = [{ pi_f: 1 }, {}, { alpha: 6, Tt4: 1650, cool_stages: 4 }, { afterburner: 1, Tt4: 1400 }, { Tt4: 950 }].map(d => ({ cooling: 1, ...d }));
+  const coolDesigns = [{ pi_f: 1 }, {}, { alpha: 6, Tt4: 1650, cool_stages: 4 }, { afterburner: 1, Tt4: 1400 }, { Tt4: 950 }, { pi_c: 25, pi_f: 3 }].map(d => ({ cooling: 1, ...d }));
   const coolSeen = [];
   for (const [i, d] of coolDesigns.entries()) {
     const r = await ev(`window.sandbox.engine(${JSON.stringify(d)})`, 60000);
@@ -1353,10 +1353,11 @@ try {
     ].filter(([, ok]) => !ok).map(([k]) => k);
     check(`the_engine_draws_cooled_check_design_${i}_as_the_model_computes_it`, !e && off.length === 0,
           `${e || ''} off: ${JSON.stringify(off)} drawn ${JSON.stringify(dr)}`);
-    coolSeen.push([q && q.streams.length, q && q.lpTurbineRows]);
+    coolSeen.push([q && q.streams.length, q && q.lpTurbineRows, q && q.lpRows, dr && q && dr.rows - q.lpRows, q && q.vxH]);
     if (process.env.SANDBOX_SHOTS) { await shot(`engine-cooled-${i}`); if (i === 2) { await shot('engine-cooled-dark', 1280, true); await shot('engine-cooled-phone', 390); } }
   }
-  check('the_cooled_check_designs_move_the_streams_and_the_stages', [0, 1].every(k => new Set(coolSeen.map(x => x[k])).size > 1), JSON.stringify(coolSeen));
+  check('the_cooled_check_designs_move_the_streams_and_the_stages', [0, 1, 3, 4].every(k => new Set(coolSeen.map(x => x[k])).size > 1)
+        && new Set(coolSeen.map(x => x[2]).filter(n => n > 0)).size > 1, JSON.stringify(coolSeen));
   const coolIdeal = await ev(`window.sandbox.engine(${JSON.stringify(coolDesigns[0])}, 'ideal')`, 60000);
   check('every_loss_at_ideal_draws_no_cooling_air', coolIdeal.state === 'ran' && coolIdeal.drawn.cool === null && !close(coolIdeal.cut, natFor('cutaway', coolDesigns[0], true)),
         JSON.stringify(coolIdeal.state));
@@ -1393,7 +1394,16 @@ try {
   const linkD = await ev(`(async () => { document.getElementById('copy-link').click(); await new Promise(r => setTimeout(r, 400)); return JSON.parse(decodeURIComponent(location.hash.slice(1))).design; })()`);
   check('the_shared_link_carries_the_charge', linkD && linkD.cooling === 1 && linkD.cool_stages === 4, JSON.stringify(linkD));
   await ev(`window.sandbox.burner({})`, 60000);
-  check('the_burner_view_says_it_does_not_count_the_charge', await ev(`!document.getElementById('bn-nozzle-cool').hidden`), 'hidden');
+  check('the_burner_view_says_it_does_not_count_the_charge', await ev(`!document.getElementById('bn-nozzle-cool').hidden
+    && /smaller by that share/.test(document.getElementById('bn-inlet').textContent)`), 'not said');
+  // Lit AND charged: the Design view runs it, Fly it says in words that it cannot yet.
+  await ev(`window.sandbox.design()`);
+  const litOn = await ev(`window.sandbox.set({afterburner: 1})`, 60000), litOnFly = await ev(`window.sandbox.fly({})`, 60000);
+  const litWords = await ev(`document.getElementById('bad-plain').textContent`);
+  check('a_charged_afterburner_runs_on_design_and_is_refused_in_words_on_fly_it', litOn === 'ran' && litOnFly === 'does-not-run'
+        && /not charged with an afterburner fitted yet/.test(litWords), JSON.stringify([litOn, litOnFly, litWords]));
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({afterburner: 0})`, 60000);
   await ev(`window.sandbox.design()`);
   await ev(`window.sandbox.set({cooling: 0, cool_stages: 3, gas: ${JSON.stringify(first.settings.gas)}})`, 60000);
   check('switching_the_charge_off_restores_the_opening_design', JSON.stringify(await ev('window.sandbox.last')) === JSON.stringify(first)

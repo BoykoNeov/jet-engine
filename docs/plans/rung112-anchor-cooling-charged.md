@@ -1472,9 +1472,12 @@ bypass 6), so on that shaft it would need more stages than are counted. "Every l
 **Design against *Fly it*, a tolerance.** The two settle the same shares from different first taps and stop inside D43's 1e-6: at
 three stages the thrusts are equal, at four they differ by 7e-7. The gate's bar is 2e-6.
 
-**Checks.** Off, all 516 earlier native replies are byte-identical, also with the three knobs moved. A design needing no air is the
+**Checks.** Off, all 516 earlier native replies are byte-identical; on three designs, on `run` and `cutaway`, also
+with the three knobs moved. Over 3 360 charged designs (5 gases, `π_c` 2–60, fan ratio 1–4, bypass 0–4) the split's assertion never
+fired. That grid found one raw model message on one shaft (`π_c` 25 at Mach 2: the air asked for leaves too little gas to drive the
+compressor), now a refusal in words. A design needing no air is the
 uncooled one number for number. The mixed-in air closes stations 41 and 5 from the reply alone. The chart's best beats a 60-point
 grid. The browser check holds every drawn row, stream, share and shaft speed to the native reply.
 
-**Not built:** the cooled slam on the page, an afterburner with cooling in *Fly it*, D17 (the Burner's nozzle reading, said on
-that view), D16, D28, D40, D41, and D14's switch ON, one page constant (`COOLING_OPENS`) that waits for the user.
+**Not built:** the cooled slam on the page, an afterburner with cooling in *Fly it*, D17 (the Burner's nozzle reading; its fuel and
+NOx flows are the uncooled engine's too, both said on that view), D16, D28, D40, D41, and D14's switch ON, one page constant (`COOLING_OPENS`) that waits for the user.

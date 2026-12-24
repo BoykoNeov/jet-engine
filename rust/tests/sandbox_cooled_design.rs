@@ -127,6 +127,8 @@ fn what_cannot_be_charged_is_refused_in_words() {
         (Settings { cool_stages: 1.0, ..d }, "one turbine stage on each shaft"),
         (Settings { cool_stages: 9.0, ..d }, "whole number of stages, 1 to 6"),
         (Settings { cool_stages: 2.5, ..d }, "whole number of stages, 1 to 6"),
+        // One shaft, compressor air a few kelvin below the blades' limit: the air asked for leaves no gas to do the work.
+        (Settings { pi_c: 25.0, pi_f: 1.0, tt4: 1700.0, m0: 2.0, gas: GasModel::ThermallyPerfect, ..d }, "cannot drive the compressor"),
         (Settings { tt4: 2600.0, m0: 2.0, pi_f: 1.0, gas: GasModel::Perfect, ..d }, "the burner is starved"),
     ] {
         for op in ["run", "cutaway"] {
@@ -159,7 +161,7 @@ fn the_charged_fan_point_is_the_design_and_its_best_is_the_best() {
 /// ones its cooling air is tapped from, and each compressor passes the core's air at its own face.
 #[test]
 fn the_cutaway_draws_the_charged_designs_own_stages() {
-    let mut turbines = std::collections::BTreeSet::new();
+    let (mut turbines, mut splits) = (std::collections::BTreeSet::new(), std::collections::BTreeSet::new());
     for s in cooled_check_designs() {
         let r = ask("cutaway", &s);
         assert_eq!(num(&r, &["ok"]), 1.0, "{}", r.dump_compact());
@@ -174,6 +176,7 @@ fn the_cutaway_draws_the_charged_designs_own_stages() {
         let split = r.get("lp_compressor").is_some();
         assert_eq!(split, s.two_shafts());
         assert_eq!(count("compressor"), if split { vec![num(&r, &["lp_compressor", "stages"]), k] } else { vec![k] });
+        if split { splits.insert(num(&r, &["lp_compressor", "stages"]) as i64); }
         let face = if split { "lp_compressor" } else { "compressor" };
         assert_eq!(num(&r, &["speeds", "vx"]), num(&r, &[face, "vx"]));
         if split { assert!(num(&r, &["compressor", "r_tip"]) < num(&r, &["lp_compressor", "r_tip"]), "denser air needs a smaller face"); }
@@ -182,6 +185,7 @@ fn the_cutaway_draws_the_charged_designs_own_stages() {
             if let Some(Json::Int(t)) = row.get("tap") { assert!((1..=k as i64).contains(t), "tap {t} of {k}"); }
         }
     }
+    assert!(splits.len() > 1, "the check designs do not move the compressors' split: {splits:?}");
     assert!(turbines.len() > 1, "the check designs do not move the turbine's stage count: {turbines:?}");
 }
 

@@ -451,6 +451,13 @@ pub(crate) fn try_expand_from(
                else if blocks == 1 { Path::OneBlock } else { Path::Split };
 
     let first = try_join(gas, &start, eps[0] * mdot, cool[0].0, cool[0].1, 0.0)?;
+    // The gas must hold the work asked of it. Close to its metal's limit the cooling air asked for grows without bound, and the
+    // little burnt gas left cannot drive the compressor: said in words, before a lookup outside the gas's tables.
+    let ideal = n as f64 * dh / if turbine.e_t.is_some() { 1.0 } else { turbine.eta_t };
+    if !gas.try_t_from_h_t(gas.h_t(first.s.tt, first.s.far) - ideal, first.s.far).is_ok_and(|t| t > 0.0) {
+        return Err(Abort("The turbine's metal needs so much cooling air here that the burnt gas left cannot drive the compressor. \
+                          Cool the air the compressor delivers (a lower pressure ratio or flight speed), or the burner.".to_string()));
+    }
     let e_t = if n > 1 { polytropic(gas, &first.s, turbine, n as f64 * dh) } else { 1.0 };
     let part = Turbine::new(1.0, Some(e_t));
 

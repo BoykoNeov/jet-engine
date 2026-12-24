@@ -1329,8 +1329,8 @@ footer h2.sec { margin: 8px 0 4px; }
           sized alone they would turn at their own speed (both are in the table).</li>
         <li data-drawn="blades">How many blades each row has, and how they lean.</li>
         <li data-drawn="speeds">The parcels' speed in the burner, the turbine and the jet pipe, and ahead of an engine standing
-          still. The model gives a speed at three places only: the flight, the compressor face and the jet. Between them the
-          speed is interpolated.</li>
+          still. The model gives a speed at three places only: the flight, the compressor face and the jet (with the cooling
+          air charged on two shafts, at the second compressor's face too). Between them the speed is interpolated.</li>
         <li data-drawn="colours">Every colour between the stations (interpolated), and the flame's flicker (±160 K).</li>
         <li data-drawn="slow">The pace: the shaft turns <span id="eng-slow">600</span> times slower than computed, and the parcels
           move at a fixed fraction of their real speed, so the eye can follow them. The slider speeds both up together.</li>
@@ -3548,7 +3548,9 @@ function renderBurner() {
   const i = r.inlet;
   $("bn-inlet").textContent = `Read off the Design engine on the equilibrium gas: air arrives at ${fmt(i.Tt3, 4)} K and ${fmt(i.pt4 / 1e3, 4)} kPa, ` +
     `leaves at ${fmt(i.Tt4, 4)} K, burning ${fmt(i.fuel_flow * 1e3, 4)} g/s of fuel (richness ${fmt(i.phi, 3)} overall). ` +
-    `A higher pressure ratio sends hotter air in, and the front zone burns hotter: try it with the cycle knobs.`;
+    `A higher pressure ratio sends hotter air in, and the front zone burns hotter: try it with the cycle knobs.` +
+    (S.cooling === 1 ? " The fuel and NOx flows are for all the compressor's air: your Design view takes the turbine's cooling air out of it first, " +
+      "which this view does not do yet, so there both flows are smaller by that share. The grams per kilogram of fuel are the same." : "");
   $("bn-pin-head").textContent = p ? "Pinned" : "";
   const tb = $("bn-table").tBodies[0]; tb.innerHTML = "";
   for (const [name, f, sig] of BN_ROWS) {
@@ -5099,7 +5101,7 @@ const ENG = (() => {
     }
     return out;
   }
-  return { set, drawn, advance: dt => { advance(dt); drawFrame(); }, start, SLOW };
+  return { set, drawn, advance: dt => { advance(dt); drawFrame(); }, start, SLOW, COOL_THIN: COOL_MIN / COOL_W };
 })();
 
 // The Engine view's runs: the design and its ideal twin, each with its flame (a flame request that fails inside the
@@ -5179,7 +5181,7 @@ function showEngine() {
     ...(!ca ? [] : [
       ["Turbine stages", ca.turbine.length === 2 ? `${ca.turbine[0]} high-pressure + ${ca.turbine[1]} low-pressure` : String(ca.stages), "the charged design's own (the turbine stages knob)"],
       ["Turbine cooling air", ca.total > 0 ? `${fmt(ca.total * 100, 3)} % of the compressor's air, to ${ca.rows.filter(r => r.share > 0).length} of ${ca.rows.length} rows` : "none needed",
-       "the Design view's run: each stream as wide as its share, from the stage it is tapped from"]]),
+       "the Design view's run: each stream drawn from the stage it is tapped from, as wide as its share (below " + fmt(100 * ENG.COOL_THIN, 2) + " %, all equally thin)"]]),
     ["Jet speed", `${fmt(sp.v9)} m/s`, "the Design view's run"],
     ["Nozzle throat", th.choked ? `${fmt(th.t)} K, at the speed of sound` : `${fmt(th.t)} K, at the exit`,
      th.choked ? "the model's sonic throat on the nozzle's gas" : "the jet never reaches the speed of sound: the exit's own temperature"],

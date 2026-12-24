@@ -408,8 +408,9 @@ pub struct Inlet {
 pub fn design_run(design: &Settings) -> Result<(Engine, EngineResult, Inlet), DoesNotRun> {
     let mut s = *design;
     s.gas = GasModel::Equilibrium;
-    // Rung 112: the burner's inlet does not depend on the turbine's cooling air, and station 9 here stays uncooled (the
-    // page says so), so the switch and its knobs' refusals do not reach this view.
+    // Rung 112: the burner's temperatures, pressure and mixture do not depend on the turbine's cooling air, so neither does the
+    // emission index. The airflow through it does (less the cooling air), so the fuel and NOx FLOWS here are the uncooled
+    // engine's, as station 9 is; the page says both. The switch and its knobs' refusals do not reach this view.
     s.cooling = false;
     sandbox::precheck(&s)?;
     let engine = build_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses());
