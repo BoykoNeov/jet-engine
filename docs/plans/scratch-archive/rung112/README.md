@@ -41,3 +41,9 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   burner-overreach words), left out of P1.
 - `hand_on_model_constants.py` — anchor § 8: `hand_estimates.py` run on the model's own perfect-gas constants, the
   independent figures `rust/tests/rung112.rs` holds the code to. Run from this folder: `py hand_on_model_constants.py`.
+- `p8_scan.rs` → `p8_scan.txt`, `p8_scan_1240.txt` — anchor § 9: P8's whole grid, both readings of its row. Run as a test
+  of the `turbojet` crate (copy to `rust/tests/`); nine and eleven minutes on four cores. `p8_scan.txt` is the file as it
+  stands (three ratios on 1500 K designs, plus `π_c` 10 on a 1240 K one); `p8_scan_1240.txt` is it with the designs changed
+  to the three ratios at 1240 K and the edges bisected to 0.01 K. In `p8_scan.txt` one point (`π_c` 19.5, 11 km, Mach 0.6,
+  1655 K) is refused as an unbalanced shaft: it is inside the zone, and the solver now names the valve there. Its "net of
+  slope" column uses a slope from a 1 K step below the switch.

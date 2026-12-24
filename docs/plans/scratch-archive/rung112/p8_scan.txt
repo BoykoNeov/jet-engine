@@ -1,0 +1,140 @@
+    Finished `release` profile [optimized] target(s) in 0.01s
+     Running tests/zz_probe.rs (target/release/deps/zz_probe-17ae782edf8ee8f5)
+
+running 1 test
+pi 10 Tt4d 1240 h 15000 M 0.6: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1124.6935..1124.6935 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.397->12.397, air 0.0060->0.0060, that vane 0.00000->0.00000
+
+pi 10 Tt4d 1240 h 20000 M 0: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1061.8046..1061.8047 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.720->12.720, air 0.0029->0.0029, that vane 0.00000->0.00000
+
+pi 10 Tt4d 1240 h 20000 M 0.3: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1078.1668..1078.1669 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.653->12.653, air 0.0036->0.0036, that vane 0.00000->0.00000
+
+pi 10 Tt4d 1240 h 20000 M 0.6: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1124.6935..1124.6935 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.397->12.397, air 0.0060->0.0060, that vane 0.00000->0.00000
+
+test p8 has been running for over 60 seconds
+pi 10 Tt4d 1240 h 15000 M 0.3: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1078.1668..1078.1669 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.653->12.653, air 0.0036->0.0036, that vane 0.00000->0.00000
+
+pi 10 Tt4d 1240 h 15000 M 0: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1061.8046..1061.8047 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.720->12.720, air 0.0029->0.0029, that vane 0.00000->0.00000
+
+pi 10 Tt4d 1240 h 11000 M 0.3: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1078.6845..1078.6846 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.650->12.650, air 0.0036->0.0036, that vane 0.00000->0.00000
+
+pi 10 Tt4d 1240 h 11000 M 0.6: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1125.1816..1125.1817 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.394->12.394, air 0.0061->0.0061, that vane 0.00000->0.00000
+
+pi 10 Tt4d 1240 h 11000 M 0: ran 361 zone hits 0 refused 0
+   switch []->[2] at 1062.3191..1062.3192 K: no-balance zone 0.0001 K, thrust +0.0000% raw, +0.0000% net of slope, pi_c 12.718->12.718, air 0.0029->0.0029, that vane 0.00000->0.00000
+
+pi 19.5 Tt4d 1500 h 20000 M 0.3: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1638.3229..1641.4494 K: no-balance zone 3.1265 K, thrust -0.7309% raw, -0.9727% net of slope, pi_c 35.690->35.359, air 0.1219->0.1243, that vane 0.00904->0.01119
+
+pi 19.5 Tt4d 1500 h 20000 M 0.6: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1653.3882..1657.0505 K: no-balance zone 3.6623 K, thrust -0.7853% raw, -1.0709% net of slope, pi_c 32.250->31.920, air 0.1285->0.1312, that vane 0.00959->0.01200
+
+pi 19.5 Tt4d 1500 h 20000 M 0: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1633.3994..1636.3634 K: no-balance zone 2.9640 K, thrust -0.7144% raw, -0.9367% net of slope, pi_c 36.951->36.619, air 0.1198->0.1221, that vane 0.00887->0.01093
+
+pi 19.5 Tt4d 1500 h 15000 M 0.6: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1653.3882..1657.0505 K: no-balance zone 3.6623 K, thrust -0.7853% raw, -1.0709% net of slope, pi_c 32.250->31.920, air 0.1285->0.1312, that vane 0.00959->0.01200
+
+pi 19.5 Tt4d 1500 h 15000 M 0.3: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1638.3229..1641.4494 K: no-balance zone 3.1265 K, thrust -0.7309% raw, -0.9727% net of slope, pi_c 35.690->35.359, air 0.1219->0.1243, that vane 0.00904->0.01119
+
+pi 19.5 Tt4d 1500 h 15000 M 0: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1633.3994..1636.3635 K: no-balance zone 2.9641 K, thrust -0.7144% raw, -0.9367% net of slope, pi_c 36.951->36.619, air 0.1198->0.1221, that vane 0.00887->0.01093
+
+pi 19.5 Tt4d 1500 h 11000 M 0.6: ran 360 zone hits 0 refused 1
+   refused from 1655: rung-112: the cooled engine's shaft does not balance at 1655.00 K (left over 1.3e-3).
+   switch []->[3] at 1653.5590..1657.2272 K: no-balance zone 3.6681 K, thrust -0.7860% raw, -1.0721% net of slope, pi_c 32.214->31.884, air 0.1286->0.1313, that vane 0.00959->0.01201
+
+pi 19.5 Tt4d 1500 h 11000 M 0.3: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1638.4805..1641.6122 K: no-balance zone 3.1317 K, thrust -0.7317% raw, -0.9738% net of slope, pi_c 35.651->35.320, air 0.1220->0.1244, that vane 0.00905->0.01120
+
+pi 19.5 Tt4d 1500 h 11000 M 0: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1633.5526..1636.5213 K: no-balance zone 2.9687 K, thrust -0.7151% raw, -0.9377% net of slope, pi_c 36.910->36.579, air 0.1199->0.1222, that vane 0.00887->0.01094
+
+pi 12.25 Tt4d 1500 h 20000 M 0.6: ran 361 zone hits 0 refused 0
+   switch []->[3] at 1581.5950..1584.6407 K: no-balance zone 3.0457 K, thrust -0.5948% raw, -0.8444% net of slope, pi_c 18.882->18.745, air 0.1003->0.1021, that vane 0.00927->0.01065
+   switch [3]->[2, 3] at 1746.6756..1749.8843 K: no-balance zone 3.2088 K, thrust -0.7581% raw, -0.9435% net of slope, pi_c 19.741->19.563, air 0.1462->0.1484, that vane 0.02199->0.02399
+
+pi 12.25 Tt4d 1500 h 20000 M 0.3: ran 359 zone hits 2 refused 0
+   switch []->[3] at 1558.0164..1560.5303 K: no-balance zone 2.5139 K, thrust -0.5389% raw, -0.7451% net of slope, pi_c 20.639->20.508, air 0.0927->0.0943, that vane 0.00845->0.00962
+   switch [3]->[2, 3] at 1732.5101..1735.3380 K: no-balance zone 2.8278 K, thrust -0.7247% raw, -0.8874% net of slope, pi_c 21.787->21.602, air 0.1404->0.1424, that vane 0.02116->0.02301
+
+pi 12.25 Tt4d 1500 h 20000 M 0: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1550.1643..1552.5110 K: no-balance zone 2.3466 K, thrust -0.5221% raw, -0.7108% net of slope, pi_c 21.280->21.150, air 0.0903->0.0917, that vane 0.00819->0.00929
+   switch [3]->[2, 3] at 1727.8974..1730.6068 K: no-balance zone 2.7094 K, thrust -0.7124% raw, -0.8634% net of slope, pi_c 22.538->22.351, air 0.1385->0.1404, that vane 0.02089->0.02269
+
+pi 12.25 Tt4d 1500 h 15000 M 0.6: ran 361 zone hits 0 refused 0
+   switch []->[3] at 1581.5950..1584.6415 K: no-balance zone 3.0465 K, thrust -0.5950% raw, -0.8446% net of slope, pi_c 18.882->18.745, air 0.1003->0.1021, that vane 0.00927->0.01065
+   switch [3]->[2, 3] at 1746.6756..1749.8843 K: no-balance zone 3.2088 K, thrust -0.7581% raw, -0.9435% net of slope, pi_c 19.741->19.563, air 0.1462->0.1484, that vane 0.02199->0.02399
+
+pi 12.25 Tt4d 1500 h 15000 M 0.3: ran 359 zone hits 2 refused 0
+   switch []->[3] at 1558.0164..1560.5303 K: no-balance zone 2.5139 K, thrust -0.5389% raw, -0.7451% net of slope, pi_c 20.639->20.508, air 0.0927->0.0943, that vane 0.00845->0.00962
+   switch [3]->[2, 3] at 1732.5101..1735.3380 K: no-balance zone 2.8278 K, thrust -0.7247% raw, -0.8874% net of slope, pi_c 21.787->21.602, air 0.1404->0.1424, that vane 0.02116->0.02301
+
+pi 12.25 Tt4d 1500 h 15000 M 0: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1550.1643..1552.5111 K: no-balance zone 2.3468 K, thrust -0.5222% raw, -0.7109% net of slope, pi_c 21.280->21.150, air 0.0903->0.0917, that vane 0.00819->0.00929
+   switch [3]->[2, 3] at 1727.8974..1730.6068 K: no-balance zone 2.7094 K, thrust -0.7124% raw, -0.8634% net of slope, pi_c 22.538->22.351, air 0.1385->0.1404, that vane 0.02089->0.02269
+
+pi 12.25 Tt4d 1500 h 11000 M 0.6: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1581.8572..1584.9114 K: no-balance zone 3.0542 K, thrust -0.5956% raw, -0.8462% net of slope, pi_c 18.863->18.726, air 0.1004->0.1022, that vane 0.00928->0.01066
+   switch [3]->[2, 3] at 1746.8372..1750.0497 K: no-balance zone 3.2126 K, thrust -0.7585% raw, -0.9434% net of slope, pi_c 19.720->19.542, air 0.1462->0.1484, that vane 0.02200->0.02400
+
+pi 12.25 Tt4d 1500 h 11000 M 0.3: ran 359 zone hits 2 refused 0
+   switch []->[3] at 1558.2666..1560.7858 K: no-balance zone 2.5191 K, thrust -0.5397% raw, -0.7463% net of slope, pi_c 20.619->20.488, air 0.0928->0.0943, that vane 0.00846->0.00963
+   switch [3]->[2, 3] at 1732.6579..1735.4896 K: no-balance zone 2.8317 K, thrust -0.7252% raw, -0.8881% net of slope, pi_c 21.764->21.579, air 0.1404->0.1424, that vane 0.02116->0.02302
+
+pi 12.25 Tt4d 1500 h 11000 M 0: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1550.4100..1552.7613 K: no-balance zone 2.3513 K, thrust -0.5228% raw, -0.7119% net of slope, pi_c 21.259->21.129, air 0.0903->0.0918, that vane 0.00820->0.00930
+   switch [3]->[2, 3] at 1728.0408..1730.7539 K: no-balance zone 2.7131 K, thrust -0.7129% raw, -0.8641% net of slope, pi_c 22.514->22.327, air 0.1385->0.1405, that vane 0.02089->0.02270
+
+pi 10.25 Tt4d 1500 h 20000 M 0.6: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1379.9301..1381.0105 K: no-balance zone 1.0804 K, thrust -0.1682% raw, -0.2900% net of slope, pi_c 13.879->13.851, air 0.0489->0.0494, that vane 0.00382->0.00406
+   switch [3]->[2, 3] at 1560.2509..1562.2140 K: no-balance zone 1.9630 K, thrust -0.4452% raw, -0.5968% net of slope, pi_c 15.248->15.168, air 0.0940->0.0953, that vane 0.01432->0.01534
+
+pi 10.25 Tt4d 1500 h 20000 M 0.3: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1347.1740..1347.8864 K: no-balance zone 0.7124 K, thrust -0.1204% raw, -0.2042% net of slope, pi_c 14.882->14.862, air 0.0411->0.0413, that vane 0.00293->0.00303
+   switch [3]->[2, 3] at 1538.4959..1540.1558 K: no-balance zone 1.6599 K, thrust -0.4130% raw, -0.5430% net of slope, pi_c 16.639->16.561, air 0.0873->0.0884, that vane 0.01331->0.01420
+
+pi 10.25 Tt4d 1500 h 20000 M 0: ran 361 zone hits 0 refused 0
+   switch []->[3] at 1336.0159..1336.6212 K: no-balance zone 0.6053 K, thrust -0.1056% raw, -0.1749% net of slope, pi_c 15.238->15.221, air 0.0385->0.0387, that vane 0.00264->0.00270
+   switch [3]->[2, 3] at 1531.2357..1532.8042 K: no-balance zone 1.5685 K, thrust -0.4024% raw, -0.5224% net of slope, pi_c 17.147->17.069, air 0.0851->0.0861, that vane 0.01297->0.01383
+
+pi 10.25 Tt4d 1500 h 15000 M 0.6: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1379.9299..1381.0159 K: no-balance zone 1.0860 K, thrust -0.1692% raw, -0.2917% net of slope, pi_c 13.879->13.851, air 0.0489->0.0494, that vane 0.00382->0.00406
+   switch [3]->[2, 3] at 1560.2491..1562.2124 K: no-balance zone 1.9633 K, thrust -0.4452% raw, -0.5980% net of slope, pi_c 15.248->15.169, air 0.0940->0.0953, that vane 0.01432->0.01534
+
+pi 10.25 Tt4d 1500 h 15000 M 0.3: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1347.1752..1347.8899 K: no-balance zone 0.7146 K, thrust -0.1205% raw, -0.2041% net of slope, pi_c 14.882->14.862, air 0.0411->0.0413, that vane 0.00293->0.00303
+   switch [3]->[2, 3] at 1538.4945..1540.1577 K: no-balance zone 1.6632 K, thrust -0.4139% raw, -0.5450% net of slope, pi_c 16.639->16.561, air 0.0873->0.0884, that vane 0.01331->0.01420
+
+pi 10.25 Tt4d 1500 h 15000 M 0: ran 361 zone hits 0 refused 0
+   switch []->[3] at 1336.0127..1336.6211 K: no-balance zone 0.6084 K, thrust -0.1066% raw, -0.1770% net of slope, pi_c 15.238->15.221, air 0.0385->0.0387, that vane 0.00264->0.00270
+   switch [3]->[2, 3] at 1531.2335..1532.8054 K: no-balance zone 1.5719 K, thrust -0.4034% raw, -0.5249% net of slope, pi_c 17.147->17.069, air 0.0851->0.0861, that vane 0.01297->0.01383
+
+pi 10.25 Tt4d 1500 h 11000 M 0.3: ran 360 zone hits 1 refused 0
+   switch []->[3] at 1347.5274..1348.2480 K: no-balance zone 0.7206 K, thrust -0.1215% raw, -0.2060% net of slope, pi_c 14.871->14.850, air 0.0412->0.0414, that vane 0.00294->0.00304
+   switch [3]->[2, 3] at 1538.7244..1540.3934 K: no-balance zone 1.6690 K, thrust -0.4151% raw, -0.5472% net of slope, pi_c 16.624->16.545, air 0.0873->0.0885, that vane 0.01332->0.01421
+
+pi 10.25 Tt4d 1500 h 11000 M 0.6: ran 361 zone hits 0 refused 0
+   switch []->[3] at 1380.2892..1381.3793 K: no-balance zone 1.0902 K, thrust -0.1703% raw, -0.2942% net of slope, pi_c 13.869->13.841, air 0.0490->0.0495, that vane 0.00383->0.00407
+   switch [3]->[2, 3] at 1560.4910..1562.4599 K: no-balance zone 1.9688 K, thrust -0.4462% raw, -0.6000% net of slope, pi_c 15.234->15.154, air 0.0941->0.0954, that vane 0.01433->0.01535
+
+pi 10.25 Tt4d 1500 h 11000 M 0: ran 361 zone hits 0 refused 0
+   switch []->[3] at 1336.3638..1336.9761 K: no-balance zone 0.6123 K, thrust -0.1073% raw, -0.1781% net of slope, pi_c 15.227->15.210, air 0.0386->0.0388, that vane 0.00265->0.00271
+   switch [3]->[2, 3] at 1531.4611..1533.0362 K: no-balance zone 1.5751 K, thrust -0.4039% raw, -0.5253% net of slope, pi_c 17.131->17.052, air 0.0851->0.0862, that vane 0.01298->0.01384
+
+test p8 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 532.02s
+
+
+real	8m52.048s
+user	29m12.953s
+sys	0m0.161s

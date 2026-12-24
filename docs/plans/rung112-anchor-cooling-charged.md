@@ -1,7 +1,8 @@
 # Rung 112 anchor — THE COOLING AIR CHARGED (the page pays for its turbine cooling)
 
-**Status: PART 1 BUILT, 2026-12-23 — the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2, P3, P6 and
-P10 scored: § 8. Not on the page yet; next is the one-shaft *Fly it* and slam (§ 3.5).** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+**Status: PARTS 1 AND 2 BUILT. Part 1, 2026-12-23: the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2,
+P3, P6 and P10 scored: § 8. Part 2, 2026-12-24: the one-shaft *Fly it* and slam (`rust/src/flown_cooling.rs`), P4 and P8
+scored, BOTH MISSED IN PART: § 9. Not on the page yet.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
@@ -1210,3 +1211,75 @@ program was run by hand, four at a time: 180 of 250 pass, `rung112` and every `s
 `rust\sandbox-wasm\build.ps1` (the page's behaviour is untouched, but the new source moves 8 bytes of its compiled
 data, and a Linux build does not reproduce the committed page's bytes even from unchanged source), then
 `rust\test-all.ps1`, then commit the rebuilt page. The browser check was not run here.
+
+## 9. BUILT, part 2 — the one-shaft engine flown and in a slam (2026-12-24)
+
+**Code:** `rust/src/flown_cooling.rs` (`FlownCooling`: `try_equilibrium`, `try_point`, `slam`), on part 1's turbine march
+and rung 34/35's own closure. No page view calls it yet. **Tests:** `rust/tests/rung112_flown.rs` (13).
+
+**Scored on the frozen bars.**
+
+| | score | measured |
+|---|---|---|
+| P4 thrust sign | 6 of 6 | re-set against fixed: +16.6, +12.5, +6.6 % at 1200, 1300, 1400 K; −6.8, −13.5, −20.0 % at 1600, 1700, 1800 K |
+| P4 TSFC sign | **0 of 6** | −1.87, −1.08, −0.42 %; +0.20, +0.20, +0.03 % |
+| P4 size at 1600 K | **MISS** | thrust −6.8 % against −1 to −5 % |
+| P4 fixed metal | 3 of 3 | over its limit by 75, 151, 226 K at 1600, 1700, 1800 K |
+| P8 (a) step ≤ 0.3 %, every ratio on a 1240 K design | **0 of 45** | 0.78 to 1.94 % |
+| P8 (b) zone ≤ 10 K, same designs | **36 of 45** | all nine misses at `π_c` 19.5, 15 to 16.3 K |
+| P8 (a), the ratios on a 1500 K design | **9 of 45** | worst 0.79 % |
+| P8 (b), same designs | 45 of 45 | worst 3.7 K |
+
+**P8's row can be read two ways, so both are scored.** Its words put all three ratios on a design `Tt4` of 1240 K. The
+measurement it was drawn from (O16, § 7) means the three ratios at 1500 K, and 1240 K as a fourth design at `π_c` 10. I
+scanned the second reading first (`scratch-archive/rung112/p8_scan.txt`) and the first one after noticing
+(`p8_scan_1240.txt`). (a) misses on both; (b) holds on one only, so **(b) counts as a MISS on the row as written.** At
+`π_c` 10 / 1240 K the valve moves on a row that takes no air: no step and no zone in nine flights, counted in neither
+score. One of the 1240 K scans' points (`π_c` 12.25, 20 km, Mach 0.3, 665 K) is refused in rung 34's own words, a gap
+in today's subsonic solve and not the valve's.
+
+**Why both missed: one mistake.** The estimates borrowed DESIGN points, which hold their pressure ratio. A flown engine
+does not: air that skips the burner and the first rows holds the shaft back, and the pressure ratio falls.
+- **P4.** At one pressure ratio the shares alone do what was predicted (TSFC +1.65, +1.43, +0.84, −1.01, −2.14, −3.34 %).
+  The re-set engine's own pressure ratio (10.35 against 11.22 at 1600 K) undoes it (−3.53 … +3.52 %) and wins at every
+  throttle. So below the design throttle re-setting the air gives more thrust AND burns less per newton.
+- **P8.** The switched row's coolant warms to `Tt3`, so it needs up to 40 % more air, and `π_c` drops up to 2.7 %. The
+  further the throttle is past the design's, the more air the row was taking and the larger both are, which is why the
+  1240 K designs, switching at 1700 to 2210 K, do worse.
+- The bars stay as frozen; the tests hold the scores as measured and the reason.
+
+**The slam** (1100 → 1500 K, ramp 0.5). Fuel metered, the temperature overshoots: re-set takes 13.2 % of the air at the
+peak (1698 K) and its metal stays at its limit; fixed peaks at 1756 K with its metal **177 K over**. Temperature
+commanded, there is no overshoot and neither passes its limit.
+
+**Decided in code, not in § 3.5.**
+- **The turbine is searched on the stage work directly**, not on `pt5/pt4` with the work inside: at a known work the
+  `η_t → e_t` conversion is closed form. Same root, one search fewer.
+- **The vane law has its own search** (a secant on the vane's area) inside each share pass. Feeding it its last answer,
+  as first built, diverged below choke: a standing `π_c` 2.4 design was refused at its own design point.
+- **Where the valve leaves no steady state** (P8's zone) the search closes in on the jump from both sides and names the
+  valve only when the two sides' valves differ.
+- **Rung 33's two balances survive cooling.** At `π_c` 2 standing, the design itself is the unstable balance; the flown
+  engine settles on the stable one, 2 % faster.
+
+**Gates of § 4.1 now closed for one shaft:** 7, 8, 9, 11, 12 and D37's words in 13. Still open: everything two-shaft, the
+fan, the afterburner in flight and the page.
+
+**Cost, P11 (b)** (native, one core of this container; a single run):
+
+| gas | steady point today | fixed air | re-set air | 176-point slam: today | fixed | re-set |
+|---|---|---|---|---|---|---|
+| perfect | 0.2 ms | 0.6 | 0.6 | 4 ms | 10 | 15 |
+| thermally perfect | 6.9 ms | 17 | 31 | 0.26 s | 0.50 | 0.64 |
+| reacting | 12 ms | 23 | 30 | 0.25 s | 0.66 | 0.93 |
+| equilibrium | 0.48 s | 1.5 | **2.5** (up to 5) | — | — | — |
+
+Steady means are over 600–1800 K (equilibrium: 900, 1500, 1800 K, the first uncooled). The browser was NOT timed: no
+page view calls this yet. Scaled by the sandbox plan's own native-to-browser figures (§§ 10.2, 12) a thermally perfect
+point is about a tenth of a second and its slam a few seconds; the equilibrium gas's 17-point running line would take
+the better part of a minute. **To be put to the user before more is built on it.**
+
+**The gate.** Linux container, every test program by hand: 179 of 249 pass, `rung112`, `rung112_flown` and every `sandbox*`
+program among them. The other 70 hold 169 failing tests, the counts § 8 records for this platform before part 2. **NOT
+YET CONFIRMED to be the same tests:** the name-by-name comparison with commit `e9921af` was still running at this commit.
+**Owed on Windows:** as § 8 (`rust\sandbox-wasm\build.ps1`, `rust\test-all.ps1`, commit the rebuilt page).

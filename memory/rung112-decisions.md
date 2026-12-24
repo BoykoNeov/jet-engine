@@ -193,3 +193,11 @@ fixed mode; ~2 % of core air moves in re-set). D45 (O24) HP-compressor stages on
 P&W E3 (NASA CR-167973 pp. 166–167, read off page images, PDF page = report page + 20) takes every LP-turbine air
 stream from HP-compressor stages (its LP airfoils uncooled, p. 114). P7 FROZEN (unchanged under D45: 0.0 difference
 on its cells). § 3 and § 4 complete — NEXT: CODE (rung 112's build).
+**2026-12-24: PART 2 BUILT** (one-shaft *Fly it* + slam, `rust/src/flown_cooling.rs`, anchor § 9). P4 9 of 16 (TSFC sign
+0 of 6, the 1600 K size), P8 (a) missed on both readings of its row, (b) on the row as written (`π_c` 19.5 on a 1240 K
+design, 15–16 K). One cause: the estimates borrowed DESIGN points, which hold `π_c`; a flown engine's `π_c` moves with
+its air. NEXT: the user's call on the cost (equilibrium gas 2.5 s a point native), then two shafts.
+**Lessons:** (1) never carry a design-point slope to a flown claim: ask what the shaft does to `π_c`. (2) Before a
+registered grid is scored, compare the scan's cells with the ROW'S OWN WORDS; I scanned another reading of P8 and wrote
+"the whole registered grid" (caught before commit). A row that lists knobs must say which go together. (3) A law fed its
+own last answer can diverge in one regime only (the vane law below choke): test every law × an UNCHOKED design.

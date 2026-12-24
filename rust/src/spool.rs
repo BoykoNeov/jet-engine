@@ -488,6 +488,9 @@ pub struct SpoolTransient {
     /// pages' slam sets it, so a step there is solved for the subsonic nozzle instead. It acts only where the old
     /// instant refused, so a march that ran is the same arithmetic.
     pub march_below_choke: std::cell::Cell<bool>,
+    /// RUNG 112: the vane throat's effective area over the share of the face air that reaches the burner, handed to the
+    /// closures by `crate::flown_cooling` (which has already read the vane's law). `None` everywhere else: `A4` itself.
+    pub(crate) a4_held: std::cell::Cell<Option<f64>>,
 }
 
 impl SpoolTransient {
@@ -517,7 +520,8 @@ impl SpoolTransient {
         let pc_spec_d = gas.h_c(s3.tt) - gas.h_c(s2.tt);
         let p_ref = inner.inner.mdot_air_design * pc_spec_d;
         Self { inner, pc_spec_d, p_ref, hp_at: std::cell::Cell::new((f64::NAN, f64::NAN)),
-               hp_last: std::cell::Cell::new(f64::NAN), march_below_choke: std::cell::Cell::new(false) }
+               hp_last: std::cell::Cell::new(f64::NAN), march_below_choke: std::cell::Cell::new(false),
+               a4_held: std::cell::Cell::new(None) }
     }
 
     fn m(&self) -> &OffDesignMatcher { &self.inner.inner }
@@ -534,6 +538,9 @@ impl SpoolTransient {
         let pin = || -> Result<(f64, Option<HpTurb>), Abort> {
             Ok((mm.a4 * pt4 * try_choked_mfp(wg, tt4, f)? / powp(tt4, 0.5), None))
         };
+        if let Some(a4) = self.a4_held.get() {
+            return Ok((a4 * pt4 * try_choked_mfp(wg, tt4, f)? / powp(tt4, 0.5), None));
+        }
         if mm.hp_vane() == crate::hp_vane::HpVane::Pin {
             return pin();
         }
@@ -899,7 +906,7 @@ impl SpoolTransient {
     /// lifted: where the gas at the choke `pi_t` cannot even reach `p0` the nozzle is unchoked by a
     /// wide margin, and the turbine is solved for the subsonic nozzle directly instead of the
     /// choked-star rebuild refusing. Only the equilibrium's SECOND pass sets it (see
-    /// [`equilibrium_nu_below_choke`](Self::equilibrium_nu_below_choke)).
+    /// [`try_equilibrium_nu_below_choke`](Self::try_equilibrium_nu_below_choke)).
     #[allow(clippy::too_many_arguments)]
     fn try_instant_tail_at(
         &self, flight: &FlightCondition, nu: f64, tt4: f64, comp: &CompState, n: f64, tt2: f64,
@@ -1000,14 +1007,21 @@ impl SpoolTransient {
     pub fn equilibrium(
         &self, flight: &FlightCondition, tt4: f64, cmap: Option<&ComponentMap>,
     ) -> Instant {
-        let (nu, below_choke) = self.equilibrium_nu_below_choke(
+        self.try_equilibrium(flight, tt4, cmap).unwrap_or_else(|e| panic!("{}", e.0))
+    }
+
+    /// [`equilibrium`](Self::equilibrium) for a caller that can use its refusal.
+    pub fn try_equilibrium(
+        &self, flight: &FlightCondition, tt4: f64, cmap: Option<&ComponentMap>,
+    ) -> Result<Instant, Abort> {
+        let (nu, below_choke) = self.try_equilibrium_nu_below_choke(
             |nu| Ok(self.try_instant(flight, nu, tt4, cmap)?.phi),
             |nu| Ok(self.try_instant_below_choke(flight, nu, tt4, cmap)?.phi),
-        );
+        )?;
         if below_choke {
-            return self.try_instant_below_choke(flight, nu, tt4, cmap).unwrap_or_else(|e| panic!("{}", e.0));
+            return self.try_instant_below_choke(flight, nu, tt4, cmap);
         }
-        self.instant(flight, nu, tt4, cmap)
+        self.try_instant(flight, nu, tt4, cmap)
     }
 
     /// Root-find the shaft speed where `Phi(nu) = 0`. Shared by the `Tt4`-control equilibrium and
@@ -1044,16 +1058,16 @@ impl SpoolTransient {
     /// first speed whose shaft accelerates; that brackets the stable point. Where the second pass
     /// fails too, the FIRST pass's words are raised, so a refusal reads exactly as before.
     /// Returns the speed and whether the second pass found it.
-    fn equilibrium_nu_below_choke<F, G>(&self, mut strict: F, mut low: G) -> (f64, bool)
+    fn try_equilibrium_nu_below_choke<F, G>(&self, mut strict: F, mut low: G) -> Result<(f64, bool), Abort>
     where
         F: FnMut(f64) -> Result<f64, Abort>,
         G: FnMut(f64) -> Result<f64, Abort>,
     {
         match Self::try_bracket_nu(&mut strict, false) {
-            Ok(b) => (Self::illinois_nu(&mut strict, b), false),
+            Ok(b) => Ok((Self::illinois_nu(&mut strict, b), false)),
             Err(words) => match Self::try_bracket_nu(&mut low, true) {
-                Ok(b) => (Self::illinois_nu(&mut low, b), true),
-                Err(_) => panic!("{words}"),
+                Ok(b) => Ok((Self::illinois_nu(&mut low, b), true)),
+                Err(_) => Err(Abort(words)),
             },
         }
     }
@@ -1195,7 +1209,7 @@ impl SpoolTransient {
     /// away* rule: the two Python bodies are character-identical apart from the closure they call
     /// and the `Tt4` they record, and neither carries a comment claiming the other is separate.
     /// The rule's target is a duplication the SOURCE argues for; this one it does not.
-    fn march<F>(&self, nu0: f64, s_end: f64, ds: f64, mut inst_at: F) -> Vec<TransientPoint>
+    pub(crate) fn march<F>(&self, nu0: f64, s_end: f64, ds: f64, mut inst_at: F) -> Vec<TransientPoint>
     where
         F: FnMut(f64, f64) -> Result<Instant, Abort>,
     {
@@ -1445,10 +1459,10 @@ impl SpoolTransient {
     pub fn equilibrium_fuel(
         &self, flight: &FlightCondition, mdot_fuel: f64, cmap: Option<&ComponentMap>,
     ) -> Instant {
-        let (nu, below_choke) = self.equilibrium_nu_below_choke(
+        let (nu, below_choke) = self.try_equilibrium_nu_below_choke(
             |nu| Ok(self.try_instant_fuel(flight, nu, mdot_fuel, cmap)?.phi),
             |nu| Ok(self.try_instant_fuel_at(flight, nu, mdot_fuel, cmap, true)?.phi),
-        );
+        ).unwrap_or_else(|e| panic!("{}", e.0));
         if below_choke {
             return self.try_instant_fuel_at(flight, nu, mdot_fuel, cmap, true).unwrap_or_else(|e| panic!("{}", e.0));
         }
