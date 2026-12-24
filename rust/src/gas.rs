@@ -957,7 +957,29 @@ pub fn equil_solve(
 /// The atom-conservation asserts below it stay `assert!`: they are the working contract's
 /// standing conservation checks, they are unreachable on a converged solve, and Python's own
 /// march has never been measured to catch one.
+///
+/// A repeat is answered from the last solves (exact bits of all six inputs, so nothing can move; 2026-12-24, a
+/// speed-up): a matcher's outer loops walk the burner through the same trials again, and 75-79 % of the solves in rungs
+/// 41's and 104's tests were repeats. A refusal is not kept.
 pub fn try_equil_solve(
+    b_c: f64, b_h: f64, b_o: f64, n_inert: f64, t: f64, p: f64,
+) -> Result<[f64; 8], Abort> {
+    const N: usize = 256;
+    type Entry = Option<([u64; 6], [f64; 8])>;
+    thread_local! {
+        static MEMO: [std::cell::Cell<Entry>; N] = const { [const { std::cell::Cell::new(None) }; N] };
+    }
+    let key = [b_c, b_h, b_o, n_inert, t, p].map(f64::to_bits);
+    let slot = (key.iter().fold(0u64, |h, x| (h.rotate_left(5) ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15)) >> 56) as usize;
+    if let Some((_, comp)) = MEMO.with(|m| m[slot].get()).filter(|(k, _)| *k == key) {
+        return Ok(comp);
+    }
+    let comp = equil_solve_afresh(b_c, b_h, b_o, n_inert, t, p)?;
+    MEMO.with(|m| m[slot].set(Some((key, comp))));
+    Ok(comp)
+}
+
+fn equil_solve_afresh(
     b_c: f64, b_h: f64, b_o: f64, n_inert: f64, t: f64, p: f64,
 ) -> Result<[f64; 8], Abort> {
     // Seed, in SP_REACT order: CO2, H2O, CO, H2, OH, O, H, O2.
