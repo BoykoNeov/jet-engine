@@ -2,7 +2,7 @@
 
 **Status: PARTS 1 AND 2 BUILT. Part 1, 2026-12-23: the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2,
 P3, P6 and P10 scored: § 8. Part 2, 2026-12-24: the one-shaft *Fly it* and slam (`rust/src/flown_cooling.rs`), P4 and P8
-scored, BOTH MISSED IN PART: § 9. Not on the page yet.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+scored, BOTH MISSED IN PART: § 9. On the page's *Fly it*, one shaft, OFF by default so far: § 10.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
@@ -55,6 +55,7 @@ memory still point at the right line.
 | D43 the share tolerance on the page (O22) | **1e−6 ON THE NEW PATHS ONLY** (user, 2026-12-08, as recommended) — every re-set path this rung adds stops at 1e−6 (a ten-thousandth of a percent of the air; O9 (v): about half rung 93's passes); *Cool the turbine* keeps rung 93's `SHARE_TOL` 1e−12, so gate 6's reduce to rung 93 stays bit for bit |
 | D45 where the LP turbine's tapped air comes from (O24) | **HP-COMPRESSOR STAGES ONLY** (user, 2026-12-08, as recommended, after asking to research first) — D31's rule runs over the HP compressor's stage exits only; an LP-compressor stage is never named (asserted). Sourced: Pratt & Whitney's E3 (NASA CR-167973 pp. 166–167) takes every LP-turbine air stream from HP-compressor stages; its LP airfoils are uncooled (p. 114), so the source covers where the air comes from, not that LP vanes are cooled (D42's). Every compressor passes the same core air; cost on the hand route's 232 cells where an LP stage would qualify: median −0.04 % of thrust, worst −5.6 % |
 | D44 rung 104's LP law with air joining between the LP rows (O25) | **KEEP IT, STATED** (user, 2026-12-08, as recommended) — the law as it ships, reading the LP turbine's overall expansion on the gas entering it, blind to the air joining between its rows (D39's convention, now on a default-ON law). Exact at the design point and in D20's fixed mode; in re-set mode off by however much the ~2 % of core air joining between the LP rows moves with throttle — a concession in the spec. The capture is the cooled design's (D38) |
+| D46 the running line on the equilibrium gas (§ 9's cost) | **THE CHOSEN POINT ONLY BY DEFAULT, THE WHOLE LINE SELECTABLE** (user, 2026-12-24: the default as recommended, the option theirs) — only with the cooling air charged and only on that gas; the page says why there is no line. Built: § 10 |
 
 ## 0. What it adds, in one paragraph
 
@@ -1286,3 +1287,26 @@ lines, 69 of the 70 logs match line for line. The other, `slice_w_oracle`, match
 together, its two oracles race on the panic hook the file swaps (`slice_w_oracle.rs:404`), and an expected refusal can be
 printed in place of the real message. No test's verdict changes.
 **Owed on Windows:** as § 8 (`rust\sandbox-wasm\build.ps1`, `rust\test-all.ps1`, commit the rebuilt page).
+
+## 10. BUILT — the one-shaft *Fly it* on the page, and D46's choice (2026-12-24)
+
+**Code:** `rust/src/sandbox_cooled_fly.rs`, two settings on `FlySettings` (`cooling` off / re-set / fixed; `cool_line` point /
+full), the *Turbine cooling air* knobs and table in `docs/sandbox/template.html`. **Tests:** `rust/tests/sandbox_cooled_fly.rs`
+(7), twelve requests appended to the browser check, three checks in `browser.mjs`.
+
+- **D46.** On the equilibrium gas with the air charged, `running_grid` answers with the reason instead of a grid, unless the
+  whole line is asked for. The choice shows only on that gas. The whole line runs on its own worker, so a throttle move does
+  not wait behind it or restart it, and going back to the point stops it.
+- **Measured in a browser** (headless Chromium in this container, one run, re-set air): an equilibrium point 3.6 s; the whole
+  line **47 s** with one throttle move made during it (§ 9 had estimated "the better part of a minute"); that move answered in 4 s.
+- **The switch is OFF by default, which is NOT D14 yet.** D14 (on by default) stands for the finished rung. Today the opening
+  design flies two shafts, which are not charged, and the Design view does not charge either, so ON would refuse the page's
+  first *Fly it*. It goes on when those are built.
+- **Refused in words:** two shafts, an afterburner fitted, and the throttle slam (its march is built, § 9; its page view is not).
+- **Fixed on the way:** the T–s chart read station 5 on station 4's fuel-air ratio, the same number until cooling air joins
+  between them. On the reacting gas the nozzle's entropy rise read 1.05 J/(kg K) where 5.80 is right (put back once, the test
+  catches it). Every engine without cooling air is unchanged.
+- **The knobs of the cooling itself** (technology, metal, stages, loading, pre-swirl) stay at their defaults, stated on the page.
+
+**Owed on Windows:** as § 8. The committed page was built in this Linux container, so `check.ps1`'s freshness check will call it
+stale until `build.ps1` is run there.

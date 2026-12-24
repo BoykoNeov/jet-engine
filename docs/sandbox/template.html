@@ -365,6 +365,28 @@ footer h2.sec { margin: 8px 0 4px; }
           and the burning zone's speed are the design's (Design view); the duct and the dry throat are sized there.</p>
       </div>
     </fieldset>
+    <!-- Rung 112: the turbine's cooling air charged to the engine you fly (one shaft). -->
+    <fieldset id="fly-cool-set" hidden>
+      <legend>Turbine cooling air</legend>
+      <div class="knob"><label for="fly-cooling">Charge the engine for it <small>rung 112</small></label>
+        <select id="fly-cooling" style="grid-column: 1 / -1">
+          <option value="off">Off: the turbine is cooled for free</option>
+          <option value="reset">On, the air re-set at every throttle</option>
+          <option value="fixed">On, the air fixed at the design's</option>
+        </select></div>
+      <p class="note" id="fly-cool-two" hidden>Charged on the one-shaft engine only so far: set the fan pressure ratio to 1 and the
+        bypass ratio to 0 on the Design view.</p>
+      <div id="fly-cool-box" hidden>
+        <div class="knob" id="fly-cool-line-row" hidden><label for="fly-cool_line">Running line on this gas</label>
+          <select id="fly-cool_line" style="grid-column: 1 / -1">
+            <option value="point">Your point only (the default)</option>
+            <option value="full">The whole line (slow: 17 points, seconds each)</option>
+          </select></div>
+        <p class="note">Film-cooled 1985 metals, a three-stage turbine. The engine flown is the cooled design, sized with its cooling
+          air, so its thrust is below the Design view's, which does not charge for it yet. <b>Re-set</b> gives each row the air that
+          holds its metal at its limit; <b>fixed</b> keeps the design's air, so a hotter throttle overheats the metal.</p>
+      </div>
+    </fieldset>
     <fieldset id="slam-set" hidden>
       <legend>Slam the throttle</legend>
       <p class="note" style="margin-top:0">Move the throttle from a starting setting to the one above, and watch the engine take its time to follow.</p>
@@ -1397,6 +1419,12 @@ footer h2.sec { margin: 8px 0 4px; }
         steady point only while the nozzle is choked (rung 36); here the flow coefficient itself is shown at every
         moment, beside the stall line you set, and the stretches where the nozzle is unchoked are drawn thin and dashed.</p>
     </div>
+    <div class="card" id="fly-cool-card" hidden>
+      <h2 class="sec">Turbine cooling air</h2>
+      <p id="fly-cool-sum"></p>
+      <div class="scroll"><table id="fly-cool-table"><thead><tr><th>Row</th><th>Air, % of the compressor's</th><th>Air from</th>
+        <th>Air arrives at, K</th><th>Gas, K</th><th>Metal, K</th><th>Limit, K</th></tr></thead><tbody></tbody></table></div>
+    </div>
     <div class="card chart" id="map-card" hidden>
       <h2 class="sec">Compressor map</h2>
       <div class="toggle" role="group" aria-label="Which compressor's map" id="map-which" hidden style="max-width: 360px">
@@ -1734,7 +1762,9 @@ const twoF = () => !!F && ((F.design.alpha ?? 0) > 0 || (F.design.pi_f ?? DEFAUL
 const fanF = () => !!F && (F.design.alpha ?? 0) > 0;
 const lpWord = () => (fanF() ? "fan" : "low-pressure compressor");
 // A turbofan point takes ~0.1–0.7 s on the table gases (measured 2026-12-03, one thread): run it when a slider is let go.
-const slow = () => mode === "fly" && (SLOW.includes(F.gas) || (fanF() && F.gas !== "perfect"));
+// So does a cooled point (rung 112), where only the perfect gas is quick.
+const cooledF = () => !!F && (F.cooling || "off") !== "off";
+const slow = () => mode === "fly" && (SLOW.includes(F.gas) || ((fanF() || cooledF()) && F.gas !== "perfect"));
 // Size the blades (slice 2): B is the blade settings (turbojet::sandbox_blades::BladeSettings) on its
 // own two-spool engine. BLADE_NUM maps an engine knob's id to its setting; BLADE_KNOB a blade knob's
 // id to its field in B.lp / B.hp -- both spools at once while they are linked.
@@ -1917,6 +1947,10 @@ function showSettings() {
     for (const w of ["fan", "hp"]) $("slam-" + w).setAttribute("aria-pressed", String(mapWhich === w));
     // Rung 102: the afterburner fitted to the engine you fly.
     $("fly-ab").value = F.ab; $("fly-a8-match").checked = F.a8_match === 1;
+    // Rung 112: the cooling air; the running line's choice only where the line is slow.
+    $("fly-cooling").value = F.cooling || "off"; $("fly-cool_line").value = F.cool_line || "point";
+    $("fly-cooling").disabled = two && !cooledF(); $("fly-cool-two").hidden = !two;
+    $("fly-cool-box").hidden = !cooledF(); $("fly-cool-line-row").hidden = F.gas !== "equilibrium";
     $("fly-ab-box").hidden = F.ab === "none"; $("fly-a8").disabled = $("fly-a8-r").disabled = F.a8_match === 1;
   }
   if (SL) {
@@ -1941,7 +1975,8 @@ function showSettings() {
   $("ab-on").checked = S.afterburner === 1; $("ab-box").hidden = S.afterburner !== 1;
   // Rung 109: the fan's knobs once there is a bypass stream.
   $("fan-box").hidden = !(S.alpha > 0); mdotNote();
-  for (const id of ["fly-set", "fly-ab-set", "fly-tiles", "map-card", "slam-set", "slam-card"]) $(id).hidden = !fly;
+  if (!fly || !cooledF()) $("fly-cool-card").hidden = true;      // rung 112: shown by a cooled reply
+  for (const id of ["fly-set", "fly-ab-set", "fly-cool-set", "fly-tiles", "map-card", "slam-set", "slam-card"]) $(id).hidden = !fly;
   $("fly-tiles").hidden = !fly || twoF(); $("fly2-tiles").hidden = !fly || !twoF();       // rung 111
   for (const id of BLADE_VIEW) $(id).hidden = !blades;
   for (const id of CTL_VIEW) $(id).hidden = !controls;
@@ -2111,6 +2146,7 @@ async function runNow() {
   const fly = mode === "fly";
   if (fly && slow()) $("status").textContent = fanF()
     ? `Computing the turbofan on the ${GAS_WORDS[F.gas]} (about 0.1–0.7 s)…`
+    : cooledF() ? `Computing the cooled engine on the ${GAS_WORDS[F.gas]}` + (F.gas === "equilibrium" ? " (several seconds)…" : "…")
     : "Computing on the equilibrium gas (about half a second)…";
   const t = await model.ask(JSON.stringify(fly ? { op: "fly", fly: F } : { op: "run", settings: S }));
   if (my !== gen) return;                       // a newer change is already on its way
@@ -2121,7 +2157,7 @@ async function runNow() {
     $("bad-plain").textContent = plain;
     $("bad-raw").textContent = t.trap ? "Model message: " + t.trap.message : "";
     $("bad").classList.add("show");
-    for (const id of ["out", "ts", "stations", "perf", "map"]) $(id).classList.add("stale");
+    for (const id of ["out", "ts", "stations", "perf", "map", "fly-cool-card"]) $(id).classList.add("stale");
     $("status").textContent = fly ? "The engine does not run at this throttle and flight." : "This design does not run.";
     window.sandbox.state = "does-not-run";
     window.sandbox.trap = t.trap || { plain };
@@ -2130,14 +2166,14 @@ async function runNow() {
   }
   last = t.reply;
   $("bad").classList.remove("show");
-  for (const id of ["out", "ts", "stations", "perf", "map"]) $(id).classList.remove("stale");
+  for (const id of ["out", "ts", "stations", "perf", "map", "fly-cool-card"]) $(id).classList.remove("stale");
   $("status").textContent = fly
     ? `Flying on the ${GAS_WORDS[F.gas]}; the ${last.two ? "core " : ""}nozzle is ` +
       `${(last.two ? last.two.core_choked === 1 : last.choked) ? "choked" : "unchoked"}.`
     : "Running: " + $("gas").selectedOptions[0].textContent + ".";
   showAmbient(last.ambient);
   render();
-  if (fly) { showFrozen(); refreshMap(); scheduleSlam(); }
+  if (fly) { showFrozen(); drawCooled(); refreshMap(); scheduleSlam(); }
   window.sandbox.last = last; window.sandbox.state = "ran"; window.sandbox.trap = null;
 }
 
@@ -2361,7 +2397,7 @@ function leaveFly() {
   if (mode === "controls") stopCtl();
   if (mode === "burner") stopBurner();
   stopSlam();
-  mode = "design"; lineGen++; pinned = null; $("unpin").hidden = true; $("pin-legend").hidden = true;
+  mode = "design"; lineGen++; stopLine(); pinned = null; $("unpin").hidden = true; $("pin-legend").hidden = true;
   showSettings(); change();
 }
 const NOZZLE_WORDS = { expanded: "a fully expanded nozzle", exit_pressure: "the exit pressure you set",
@@ -2374,6 +2410,7 @@ function showFrozen() {
     : "";
   $("frozen").textContent = `Frozen from your design: pressure ratio ${fmt(d.pi_c)}, turbine inlet ${fmt(d.Tt4)} K, ` +
     `${fmt(d.mdot)} kg/s of air, at Mach ${fmt(s.M0, 3)} in ${fmt(s.T0)} K / ${fmt(s.p0 / 1e3)} kPa air. ` + asSet +
+    (last.cooling ? "Charged for its turbine's cooling air, it is a different engine: that air skips the burner. " : "") +
     `Frozen, it needs a fixed convergent nozzle (to have a throat), and on the ${GAS_WORDS[F.gas]} it makes ` +
     `${fmt(d.thrust / 1e3)} kN at its own design point.` +
     (last.two ? ` It flies on two shafts: the ${lpWord()} at a pressure ratio of ${fmt(d.pi_f, 4)} on the low-pressure ` +
@@ -2385,6 +2422,41 @@ function showFrozen() {
 // throttle at a time (op running_point) so a throttle move never waits behind more than one point.
 // Rung 111: on two shafts map_lines answers {fan, hp}, each {speed_lines, stall_line}, and each running point carries
 // `two`; the card shows one of the two compressors (mapWhich).
+// Rung 112: each turbine row's air and metal (a cooled fly reply's `cooling`).
+function drawCooled() {
+  const c = last && last.cooling;
+  $("fly-cool-card").hidden = !c;
+  if (!c) return;
+  const pc = x => fmt(x * 100, 3), over = Math.max(...c.rows.map(r => r.metal - r.limit));
+  $("fly-cool-sum").textContent = (c.total > 0
+    ? `The turbine takes ${pc(c.total)} % of the compressor's air here (${pc(c.design_total)} % at the design point). `
+    : `No row needs cooling air here (${pc(c.design_total)} % at the design point). `) +
+    (over > 0.5 ? `The hottest row is ${fmt(over, 3)} K over its limit: the blades would not last.`
+                        : "Every row is within its metal's limit.");
+  const tb = $("fly-cool-table").tBodies[0]; tb.innerHTML = "";
+  for (const r of c.rows) {
+    const tr = tb.insertRow();
+    const from = !(r.share > 0) ? "–" : r.tap !== null ? `compressor stage ${r.tap}` : r.switched ? "compressor exit (its tap is short of pressure)" : "compressor exit";
+    for (const v of [`Stage ${r.stage} ${r.row}`, r.share > 0 ? pc(r.share) : "0", from, r.share > 0 ? fmt(r.air_Tt, 4) : "–",
+                     fmt(r.gas_Tt, 4), fmt(r.metal, 4), fmt(r.limit, 4)]) tr.insertCell().textContent = v;
+  }
+}
+
+// The running line's points come one at a time from the page's worker, except where each takes seconds (rung 112's cooled
+// engine on the equilibrium gas): those run on their OWN worker, killed when the line is no longer wanted, so a throttle
+// move never waits behind one.
+let lineW = null, lineBusy = 0;
+const slowLine = () => cooledF() && F.gas === "equilibrium";
+function stopLine() {
+  if (lineW && lineBusy) { lineW.kill(); lineW = null; lineBusy = 0; }
+}
+async function lineAsk(text) {
+  if (!slowLine() || !model.kill) return model.ask(text);
+  if (!lineW) lineW = await spawnWorker();
+  const w = lineW;
+  lineBusy++;
+  try { return await w.ask(text); } finally { if (w === lineW) lineBusy--; }
+}
 let mapLines = null, mapKey = null, line = [], lineKey = null, lineGen = 0, mapWhich = "fan";
 async function refreshMap() {
   const k1 = JSON.stringify([F.design, F.gas, F.map, F.phi_surge, F.fan_map, F.phi_surge_fan]);
@@ -2394,19 +2466,23 @@ async function refreshMap() {
     mapLines = (!t.trap && (t.reply.speed_lines || t.reply.fan)) ? t.reply : null;
   }
   // The running line moves with every map shape on two shafts (both charts set the match), and with the HP vanes' law.
-  const k2 = JSON.stringify([F.design, F.gas, F.map, F.fan_map, F.hp_vane, F.reaction, F.T0, F.p0, F.M0]);
+  const k2 = JSON.stringify([F.design, F.gas, F.map, F.fan_map, F.hp_vane, F.reaction, F.T0, F.p0, F.M0, F.cooling, F.cool_line]);
   drawMap();
   if (k2 === lineKey) return;
   lineKey = k2; line = [];
   const my = ++lineGen;
+  stopLine(); drawMap();
   window.sandbox.line = 0;
   const grid = (await model.ask(JSON.stringify({ op: "running_grid", fly: F }))).reply;
+  if (my !== lineGen) return;
+  // Rung 112 (D46): the model leaves this engine's line out until it is asked for, and says why.
+  if (grid && grid.no_line) { $("map-progress").textContent = grid.no_line; window.sandbox.line = -1; return; }
   if (!Array.isArray(grid)) return;
   for (let i = 0; i < grid.length; i++) {
     if (my !== lineGen) return;
     $("map-progress").textContent = `running line: ${i + 1} of ${grid.length} throttles`;
-    const t = await model.ask(JSON.stringify({ op: "running_point", fly: { ...F, Tt4: grid[i] } }));
-    if (my !== lineGen) return;
+    const t = await lineAsk(JSON.stringify({ op: "running_point", fly: { ...F, Tt4: grid[i] } }));
+    if (my !== lineGen || t.killed) return;
     if (!t.trap && t.reply.ok) { line.push(t.reply); drawMap(); }
   }
   $("map-progress").textContent = line.length
@@ -2649,7 +2725,7 @@ function enterControls() {
   if (mode === "blades") stopLever();
   if (mode === "burner") stopBurner();
   stopSlam();
-  mode = "controls"; lineGen++; pinned = null; $("unpin").hidden = !cpinned; $("pin-legend").hidden = true;
+  mode = "controls"; lineGen++; stopLine(); pinned = null; $("unpin").hidden = !cpinned; $("pin-legend").hidden = true;
   $("bad").classList.remove("show");
   showSettings(); ctlKey = null; scheduleCtl();
 }
@@ -3006,7 +3082,7 @@ function enterCooling() {
   if (mode === "controls") stopCtl();
   if (mode === "burner") stopBurner();
   stopSlam();
-  mode = "cooling"; lineGen++; pinned = null; $("unpin").hidden = !clPinned; $("pin-legend").hidden = true;
+  mode = "cooling"; lineGen++; stopLine(); pinned = null; $("unpin").hidden = !clPinned; $("pin-legend").hidden = true;
   $("bad").classList.remove("show");
   showSettings(); clKey = null; scheduleCool();
 }
@@ -3171,7 +3247,7 @@ function enterBurner() {
   if (mode === "blades") stopLever();
   if (mode === "controls") stopCtl();
   stopSlam();
-  mode = "burner"; lineGen++; pinned = null; $("unpin").hidden = !bnPinned; $("pin-legend").hidden = true;
+  mode = "burner"; lineGen++; stopLine(); pinned = null; $("unpin").hidden = !bnPinned; $("pin-legend").hidden = true;
   $("bad").classList.remove("show");
   buildModelKnobs(); showSettings(); bnKey = null; bnChanged(true);
 }
@@ -3527,7 +3603,7 @@ function enterBlades() {
   stopSlam();
   if (mode === "controls") stopCtl();
   if (mode === "burner") stopBurner();
-  mode = "blades"; lineGen++; pinned = null; $("unpin").hidden = !bpinned; $("pin-legend").hidden = true;
+  mode = "blades"; lineGen++; stopLine(); pinned = null; $("unpin").hidden = !bpinned; $("pin-legend").hidden = true;
   showSettings(); change();
 }
 
@@ -4077,13 +4153,15 @@ function wire() {
   }
   for (const m of ["both", "temperature", "fuel"]) $("slam-" + m).addEventListener("click", () => { SL.mode = m; showSettings(); scheduleSlam(); });
   for (const q of Object.keys(SLAM_Q)) $("q-" + q).addEventListener("click", () => { slamQ = q; showSettings(); drawSlam(); });
-  $("fly-gas").addEventListener("change", () => { F.gas = $("fly-gas").value; change(); });
+  $("fly-gas").addEventListener("change", () => { F.gas = $("fly-gas").value; showSettings(); change(); });
   $("fly-map").addEventListener("change", () => { F.map = $("fly-map").value; change(); });
   $("fly-fan_map").addEventListener("change", () => { F.fan_map = $("fly-fan_map").value; change(); });   // rung 111
   for (const w of ["fan", "hp"]) $("map-" + w).addEventListener("click", () => { mapWhich = w; showSettings(); drawMap(); drawSlam(); });
   for (const w of ["fan", "hp"]) $("slam-" + w).addEventListener("click", () => { mapWhich = w; showSettings(); drawMap(); drawSlam(); });
   hpWire("fly", () => F, () => change());
   $("fly-ab").addEventListener("change", () => { F.ab = $("fly-ab").value; showSettings(); change(); });
+  $("fly-cooling").addEventListener("change", () => { F.cooling = $("fly-cooling").value; showSettings(); change(); });      // rung 112
+  $("fly-cool_line").addEventListener("change", () => { F.cool_line = $("fly-cool_line").value; showSettings(); change(); });
   $("fly-a8-match").addEventListener("change", () => { F.a8_match = $("fly-a8-match").checked ? 1 : 0; showSettings(); change(); });
   $("nozzle").addEventListener("change", () => { S.nozzle = $("nozzle").value; showSettings(); change(); });
   $("gas").addEventListener("change", () => { S.gas = $("gas").value; change(); });
@@ -4870,7 +4948,7 @@ function enterEngine() {
   if (mode === "controls") stopCtl();
   if (mode === "burner") stopBurner();
   stopSlam();
-  mode = "engine"; lineGen++; pinned = null; $("unpin").hidden = true; $("pin-legend").hidden = true;
+  mode = "engine"; lineGen++; stopLine(); pinned = null; $("unpin").hidden = true; $("pin-legend").hidden = true;
   $("bad").classList.remove("show");
   engKey = null; showSettings(); change();
 }

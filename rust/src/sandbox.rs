@@ -22,12 +22,14 @@ use crate::atmosphere::{self, Ambient};
 use crate::components::{choked_mfp, ram_recovery, Component, Nozzle};
 use crate::engine::{build_turbojet, score_or_static, EngineResult, FlightCondition, Losses};
 use crate::gas::{powp, Abort, FlowState, Gas};
+use crate::flown_cooling::Shares;
 use crate::hp_vane::HpVane;
 use crate::jobj;
 use crate::map::ComponentMap;
 use crate::matcher::{Branch, Rebuilt};
 use crate::spool::SpoolTransient;
 use crate::turbofan::{best_pi_f, build_turbofan, BestFan, CoreTo4, Fan, Turbofan, TurbofanResult};
+use crate::sandbox_cooled_fly::{self, FlyCooled};
 use crate::panels::{flight, real_losses, PI_C, TT4};
 use crate::visuals::Json;
 
@@ -584,7 +586,8 @@ pub fn ts_points(gas: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'st
         }
     };
     // Rung 102: the hot stations each on their OWN mixture — station 7 and the jet carry the afterburner's. Without one,
-    // station 9's fuel/air ratio IS station 4's, so this is the slice-1 arithmetic bit for bit.
+    // station 9's fuel/air ratio IS station 4's, so this is the slice-1 arithmetic bit for bit. Rung 112: likewise station
+    // 5, which carries the cooling air.
     let s_hot = |t: f64, p: f64, far: f64| {
         if gas.hot_is_cpg() {
             gas.spec.cp_t * (t / tref).ln() - gas.spec.r_t * (p / pref).ln()
@@ -599,7 +602,7 @@ pub fn ts_points(gas: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'st
         ("2", s_cold(st("2").tt, st("2").pt), st("2").tt),
         ("3", s_cold(st("3").tt, st("3").pt), st("3").tt),
         ("4", s_hot(st("4").tt, st("4").pt, far), st("4").tt),
-        ("5", s_hot(st("5").tt, st("5").pt, far), st("5").tt),
+        ("5", s_hot(st("5").tt, st("5").pt, st("5").far), st("5").tt),
     ];
     if r.stations.iter().any(|(l, _)| *l == "7") {
         pts.push(("7", s_hot(st("7").tt, st("7").pt, st("7").far), st("7").tt));
@@ -1021,6 +1024,9 @@ pub fn call(request: &str) -> String {
                 // leaves a default out).
                 kv.push(("fan_map".into(), Json::Str(d.fan_map.key().into())));
                 kv.push(("phi_surge_fan".into(), Json::Float(d.phi_surge_fan)));
+                // Rung 112.
+                kv.push(("cooling".into(), Json::Str("off".into())));
+                kv.push(("cool_line".into(), Json::Str("point".into())));
             }
             j
         }
@@ -1042,7 +1048,11 @@ pub fn call(request: &str) -> String {
                         },
                         "running_point" if crate::sandbox_two_shaft::two_shafts(&s) =>
                             crate::sandbox_two_shaft::running_point_json(&s),
+                        "running_point" if s.cooling.is_some() => sandbox_cooled_fly::running_point_json(&s),
                         "running_point" => running_point_json(&s),
+                        // Rung 112 (D46): the cooled engine on the equilibrium gas draws its point only, unless asked.
+                        "running_grid" if sandbox_cooled_fly::no_line(&s).is_some() =>
+                            jobj! { "no_line" => sandbox_cooled_fly::no_line(&s).unwrap() },
                         "running_grid" => Json::List(running_line_grid(&s).into_iter().map(Json::Float).collect()),
                         _ if crate::sandbox_two_shaft::two_shafts(&s) => crate::sandbox_two_shaft::map_lines(&s),
                         _ => map_lines(&s),
@@ -1137,6 +1147,12 @@ pub struct FlySettings {
     /// off their defaults (every earlier reply keeps its bytes).
     pub fan_map: MapShape,
     pub phi_surge_fan: f64,
+    /// RUNG 112 — the turbine's cooling air charged (`sandbox_cooled_fly`, one shaft): `None` off (the shipped plant,
+    /// untouched), or on, re-set at every point or fixed at the design. Written to a reply only off its default.
+    pub cooling: Option<Shares>,
+    /// With the cooling air on the EQUILIBRIUM gas: draw the whole running line (17 points of seconds each) instead of
+    /// the chosen point only (the default; the user's decision D46). Every other gas always draws it.
+    pub cool_line_full: bool,
 }
 
 /// Where the page's stall-line knob opens: rung 36's own panel value.
@@ -1160,7 +1176,7 @@ impl FlySettings {
         FlySettings { design, gas: GasModel::ThermallyPerfect, tt4: design.tt4, t0: design.t0,
                       p0: design.p0, m0: design.m0, map: MapShape::Flow, phi_surge: PHI_SURGE_DEFAULT,
                       ab: None, tt7: design.tt7, a8_ratio: 1.0, a8_match: false, hp_vane: HpVane::default(),
-                      fan_map: MapShape::Flow, phi_surge_fan: PHI_SURGE_DEFAULT }
+                      fan_map: MapShape::Flow, phi_surge_fan: PHI_SURGE_DEFAULT, cooling: None, cool_line_full: false }
     }
 
     /// The afterburner flown: the design's hardware knobs, this flight's temperature.
@@ -1206,6 +1222,9 @@ impl FlySettings {
         if let Json::Obj(kv) = &mut j {
             if self.fan_map != MapShape::Flow { kv.push(("fan_map".into(), Json::Str(self.fan_map.key().into()))); }
             if self.phi_surge_fan != PHI_SURGE_DEFAULT { kv.push(("phi_surge_fan".into(), Json::Float(self.phi_surge_fan))); }
+            // Rung 112's two, likewise.
+            if self.cooling.is_some() { kv.push(("cooling".into(), Json::Str(sandbox_cooled_fly::key(self.cooling).into()))); }
+            if self.cool_line_full { kv.push(("cool_line".into(), Json::Str("full".into()))); }
         }
         j
     }
@@ -1258,6 +1277,16 @@ impl FlySettings {
             Some(Json::Str(m)) => s.fan_map = MapShape::from_key(m)?,
             Some(o) => return Err(format!("setting \"fan_map\" must be text, got {o:?}")),
         }
+        match j.get("cooling") {
+            None => {}
+            Some(Json::Str(k)) => s.cooling = sandbox_cooled_fly::from_key(k)?,
+            Some(o) => return Err(format!("setting \"cooling\" must be text, got {o:?}")),
+        }
+        match j.get("cool_line") {
+            None => {}
+            Some(Json::Str(k)) if k == "point" || k == "full" => s.cool_line_full = k == "full",
+            Some(o) => return Err(format!("setting \"cool_line\" must be \"point\" or \"full\", got {o:?}")),
+        }
         s.hp_vane = HpVane::from_json(j, s.hp_vane)?;
         Ok(s)
     }
@@ -1269,6 +1298,7 @@ pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
     // RUNG 111: a turbofan flies (two shafts, `sandbox_two_shaft`); that engine's own refusals are there.
     crate::sandbox_two_shaft::precheck(s)?;
+    sandbox_cooled_fly::precheck(s)?;
     if s.design.compressor_polytropic || s.design.turbine_polytropic {
         return no("Flying the engine uses the isentropic efficiencies: the off-design solver reads the \
                    compressor and turbine through them. Switch both efficiency knobs to isentropic.");
@@ -1355,6 +1385,8 @@ pub struct FlyOutcome {
     pub curves: [Vec<(f64, f64)>; 2],
     /// Rung 102, with the afterburner fitted.
     pub ab: Option<FlyAb>,
+    /// Rung 112, with the turbine's cooling air charged (`design` is then the COOLED design's run).
+    pub cooled: Option<FlyCooled>,
 }
 
 /// The fields of rung 34's equilibrium the page reads.
@@ -1447,7 +1479,7 @@ pub struct FlyAb {
 /// Fly it's below-idle refusal (plan § 42; the pages' rule, § 38): the shaft settles at a speed, but the point has no
 /// positive thrust. The shared scoring is not built for that (its efficiency check cannot pass below zero thrust), so
 /// such a point reached the page as "the efficiency bookkeeping failed"; rung 34's low-speed wall had hidden most of them.
-fn fly_below_idle(thrust: f64) -> DoesNotRun {
+pub(crate) fn fly_below_idle(thrust: f64) -> DoesNotRun {
     DoesNotRun(format!(
         "At this throttle and flight the shaft settles at a steady speed, but the engine makes more drag than thrust \
          (net {thrust:.0} N): the jet's push no longer pays for the drag of the air the engine takes in. This is below \
@@ -1513,6 +1545,9 @@ pub const FLY_THROAT_TOL: f64 = 1e-7;
 /// Fly the design's hardware at `s`'s throttle and flight.
 pub fn fly(s: &FlySettings) -> Result<FlyOutcome, DoesNotRun> {
     fly_precheck(s)?;
+    if s.cooling.is_some() {
+        return sandbox_cooled_fly::fly(s);
+    }
     let st = fly_solver(s);
     let design = st.inner.inner.reference.clone();
     let fl = s.flight();
@@ -1528,7 +1563,7 @@ pub fn fly(s: &FlySettings) -> Result<FlyOutcome, DoesNotRun> {
             nu: eq.nu, n: eq.n, m: eq.m, phi: eq.flowcoef, pi_c: eq.pi_c, eta_c: eq.eta_c, eta_t: eq.eta_t,
             mdot_air: eq.mdot_air, thrust: eq.thrust, choked: eq.branch == Branch::Choked,
         };
-        return Ok(FlyOutcome { settings: *s, design, result, point, stall, ts, curves, ab: Some(FlyAb { curve, ..fab }) });
+        return Ok(FlyOutcome { settings: *s, design, result, point, stall, ts, curves, ab: Some(FlyAb { curve, ..fab }), cooled: None });
     }
     let eq = st.equilibrium(&fl, s.tt4, Some(&cmap));
     if !(eq.thrust > 0.0) {
@@ -1550,7 +1585,7 @@ pub fn fly(s: &FlySettings) -> Result<FlyOutcome, DoesNotRun> {
         nu: eq.nu, n: eq.n, m: eq.m, phi: eq.flowcoef, pi_c: eq.pi_c, eta_c: eq.eta_c, eta_t: eq.eta_t,
         mdot_air: eq.mdot_air, thrust: eq.thrust, choked: eq.branch == Branch::Choked,
     };
-    Ok(FlyOutcome { settings: *s, design, result, point, stall, ts, curves, ab: None })
+    Ok(FlyOutcome { settings: *s, design, result, point, stall, ts, curves, ab: None, cooled: None })
 }
 
 /// The page's view of a fly run, FULL precision. The operating point carries slice 1's keys (so
@@ -1588,6 +1623,9 @@ pub fn fly_json(o: &FlyOutcome) -> Result<Json, DoesNotRun> {
         },
     };
     if let (Json::Obj(a), Json::Obj(b)) = (&mut j, extra) { a.extend(b); }
+    if let (Some(c), Json::Obj(kv)) = (&o.cooled, &mut j) {
+        kv.push(("cooling".into(), sandbox_cooled_fly::json(s, c)?));
+    }
     if let (Some(ab), Json::Obj(kv)) = (&o.ab, &mut j) {
         let mut leg = Vec::new();
         for &(sv, t) in &ab.curve {
@@ -1780,6 +1818,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(check_one_shaft_requests());
     out.extend(check_one_shaft_copies());
     out.extend(check_two_slam_requests());
+    out.extend(sandbox_cooled_fly::check_requests());
     out
 }
 

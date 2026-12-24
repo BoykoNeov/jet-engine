@@ -201,3 +201,9 @@ its air. NEXT: the user's call on the cost (equilibrium gas 2.5 s a point native
 registered grid is scored, compare the scan's cells with the ROW'S OWN WORDS; I scanned another reading of P8 and wrote
 "the whole registered grid" (caught before commit). A row that lists knobs must say which go together. (3) A law fed its
 own last answer can diverge in one regime only (the vane law below choke): test every law × an UNCHOKED design.
+**2026-12-24: D46** (user): the cooled *Fly it* on the equilibrium gas works out the chosen point only by default, the whole
+running line SELECTABLE. Built on the page for one shaft (anchor § 10; `sandbox_cooled_fly.rs`); the full line measured 47 s in
+a browser. The charge switch is OFF by default until two shafts and the Design view charge too (D14 = on, still owed). NEXT:
+two shafts, or the cooled slam on the page.
+**Lesson:** a shared page helper can hold an identity that a new effect breaks (the T–s chart read station 5 on station 4's
+mixture, true until air joins between them): grep the helpers for "the same value, so" comments before reusing them.

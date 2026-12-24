@@ -145,6 +145,10 @@ pub fn slam_precheck(s: &SlamSettings) -> Result<(), DoesNotRun> {
         return no("The throttle slam flies the engine without an afterburner. Set the afterburner to \"not fitted\" \
                    to slam the throttle; an afterburner lit during a slam is on the Controls view.");
     }
+    if s.fly.cooling.is_some() {
+        return no("The throttle slam with the turbine's cooling air charged is not on the page yet. Turn the cooling air \
+                   off to slam the throttle.");
+    }
     // Rung 111: a design with a fan pressure ratio above 1 flies two shafts — at bypass 0 the slam is the two-shaft
     // march (`sandbox_two_slam`); on a turbofan it waits for rung 114.
     if crate::sandbox_two_shaft::two_shafts(&s.fly) && s.fly.design.alpha > 0.0 {

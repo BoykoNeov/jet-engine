@@ -26,7 +26,7 @@
 //! # Reduce — by dispatch
 //!
 //! A state no row needs air at is rung 34's (or 35's) own instant, returned untouched. A design that needs no air leaves
-//! the throats untouched, so there a cold point is today's point bit for bit. Nothing on the page calls this module yet.
+//! the throats untouched, so there a cold point is today's point bit for bit. The page's *Fly it* calls this through `sandbox_cooled_fly`.
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -35,7 +35,7 @@ use crate::afterburner::try_score_total_or_static;
 use crate::charged_cooling::{check_shares, kind, row_metal, shares_of, try_charged_design, try_charged_design_on, try_expand,
                              try_row_need, Charge, ChargedDesign, Expansion, RowReading, Taps, TAP_MARGIN};
 use crate::components::{choked_mfp, ram_recovery, Nozzle, NozzleExit, Turbine};
-use crate::engine::{build_turbojet, FlightCondition, Losses, Performance};
+use crate::engine::{build_turbojet, EngineResult, FlightCondition, Losses, Performance};
 use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::hp_vane::{HpCapacity, HpVane};
 use crate::map::ComponentMap;
@@ -98,6 +98,8 @@ pub struct CooledInstant {
 
 impl CooledInstant {
     pub fn total_share(&self) -> f64 { self.rows.iter().map(|r| r.share).sum() }
+    /// The gas the state was worked out on, for any later property read of its stations.
+    pub fn gas(&self) -> &Gas { &self.gas }
     /// How far the hottest row is past its limit, K (negative: every row inside it).
     pub fn over_limit(&self) -> f64 { self.rows.iter().map(|r| r.metal - r.limit).fold(f64::NEG_INFINITY, f64::max) }
 }
@@ -108,6 +110,15 @@ pub struct CooledPoint {
     pub at: CooledInstant,
     pub stations: Vec<(&'static str, FlowState)>,
     pub performance: Performance,
+}
+
+impl CooledPoint {
+    /// The point in the shipped engine's own shape.
+    pub fn result(&self) -> EngineResult {
+        let e = &self.at.exit;
+        EngineResult { stations: self.stations.clone(), performance: self.performance, v0: self.at.inst.v0, v9: e.v9, m9: e.m9,
+                       t9: e.t9, p9: e.p9 }
+    }
 }
 
 /// One recorded instant of a slam.
@@ -555,7 +566,11 @@ impl FlownCooling {
 
     /// A steady point with its station table, scored on the fuel over all the face air.
     pub fn try_point(&self, fl: &FlightCondition, tt4: f64, cmap: Option<&ComponentMap>) -> Result<CooledPoint, Abort> {
-        let at = self.try_equilibrium(fl, tt4, cmap)?;
+        self.try_table(fl, self.try_equilibrium(fl, tt4, cmap)?)
+    }
+
+    /// The station table of a steady instant already solved.
+    pub fn try_table(&self, fl: &FlightCondition, at: CooledInstant) -> Result<CooledPoint, Abort> {
         let mm = &self.st.inner.inner;
         let (s0, v0) = mm.freestream_for(fl);
         let (i, e) = (&at.inst, &at.exit);

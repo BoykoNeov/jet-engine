@@ -183,6 +183,7 @@ pub mod sandbox;
 pub mod sandbox_blades;
 pub mod sandbox_burner;
 pub mod sandbox_controls;
+pub mod sandbox_cooled_fly;
 pub mod sandbox_cooling;
 pub mod sandbox_cutaway;
 pub mod sandbox_transient;

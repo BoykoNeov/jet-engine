@@ -1327,6 +1327,28 @@ try {
   check('the_engine_returns_to_the_opening_design', engBack.state === 'ran' && !close(engBack.cut, natFor('cutaway', {})), JSON.stringify(engBack.state));
   await ev(`window.sandbox.design()`);
 
+  // 17b. RUNG 112: the cooling air charged on Fly it (one shaft), and D46 -- on the equilibrium gas the chosen point only,
+  // the whole line when it is asked for, that line on its own worker, stopped when the choice goes back.
+  await ev(`window.sandbox.set({pi_f: 1})`);
+  const coolState = await ev(`window.sandbox.fly({cooling: 'reset', gas: 'perfect', Tt4: 1300})`, 60000);
+  const coolNat = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).map(l => l.split('\t')).filter(l => l.length === 2)
+    .map(([q, r]) => [JSON.parse(q), r]).find(([q]) => q.op === 'fly' && q.fly.cooling === 'reset' && q.fly.gas === 'perfect' && q.fly.Tt4 === 1300);
+  const coolGap = coolNat ? close(await ev('window.sandbox.last'), JSON.parse(coolNat[1])) : 'no native reply';
+  const coolCard = await ev(`[document.getElementById('fly-cool-card').hidden, document.getElementById('fly-cool-table').tBodies[0].rows.length, document.getElementById('fly-cool-line-row').hidden]`);
+  check('the_cooled_engine_flies_and_shows_every_row', coolState === 'ran' && !coolGap && JSON.stringify(coolCard) === '[false,6,true]',
+        JSON.stringify([coolState, coolGap, coolCard]));
+  const prog = `document.getElementById('map-progress').textContent`;
+  await ev(`window.sandbox.fly({gas: 'equilibrium'})`, 60000);
+  const pointOnly = await waitFor(`/no running line/.test(${prog})`);
+  const pointChoice = await ev(`[document.getElementById('fly-cool-line-row').hidden, document.getElementById('fly-cool_line').value]`);
+  check('on_the_equilibrium_gas_the_cooled_engine_shows_its_point_only', pointOnly && JSON.stringify(pointChoice) === '[false,"point"]',
+        JSON.stringify([await ev(prog), pointChoice]));
+  await ev(`(e => { e.value = 'full'; e.dispatchEvent(new Event('change')); })(document.getElementById('fly-cool_line'))`);
+  const lineRuns = await waitFor(`/running line: ([2-9]|1[0-7]) of 17/.test(${prog})`, 90000);
+  await ev(`(e => { e.value = 'point'; e.dispatchEvent(new Event('change')); })(document.getElementById('fly-cool_line'))`);
+  check('the_whole_line_runs_when_chosen_and_stops_when_not', lineRuns && await waitFor(`/no running line/.test(${prog})`, 60000), await ev(prog));
+  await ev(`window.sandbox.design()`);
+
   // 18. Nothing threw on the page along the way.
   const thrown = s.events.filter(e => e.method === 'Runtime.exceptionThrown').map(e => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text);
   check('no_uncaught_errors_on_the_page', thrown.length === 0, thrown.join(' | ').slice(0, 400));
