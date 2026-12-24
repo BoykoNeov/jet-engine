@@ -1,7 +1,7 @@
 # Test runtime — where it goes, and what is worth doing about it
 
-**STATUS: ANALYSIS ONLY. Nothing in this document has been applied.** No profile key, no runner,
-no test file was changed to produce it. It exists so the next person who reaches for "make the
+**STATUS: § 8 (2026-12-24) IS WHAT WAS DONE. §§ 0–7 are the older analysis, before any of it.** No profile key, no runner,
+no test file was changed to produce those. It exists so the next person who reaches for "make the
 gate faster" starts from a measurement instead of a guess, and so the two things that look like
 wins but are not are written down beside the one that is.
 
@@ -185,3 +185,54 @@ gate time is documentation, not a signal. Both belong on the **iterate tier**
 
 **Do none of it inside a slice step.** A profile or runner change invalidates the very run a step
 is waiting on, which is how a green gate stops meaning anything.
+
+---
+
+## 8. DONE, 2026-12-24 — the build, the shards, and the model
+
+The user asked for faster tests "even if this risks sacrificing some program accuracy". **None was sacrificed**: every
+bit-for-bit gate passes unchanged, no test was removed, loosened or thinned.
+
+### Where the time was (the GitHub run 51637510068, 67 minutes)
+
+- **Building: 21 to 34 minutes of every shard.** Each of the seven built all ~250 test programs to run its own share, and
+  thin LTO re-optimised the whole model for each program. § 4 had named both; no one had measured them on GitHub.
+- **One shard of seven held `rung104` and `rung111`** (1 508 and 1 361 s) and ran 32 minutes; the shortest ran 6.
+- **`pow` was over half of the run time**, and 60–75 % of the slow marches sat in one place: rung 38's turbine choke match,
+  44 halvings, each holding rung 30's sonic-throat search of 43 more.
+
+### What was changed
+
+| | what | why no number moves |
+|---|---|---|
+| `[profile.gate]` | the release code, no LTO, 16 codegen units; a test program links in ~2 s of CPU instead of ~19 | Rust never reorders floating point; timed on `slice_m_oracle`: no slower |
+| `test-all.ps1 -Only` | builds only the programs it will run, takes several patterns | — |
+| `windows-gate.yml` | 10 shards dealt out by `rust/test-times.tsv`; a new test file is always in exactly one | — |
+| `replay.rs` | the root is found by secant first, then the SAME halving is run, evaluating only the midpoints near it | the branch at every other midpoint is known; both edges of the window are proven by evaluation |
+| `gas.rs` | T³, T⁴, T⁵ remembered by the bits of T; the 1000 K join and an inversion's first readings taken once per mixture; the equilibrium elimination on the stack | the same operations on the same inputs |
+| `gas.rs`, `components.rs` | the last inversions, `pr` readings and sonic throats of a table section remembered (half to two thirds of rung 111's were exact repeats): a third off that test | keyed on the argument's bits and a 64-bit hash of the section's coefficients |
+| `gas.rs`, `two_spool.rs` | repeated equilibrium solves and perfect-gas choke matches answered from a memo keyed on every input's bits (75–79 % of rung 41's and 104's equilibrium solves were exact repeats) | pure functions |
+
+`[profile.release]` is untouched, because the committed page is built with it.
+
+**The one trap.** The replay's window was first 1e-12 wide, and one point in five on the table gases then moved its last
+digits: their temperature inversions stop within 1e-11, which roughens the turbine residual to ~1e-11. The window there is now
+1e-10. Checked against the old code on random points, four gases: 94 000 points, three choke matches each, plus whole
+matches: identical bits. The cost counters (`tau_calls`, the gated 47) count what the halving reads, evaluated or not.
+
+### Not done
+
+- **The oracles still sweep once per arm** (PyPy, CPython, and some a third time). § 3 refused sharing it because an idle
+  16-core box gains nothing; on GitHub's four busy cores it would. Each file mixes its sweep with its comparison in its own way.
+- **Looser solver tolerances.** They would move numbers, and every oracle and golden with them, for less than the above gave.
+
+### Measured
+
+GitHub, Windows, wall clock of the whole gate (four cores a shard; machines differ by up to ~1.6x from run to run):
+
+| run | commit | shards | build per shard | whole gate |
+|---|---|---|---|---|
+| 51637510068 | `aa8a084`, before | 7 | 21–34 min | 67 min |
+| 51663090551 | `2513088` | 8, dealt by the OLD times | 48–66 s | 13 min |
+
+In the second run every test passed but the page's freshness check (the page is a Windows build and had yet to be rebuilt).
