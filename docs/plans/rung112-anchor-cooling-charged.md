@@ -1373,3 +1373,18 @@ fail with the same digits on the commit before. `cli_golden` stops at its first 
 compared between the two builds directly: byte-equal. The other programs were not rerun.
 
 **Owed on Windows:** as § 8. The committed page was not rebuilt: no page reply moves.
+
+## 12. The Windows gate run: §§ 8 to 11's debt is paid (2026-12-24)
+
+**The whole gate passes on Windows:** 255 of 255 programs, 3 329 tests passed, 0 failed, 13 ignored, on commit `aa8a084` with
+Rust 1.100.0 (GitHub run 51637510068, `windows-latest`). So **the 169 tests that fail in the Linux container (§§ 8, 9) are that
+platform's**, as § 8 said; none of them fails here.
+
+- **The page is rebuilt on Windows** (`cba71b8`). It was built on one Windows PC, and `check.ps1` on GitHub's machine built the
+  same bytes. The browser checks pass on it.
+- **The PC that built the page** also ran 186 of the 255 programs, all passing; the run was then stopped as a repeat of GitHub's.
+- **`test-all.ps1` needed a fix** (`aa8a084`): Rust 1.100's cargo writes test programs to `target\release\build\*\*\out`, not
+  `target\release\deps`, and the script's pruning step stopped on the missing folder.
+- **From now on every push runs this gate** (`.github/workflows/windows-gate.yml`, about 67 minutes), so a rung built on Linux
+  no longer owes a Windows run. It still owes the page: a Linux build gives other bytes, so the gate fails until `build.ps1` is
+  run on Windows with the pinned Rust and the page committed.
