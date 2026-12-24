@@ -1308,5 +1308,10 @@ full), the *Turbine cooling air* knobs and table in `docs/sandbox/template.html`
   catches it). Every engine without cooling air is unchanged.
 - **The knobs of the cooling itself** (technology, metal, stages, loading, pre-swirl) stay at their defaults, stated on the page.
 
+**Tests run (Linux container).** The 58 test programs that touch the page, the cooling or this file's code: 54 pass; `cli_golden`,
+`rung104`, `slice_v_oracle` and `visuals` hold five failing tests, all five on § 9's list from before part 2. Browser build against
+the native model: 508 of 508 requests. `browser.mjs`, its Windows paths and process commands swapped for Linux ones: 145 of 145.
+The other programs were not rerun.
+
 **Owed on Windows:** as § 8. The committed page was built in this Linux container, so `check.ps1`'s freshness check will call it
 stale until `build.ps1` is run there.
