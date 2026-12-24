@@ -4,7 +4,8 @@
 P3, P6 and P10 scored: § 8. Part 2, 2026-12-24: the one-shaft *Fly it* and slam (`rust/src/flown_cooling.rs`), P4 and P8
 scored, BOTH MISSED IN PART: § 9. On the page's *Fly it*, one shaft, OFF by default so far: § 10. Part 3, 2026-12-24: the
 two-shaft design point (`rust/src/charged_two_shaft.rs`), P7 scored 18 of 18: § 11. Part 4, 2026-12-24: that engine and the
-turbofan in *Fly it* (`rust/src/flown_two_cooling.rs`), steady points only, on the page: § 13.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+turbofan in *Fly it* (`rust/src/flown_two_cooling.rs`), steady points only, on the page: § 13. Part 5, 2026-12-24: the page's
+*Design* and *Engine* views (`rust/src/sandbox_cooled_design.rs`, `sandbox_cutaway.rs`): § 14.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
@@ -1440,3 +1441,40 @@ afterburner with cooling, the Design and Engine views, D14's switch ON. The two-
 **Tests run.** GitHub's Windows gate on the build commit (`0bef2cd`, run 51672102819): every program passes but `sandbox_page` and
 `sandbox-browser`, which saw the page of the commit before. The page committed next is that run's own build. In the Linux container
 the 36 programs with a fan, the cooling or the page: `cli_golden`, `rung104` and `visuals` fail there and pass on Windows (§ 12).
+
+## 14. BUILT, part 5 — the *Design* and *Engine* views (2026-12-24)
+
+No new physics: §§ 8 and 11's design points, reached from the page. `Settings` gains the switch (`cooling`, off) and the knobs
+of D21, D23 and D25 (`cool_stages` 3, `cool_loading` 2, `cool_pre_swirl` 0.5); *Fly it* reads the same three.
+
+**Which engine.** Two shafts whenever *Fly it* flies two (bypass above 0 or a fan ratio above 1), so D38's return holds. One
+consequence is said on the page: at bypass 0 the fan ratio did not move the design point, and charged it does, because it
+splits the shafts. The afterburner is charged on one shaft and on two without bypass air; its "unlit" twin is the cooled engine.
+
+**Measured**, equilibrium gas, against the same design cooled for free:
+
+| design | thrust | TSFC | air |
+|---|---|---|---|
+| one shaft (fan ratio 1) | −6.03 % | −2.54 % | 8.42 % |
+| the opening design (two shafts) | −4.90 % | −1.91 % | 6.72 % |
+| bypass 6 | −4.84 % | −1.20 % | 5.98 % |
+| the opening design, afterburner lit | −1.56 % | +1.77 % | 6.72 % |
+
+Lit, the charge costs fuel per thrust as well: the afterburner burns fuel to reheat the whole, cooler stream.
+
+**The fan's best ratio and chart** are asked for after the run, one bypass ratio at a time, so a slider never waits for them.
+
+**The Engine view** draws the design's own turbine stages, the two compressors (each sized by rung 85 on its own duty, counts asserted
+equal to the ones the taps sit on), and one stream per row that takes air, from its tap. Stated there: with bypass air the drawn
+low-pressure stages turn with the fan's shaft, though that compressor sized alone would turn faster (13 799 rpm against 5 320 at
+bypass 6), so on that shaft it would need more stages than are counted. "Every loss at ideal" switches the charge off.
+
+**Design against *Fly it*, a tolerance.** The two settle the same shares from different first taps and stop inside D43's 1e-6: at
+three stages the thrusts are equal, at four they differ by 7e-7. The gate's bar is 2e-6.
+
+**Checks.** Off, all 516 earlier native replies are byte-identical, also with the three knobs moved. A design needing no air is the
+uncooled one number for number. The mixed-in air closes stations 41 and 5 from the reply alone. The chart's best beats a 60-point
+grid. The browser check holds every drawn row, stream, share and shaft speed to the native reply.
+
+**Not built:** the cooled slam on the page, an afterburner with cooling in *Fly it*, D17 (the Burner's nozzle reading, said on
+that view), D16, D28, D40, D41, and D14's switch ON, one page constant (`COOLING_OPENS`) that waits for the user.

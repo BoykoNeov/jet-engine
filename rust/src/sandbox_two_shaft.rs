@@ -22,7 +22,7 @@ use crate::visuals::Json;
 
 /// Which engine *Fly it* flies (anchor D6): two shafts when the design has a bypass stream or a fan pressure ratio above
 /// 1 (rung 110's rule); otherwise the one-shaft path.
-pub fn two_shafts(s: &FlySettings) -> bool { s.design.alpha > 0.0 || s.design.pi_f > 1.0 }
+pub fn two_shafts(s: &FlySettings) -> bool { s.design.two_shafts() }
 
 /// The two-shaft engine's own refusals, in words (anchor D9). Called first by `sandbox::fly_precheck`; nothing here on
 /// one shaft.
@@ -186,7 +186,7 @@ pub(crate) fn point_json_on(s: &FlySettings, ft: &FlownTurbofan, d: &TurbofanRes
     let settings = Settings { t0: s.t0, p0: s.p0, m0: s.m0, tt4: s.tt4, pi_c: p.pi_f * p.pi_hpc, mdot: p.mdot_core,
                               gas: s.gas, nozzle: NozzleMode::Convergent, afterburner: false, alpha: p.alpha,
                               pi_f: p.pi_f, ..s.design };
-    let op = Outcome { settings, result: tr.core.clone(), ts, curves, ab: None, fan };
+    let op = Outcome { settings, result: tr.core.clone(), ts, curves, ab: None, fan, cooled: None };
     let mut j = outcome_json(&op)?;
     let m = ft.map_core().expect("two shafts");
     let d_thrust = d.thrust_per_core() * s.design.mdot;

@@ -408,6 +408,9 @@ pub struct Inlet {
 pub fn design_run(design: &Settings) -> Result<(Engine, EngineResult, Inlet), DoesNotRun> {
     let mut s = *design;
     s.gas = GasModel::Equilibrium;
+    // Rung 112: the burner's inlet does not depend on the turbine's cooling air, and station 9 here stays uncooled (the
+    // page says so), so the switch and its knobs' refusals do not reach this view.
+    s.cooling = false;
     sandbox::precheck(&s)?;
     let engine = build_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses());
     let r = engine.run(&s.flight(), s.mdot);

@@ -1218,13 +1218,15 @@ try {
   const natLines = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(l => l.startsWith('{"op":"cutaway'))
     .map(l => l.split('\t')).map(([q, r]) => [JSON.parse(q), JSON.parse(r)]);
   const opening = first.settings;
+  const pageDefaults = await ev(`(async () => (await model.ask(JSON.stringify({ op: 'defaults' }))).reply)()`);
   const natFor = (op, d, ideal = false) => {
     const want = { ...opening, ...d };
     // Roadmap A11: the fan's and the afterburner's knobs are in the key too (the reply carries them only off their
     // defaults, so an absent one is the default on both sides).
     const hit = natLines.find(([q]) => q.op === op && !!q.ideal === ideal && q.settings.gas === want.gas && q.settings.nozzle === want.nozzle
       && ['pi_c', 'mdot', 'M0', 'Tt4', 'T0', 'p0', 'alpha', 'pi_f', 'Tt7'].every(k => (q.settings[k] ?? null) === (want[k] ?? null))
-      && (q.settings.afterburner ?? 0) === (want.afterburner ?? 0));
+      && (q.settings.afterburner ?? 0) === (want.afterburner ?? 0)
+      && ['cooling', 'cool_stages', 'cool_loading', 'cool_pre_swirl'].every(k => (q.settings[k] ?? pageDefaults[k]) === (want[k] ?? pageDefaults[k])));
     return hit ? hit[1] : null;
   };
   const rel = (a, b) => typeof a === 'number' && typeof b === 'number' && Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(b), 1);
@@ -1323,9 +1325,79 @@ try {
   const rtNat = natFor('cutaway', { alpha: 1, afterburner: 1 });
   check('a_fan_with_the_afterburner_is_the_models_refusal', rt.state === 'does-not-run' && !!rtNat && rtNat.ok === 0
         && rtText === rtNat.reason && await ev(`document.getElementById('eng-card').hidden`) === true, JSON.stringify([rt.state, rtText, rtNat]));
+  // RUNG 112: the cooling air charged (turbojet::sandbox_cutaway::cooled_check_designs -- the same designs). The drawing has
+  // the charged design's own rows, split between the two shafts, each low-pressure one turning at its shaft's one rate; one
+  // stream per row that takes air, from the stage the model taps, as wide as its share; the gas's temperatures inside the turbine.
+  const coolDesigns = [{ pi_f: 1 }, {}, { alpha: 6, Tt4: 1650, cool_stages: 4 }, { afterburner: 1, Tt4: 1400 }, { Tt4: 950 }].map(d => ({ cooling: 1, ...d }));
+  const coolSeen = [];
+  for (const [i, d] of coolDesigns.entries()) {
+    const r = await ev(`window.sandbox.engine(${JSON.stringify(d)})`, 60000);
+    const nat = natFor('cutaway', d), natF = natFor('cutaway_flame', d);
+    const e = r.state !== 'ran' ? `state ${r.state}` : !nat || !natF ? 'no native line' : close(r.cut, nat);
+    const c = r.cut, dr = r.drawn, q = dr && dr.cool, lp = c && c.lp_compressor, ca = c && c.run.cooling;
+    const st = l => { const x = c.run.stations.find(y => y.label === l); return x ? x.Tt : null; };
+    const same = (a, b) => a === null || b === null ? a === b : rel(a, b);
+    const tiles = await ev(`document.getElementById('eng-readouts').children.length`);
+    const takes = ca ? ca.rows.filter(x => x.share > 0) : [];
+    const off = !q ? ['no cooled drawing'] : [
+      ['compressor rows', dr.rows === c.compressor.stages + (lp ? lp.stages : 0) && q.lpRows === (lp ? lp.stages : 0)],
+      ['turbine rows', dr.turbineRows === ca.stages && q.lpTurbineRows === (ca.turbine[1] ?? 0)],
+      ['front shaft', rel(dr.rps * 60 * dr.slow, c.compressor.rpm)],
+      ['low-pressure shaft', lp ? rel(q.lpRps * 60 * dr.slow, (c.fan || lp).rpm) : q.lpRps === null],
+      ['air speeds', rel(dr.speeds.vx, c.speeds.vx) && rel(q.vxH, c.compressor.vx)],
+      ['streams', q.streams.length === takes.length && takes.every((x, j) => { const y = q.streams[j]; return y.stage === x.stage && y.row === x.row
+        && y.T === x.air_Tt && (y.share === null || rel(y.share, x.share)) && y.from === (x.tap === null ? null : (lp ? lp.stages : 0) + x.tap - 1); })],
+      ['one stream wide enough to read', takes.length === 0 || q.streams.some(y => y.share !== null)],
+      ['gas inside', same(q.T25, st('25')) && same(q.T41, st('41')) && same(q.T45, st('45'))],
+      ['tiles', tiles === c.run.stations.length && JSON.stringify([...dr.stations].sort()) === JSON.stringify(c.run.stations.map(x => x.label).sort())],
+    ].filter(([, ok]) => !ok).map(([k]) => k);
+    check(`the_engine_draws_cooled_check_design_${i}_as_the_model_computes_it`, !e && off.length === 0,
+          `${e || ''} off: ${JSON.stringify(off)} drawn ${JSON.stringify(dr)}`);
+    coolSeen.push([q && q.streams.length, q && q.lpTurbineRows]);
+    if (process.env.SANDBOX_SHOTS) { await shot(`engine-cooled-${i}`); if (i === 2) { await shot('engine-cooled-dark', 1280, true); await shot('engine-cooled-phone', 390); } }
+  }
+  check('the_cooled_check_designs_move_the_streams_and_the_stages', [0, 1].every(k => new Set(coolSeen.map(x => x[k])).size > 1), JSON.stringify(coolSeen));
+  const coolIdeal = await ev(`window.sandbox.engine(${JSON.stringify(coolDesigns[0])}, 'ideal')`, 60000);
+  check('every_loss_at_ideal_draws_no_cooling_air', coolIdeal.state === 'ran' && coolIdeal.drawn.cool === null && !close(coolIdeal.cut, natFor('cutaway', coolDesigns[0], true)),
+        JSON.stringify(coolIdeal.state));
   const engBack = await ev(`window.sandbox.engine({})`, 60000);
   check('the_engine_returns_to_the_opening_design', engBack.state === 'ran' && !close(engBack.cut, natFor('cutaway', {})), JSON.stringify(engBack.state));
   await ev(`window.sandbox.design()`);
+
+  // 17g. RUNG 112: the cooling air charged on Design -- through its own switch; the run is the native one, its card and
+  // knobs show; a turbofan's best and chart arrive after it; the charge goes along to Fly it and survives in the shared
+  // link; the Burner view says it does not count it; off restores the opening run exactly.
+  const natRun = d => { const l = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(x => x.startsWith('{"op":"run"')).map(x => x.split('\t')).map(([q, r]) => [JSON.parse(q).settings, r])
+    .find(([q]) => { const want = { ...opening, ...d }; return ['gas', 'nozzle', 'pi_c', 'mdot', 'M0', 'Tt4', 'T0', 'p0', 'alpha', 'pi_f', 'afterburner', 'cooling', 'cool_stages', 'cool_loading', 'cool_pre_swirl']
+      .every(k => (q[k] ?? pageDefaults[k]) === (want[k] ?? pageDefaults[k])); }); return l ? JSON.parse(l[1]) : null; };
+  await ev(`document.getElementById('cooling-on').click()`);
+  const onRan = await waitFor(`window.sandbox.last && window.sandbox.last.cooling && !document.getElementById('fly-cool-card').hidden`);
+  const onGap = close(await ev('window.sandbox.last'), natRun({ cooling: 1 }));
+  const onCard = await ev(`[document.getElementById('cool-air-box').hidden, document.getElementById('fly-cool-table').tBodies[0].rows.length,
+    document.getElementById('fly-cool-sum').textContent, document.getElementById('stations').tBodies[0].textContent.includes('41 ·'), document.getElementById('pi_f-note').textContent]`);
+  check('the_design_charged_for_its_cooling_air_matches_native_and_shows_it', onRan && !onGap && onCard[0] === false && onCard[1] === 6
+        && /% less thrust, with .* % less fuel/.test(onCard[2]) && onCard[3] && /changes with it/.test(onCard[4]), JSON.stringify([onGap, onCard]));
+  if (process.env.SANDBOX_SHOTS) { await shot('design-cooled'); await shot('design-cooled-phone', 390); }
+  await ev(`window.sandbox.set({alpha: 6, gas: 'perfect'})`, 60000);
+  const chartDone = await waitFor(`window.sandbox.fanState === 'done'`, 90000);
+  const fanCooled = await ev(`[window.sandbox.last.fan.chart.length, window.sandbox.last.fan.chart.filter(c => c.best).length, document.getElementById('d-fan-best').textContent, document.getElementById('fan-chart').innerHTML.includes('fbest')]`);
+  const natPoint = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(x => x.startsWith('{"op":"cooled_fan_point"')).map(x => JSON.parse(x.split('\t')[1])).find(x => x.alpha === 6);
+  const pt6 = await ev(`window.sandbox.last.fan.chart.find(c => c.alpha === 6)`);
+  check('the_cooled_turbofans_chart_fills_in_as_the_model_computes_it', chartDone && fanCooled[0] === 13 && fanCooled[1] === 12 && fanCooled[3]
+        && /fuel per thrust|yours is the best/.test(fanCooled[2]) && !!pt6 && !close(pt6, { alpha: 6, current: natPoint.current, best: natPoint.best }), JSON.stringify([chartDone, fanCooled, pt6]));
+  await ev(`window.sandbox.set({alpha: 0, cool_stages: 4})`, 60000);
+  const flewOn = await ev(`window.sandbox.fly({})`, 60000);
+  const flewCard = await ev(`[document.getElementById('fly-cooling').value, document.getElementById('fly-cool-table').tBodies[0].rows.length, window.sandbox.last.nu ?? window.sandbox.last.two.nu_hp]`);
+  check('a_charged_design_flies_charged_with_its_own_stages', flewOn === 'ran' && flewCard[0] === 'reset' && flewCard[1] === 8 && Math.abs(flewCard[2] - 1) < 1e-6, JSON.stringify([flewOn, flewCard]));
+  await ev(`window.sandbox.design()`);
+  const linkD = await ev(`(async () => { document.getElementById('copy-link').click(); await new Promise(r => setTimeout(r, 400)); return JSON.parse(decodeURIComponent(location.hash.slice(1))).design; })()`);
+  check('the_shared_link_carries_the_charge', linkD && linkD.cooling === 1 && linkD.cool_stages === 4, JSON.stringify(linkD));
+  await ev(`window.sandbox.burner({})`, 60000);
+  check('the_burner_view_says_it_does_not_count_the_charge', await ev(`!document.getElementById('bn-nozzle-cool').hidden`), 'hidden');
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({cooling: 0, cool_stages: 3, gas: ${JSON.stringify(first.settings.gas)}})`, 60000);
+  check('switching_the_charge_off_restores_the_opening_design', JSON.stringify(await ev('window.sandbox.last')) === JSON.stringify(first)
+        && await ev(`document.getElementById('fly-cool-card').hidden && document.getElementById('bn-nozzle-cool').hidden`), 'differs');
 
   // 17b. RUNG 112: the cooling air charged on Fly it (one shaft, then the opening two), and D46 -- on the equilibrium gas the chosen point only,
   // the whole line when it is asked for, that line on its own worker, stopped when the choice goes back.

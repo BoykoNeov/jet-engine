@@ -9,7 +9,7 @@
 //! One cooled point there takes seconds, and the line is 17 of them. By default the page works out the chosen point only
 //! and says why there is no line; `FlySettings::cool_line_full` asks for the whole line. Every other gas always gets it.
 
-use crate::charged_cooling::{Charge, RowReading};
+use crate::charged_cooling::RowReading;
 use crate::engine::EngineResult;
 use crate::flown_cooling::{CooledInstant, FlownCooling, Hardware, Shares};
 use crate::flown_turbofan::FlownStall;
@@ -45,8 +45,8 @@ pub fn precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     Ok(())
 }
 
-/// Why this engine gets no running line — `None`: it gets one. Two shafts always do: a point there takes a tenth of a
-/// second at most (anchor § 13), so D46's reason does not hold.
+/// Why this engine gets no running line — `None`: it gets one. Two shafts always do: a point there takes
+/// about 0.1 s here and half a second in a browser (anchor § 13), so D46's reason does not hold.
 pub fn no_line(s: &FlySettings) -> Option<&'static str> {
     (s.cooling.is_some() && !crate::sandbox_two_shaft::two_shafts(s) && s.gas == GasModel::Equilibrium && !s.cool_line_full).then_some(
         "no running line: with cooling air on the equilibrium gas each point takes seconds, so only your point is worked \
@@ -54,7 +54,7 @@ pub fn no_line(s: &FlySettings) -> Option<&'static str> {
 }
 
 /// A refusal of the cooled engine: its own are sentences behind a tag, anything else gets the fly words.
-fn words(e: Abort) -> DoesNotRun {
+pub(crate) fn words(e: Abort) -> DoesNotRun {
     match e.0.strip_prefix("rung-112: ") {
         Some(m) => {
             let mut c = m.chars();
@@ -77,10 +77,13 @@ fn hardware(s: &FlySettings) -> (Settings, Hardware, Shares) {
     (d, hw, s.cooling.expect("the cooled engine is asked for with the cooling air on"))
 }
 
+/// The turbine being cooled: the design's knobs.
+fn charge(s: &FlySettings) -> Result<crate::charged_cooling::Charge, DoesNotRun> { s.design.charge().map_err(no_design) }
+
 /// The cooled design as hardware: the fly gas, the taps placed by the design's own gas (D36).
 pub fn solver(s: &FlySettings) -> Result<FlownCooling, DoesNotRun> {
     let (d, hw, shares) = hardware(s);
-    FlownCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, s.map.map(), s.hp_vane, Charge::default(), shares)
+    FlownCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, s.map.map(), s.hp_vane, charge(s)?, shares)
         .map_err(|e| no_design(words(e)))
 }
 
@@ -88,7 +91,7 @@ pub fn solver(s: &FlySettings) -> Result<FlownCooling, DoesNotRun> {
 pub fn two_solver(s: &FlySettings) -> Result<FlownTwoCooling, DoesNotRun> {
     let (d, hw, shares) = hardware(s);
     FlownTwoCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, d.fan(), s.fan_map.map().with_phi_surge(s.phi_surge_fan),
-                             s.map.map().with_phi_surge(s.phi_surge), s.hp_vane, Charge::default(), shares)
+                             s.map.map().with_phi_surge(s.phi_surge), s.hp_vane, charge(s)?, shares)
         .map_err(|e| no_design(two_words(e)))
 }
 
@@ -157,6 +160,14 @@ pub fn json(s: &FlySettings, c: &FlyCooled) -> Result<Json, DoesNotRun> {
 }
 
 fn rows_json(s: &FlySettings, read: &[RowReading], open: &[bool], design_share: f64, stages: usize) -> Result<Json, DoesNotRun> {
+    Ok(jobj! {
+        "mode" => key(s.cooling), "total" => read.iter().map(|r| r.share).sum::<f64>(), "design_total" => design_share,
+        "stages" => Json::Int(stages as i64), "rows" => row_list(read, open)?,
+    })
+}
+
+/// Every row, as the page's tables read it. `open[k]`: its tap is short of pressure, so it is on compressor-exit air (D35).
+pub(crate) fn row_list(read: &[RowReading], open: &[bool]) -> Result<Json, DoesNotRun> {
     let mut rows = Vec::new();
     for (k, r) in read.iter().enumerate() {
         rows.push(jobj! {
@@ -168,10 +179,7 @@ fn rows_json(s: &FlySettings, read: &[RowReading], open: &[bool], design_share: 
             "switched" => Json::Int(open[k] as i64),
         });
     }
-    Ok(jobj! {
-        "mode" => key(s.cooling), "total" => read.iter().map(|r| r.share).sum::<f64>(), "design_total" => design_share,
-        "stages" => Json::Int(stages as i64), "rows" => Json::List(rows),
-    })
+    Ok(Json::List(rows))
 }
 
 /// One running-line point. Like the uncooled one's, a throttle that does not run ends the line there.

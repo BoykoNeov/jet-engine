@@ -29,7 +29,8 @@
 //! Every share zero ⇒ [`crate::engine::Engine::run`] itself, bit for bit. A mixer at zero share is skipped, and rotors
 //! with no active mixer between them expand as ONE block; only when the turbine really splits is the isentropic
 //! `η_t` turned into the polytropic `e_t` that composes. Only vane 1 active ⇒ rung 91's one block from station 41.
-//! `build_turbojet(…).run` is never touched (D12). Nothing on the page calls this module yet.
+//! `build_turbojet(…).run` is never touched (D12). The page reaches it through
+//! `sandbox_cooled_design` (the Design and Engine views) and `flown_cooling` (*Fly it*).
 
 use std::cell::Cell;
 
@@ -554,18 +555,22 @@ impl ChargedDesign {
 
     /// Continue from station 5 through an afterburner (rung 102's own duct and burner), on the total fuel.
     pub fn try_afterburn(&self, ab: &Afterburner, mode: AbMode) -> Result<LitDesign, Abort> {
-        let fr = &self.front;
-        // `try_afterburn` reads station "4" only to know the arriving mixture: here the last mixer's.
-        let (s7, detail) = try_afterburn(&self.gas, &self.frozen_at, self.station("5"), fr.mdot, ab, mode)?;
-        let exit = fr.nozzle.try_apply(&s7, &self.gas)?;
-        let performance = self.score(&s7, &exit)?;
-        Ok(LitDesign { s7, performance, v9: exit.v9, detail })
+        try_continue(&self.gas, &self.stations, &self.frozen_at, &self.front, ab, mode)
     }
+}
 
-    fn score(&self, into: &FlowState, exit: &NozzleExit) -> Result<Performance, Abort> {
-        try_score_total_or_static(&self.gas, &self.stations, into.far, self.v0, exit.t9, exit.v9, exit.p9,
-                                  self.front.nozzle.p_ambient, self.gas.hpr())
-    }
+/// The cooled core `stations`, whose turbine-exit mixture was frozen at `frozen_at`, on through an afterburner and the
+/// core's own nozzle. One shaft or two: behind the turbine they are the same pipe.
+pub(crate) fn try_continue(
+    gas: &Gas, stations: &[(&'static str, FlowState)], frozen_at: &FlowState, fr: &Front, ab: &Afterburner, mode: AbMode,
+) -> Result<LitDesign, Abort> {
+    let s5 = stations.iter().find(|(l, _)| *l == "5").expect("a cooled core ends at its turbine's exit").1;
+    // `try_afterburn` reads station "4" only to know the arriving mixture: here the last mixer's.
+    let (s7, detail) = try_afterburn(gas, frozen_at, &s5, fr.mdot, ab, mode)?;
+    let exit = fr.nozzle.try_apply(&s7, gas)?;
+    let performance = try_score_total_or_static(gas, stations, s7.far, fr.v0, exit.t9, exit.v9, exit.p9, fr.nozzle.p_ambient,
+                                                gas.hpr())?;
+    Ok(LitDesign { s7, performance, v9: exit.v9, detail, exit })
 }
 
 /// Air in + fuel − what leaves in station 5's gas − `taken` (J per kg of face air that leaves by the shafts), over the
@@ -590,7 +595,7 @@ pub(crate) fn energy_residual(
 
 /// The design continued through a lit (or fitted and unlit) afterburner.
 #[derive(Clone, Copy, Debug)]
-pub struct LitDesign { pub s7: FlowState, pub performance: Performance, pub v9: f64, pub detail: AbDetail }
+pub struct LitDesign { pub s7: FlowState, pub performance: Performance, pub v9: f64, pub detail: AbDetail, pub exit: NozzleExit }
 
 /// The one-shaft turbojet `build_turbojet(gas, π_c, Tt4, p_ambient, losses)` with its turbine cooled exactly as much as
 /// its metal needs, and the engine charged for the air.

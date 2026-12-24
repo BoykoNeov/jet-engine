@@ -411,10 +411,12 @@ pub const PI_F_RANGE: (f64, f64) = (1.0, 4.0);
 /// same search. `None` when no scanned fan pressure ratio runs.
 pub fn best_pi_f(tf: &Turbofan, c: &CoreTo4, fan: Fan) -> Option<BestFan> {
     assert!(fan.alpha > 0.0);
-    let try_at = |pf: f64| tf.try_finish(c, Fan { pi_f: pf, ..fan });
-    let eval = |pf: f64| -> Option<f64> {
-        try_at(pf).ok().map(|r| r.core.performance.tsfc).filter(|t| t.is_finite() && *t > 0.0)
-    };
+    search_best_pi_f(|pf| tf.try_finish(c, Fan { pi_f: pf, ..fan }).map(|r| r.core.performance.tsfc))
+}
+
+/// [`best_pi_f`]'s search over any engine's `TSFC(π_f)` (rung 112: the engine charged for its cooling air).
+pub fn search_best_pi_f(tsfc: impl Fn(f64) -> Result<f64, Abort>) -> Option<BestFan> {
+    let eval = |pf: f64| -> Option<f64> { tsfc(pf).ok().filter(|t| t.is_finite() && *t > 0.0) };
     let (lo, hi) = PI_F_RANGE;
     const N: usize = 31;
     let xs: Vec<f64> = (0..N).map(|i| lo + (hi - lo) * i as f64 / (N - 1) as f64).collect();
@@ -457,6 +459,6 @@ pub fn best_pi_f(tf: &Turbofan, c: &CoreTo4, fan: Fan) -> Option<BestFan> {
     // Against the turbine's wall: the best is the right-hand runnable edge, and what lies past it is the turbine's
     // refusal (not the fan's own, which bounds the range from below).
     let at_wall = right_wall && (b_edge - best_x) <= 1e-4
-        && try_at(b_edge + 2e-6).err().is_some_and(|e| e.0 == NO_CORE_PRESSURE);
+        && tsfc(b_edge + 2e-6).err().is_some_and(|e| e.0 == NO_CORE_PRESSURE);
     Some(BestFan { pi_f: best_x, tsfc: best_y, at_top: ib == N - 1, at_wall })
 }

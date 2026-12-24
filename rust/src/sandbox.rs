@@ -22,6 +22,7 @@ use crate::atmosphere::{self, Ambient};
 use crate::components::{choked_mfp, ram_recovery, Component, Nozzle};
 use crate::engine::{build_turbojet, score_or_static, EngineResult, FlightCondition, Losses};
 use crate::gas::{powp, Abort, FlowState, Gas};
+use crate::charged_cooling::{Charge, STAGES_MAX};
 use crate::flown_cooling::Shares;
 use crate::hp_vane::HpVane;
 use crate::jobj;
@@ -29,6 +30,7 @@ use crate::map::ComponentMap;
 use crate::matcher::{Branch, Rebuilt};
 use crate::spool::SpoolTransient;
 use crate::turbofan::{best_pi_f, build_turbofan, BestFan, CoreTo4, Fan, Turbofan, TurbofanResult};
+use crate::sandbox_cooled_design::DesignCooled;
 use crate::sandbox_cooled_fly::{self, FlyCooled};
 use crate::panels::{flight, real_losses, PI_C, TT4};
 use crate::visuals::Json;
@@ -154,6 +156,14 @@ pub struct Settings {
     pub eta_f: f64,
     pub e_f: f64,
     pub pi_fn: f64,
+    /// RUNG 112 — the engine charged for its turbine's cooling air (`sandbox_cooled_design`; off: slice 1's engine, untouched),
+    /// and the turbine being cooled: its stages (D21), `Δh_stage/U²` (D23), the share of the blade air's spin-up a pre-swirl
+    /// nozzle saves (D25). *Fly it* has its own switch ([`FlySettings::cooling`]) and reads these three. Written in a reply
+    /// only off their defaults.
+    pub cooling: bool,
+    pub cool_stages: f64,
+    pub cool_loading: f64,
+    pub cool_pre_swirl: f64,
 }
 
 impl Settings {
@@ -163,6 +173,7 @@ impl Settings {
         let f = flight();
         let l = real_losses();
         let ab = Afterburner::default();
+        let ch = Charge::default();
         Settings {
             t0: f.t0, p0: f.p0, m0: f.m0, pi_c: PI_C, tt4: TT4, mdot: 20.0,
             pi_d_max: l.pi_d, compressor_polytropic: false, eta_c: l.eta_c, e_c: 0.90,
@@ -171,6 +182,7 @@ impl Settings {
             nozzle: NozzleMode::Expanded, p_exit: f.p0, gas: GasModel::Equilibrium,
             afterburner: false, tt7: ab.tt7, eta_ab: ab.eta_ab, pi_fh: ab.pi_fh, m6: ab.m6,
             alpha: 0.0, pi_f: Fan::default().pi_f, eta_f: Fan::default().eta_f, e_f: 0.90, pi_fn: Fan::default().pi_fn,
+            cooling: false, cool_stages: ch.stages as f64, cool_loading: ch.loading, cool_pre_swirl: ch.pre_swirl,
         }
     }
 
@@ -179,6 +191,26 @@ impl Settings {
         let (eta_f, e_f) = if self.compressor_polytropic { (1.0, Some(self.e_f)) } else { (self.eta_f, None) };
         Fan { alpha: self.alpha, pi_f: self.pi_f, eta_f, e_f, pi_fn: self.pi_fn }
     }
+
+    /// The turbine the cooling air is charged on (rung 112), or which knob is out of range.
+    pub fn charge(&self) -> Result<Charge, DoesNotRun> {
+        let no = |m: String| Err(DoesNotRun(m));
+        if !(self.cool_stages.fract() == 0.0 && (1.0..=STAGES_MAX as f64).contains(&self.cool_stages)) {
+            return no(format!("The turbine must have a whole number of stages, 1 to {STAGES_MAX}."));
+        }
+        if !(1.0..=4.0).contains(&self.cool_loading) {
+            return no("The turbine's stage loading must be between 1 and 4: efficient stages run at about 1 to 2, and more \
+                       work than that per stage turns the gas too sharply.".into());
+        }
+        if !(0.0..=1.0).contains(&self.cool_pre_swirl) {
+            return no("The share of the blade air's spin-up saved must be between 0 and 1.".into());
+        }
+        Ok(Charge { stages: self.cool_stages as usize, loading: self.cool_loading, pre_swirl: self.cool_pre_swirl,
+                    ..Charge::default() })
+    }
+
+    /// A bypass stream or a fan pressure ratio above 1 puts the engine on two shafts (*Fly it*, and rung 112's cooled design).
+    pub fn two_shafts(&self) -> bool { self.alpha > 0.0 || self.pi_f > 1.0 }
 
     /// The afterburner the knobs describe.
     pub fn ab(&self) -> Afterburner { Afterburner { tt7: self.tt7, eta_ab: self.eta_ab, pi_fh: self.pi_fh, m6: self.m6 } }
@@ -222,6 +254,12 @@ impl Settings {
             let d = Settings::defaults();
             for (k, v, dv) in [("alpha", self.alpha, d.alpha), ("pi_f", self.pi_f, d.pi_f), ("eta_f", self.eta_f, d.eta_f),
                                ("e_f", self.e_f, d.e_f), ("pi_fn", self.pi_fn, d.pi_fn)] {
+                if v != dv { kv.push((k.into(), Json::Float(v))); }
+            }
+            // Rung 112's four, likewise.
+            if self.cooling { kv.push(("cooling".into(), Json::Int(1))); }
+            for (k, v, dv) in [("cool_stages", self.cool_stages, d.cool_stages), ("cool_loading", self.cool_loading, d.cool_loading),
+                               ("cool_pre_swirl", self.cool_pre_swirl, d.cool_pre_swirl)] {
                 if v != dv { kv.push((k.into(), Json::Float(v))); }
             }
         }
@@ -271,10 +309,15 @@ impl Settings {
         num("eta_f", &mut s.eta_f)?;
         num("e_f", &mut s.e_f)?;
         num("pi_fn", &mut s.pi_fn)?;
-        match j.get("afterburner") {
-            None => {}
-            Some(Json::Int(n)) if *n == 0 || *n == 1 => s.afterburner = *n == 1,
-            Some(o) => return Err(format!("switch \"afterburner\" must be 0 or 1, got {o:?}")),
+        num("cool_stages", &mut s.cool_stages)?;
+        num("cool_loading", &mut s.cool_loading)?;
+        num("cool_pre_swirl", &mut s.cool_pre_swirl)?;
+        for (k, into) in [("afterburner", &mut s.afterburner), ("cooling", &mut s.cooling)] {
+            match j.get(k) {
+                None => {}
+                Some(Json::Int(n)) if *n == 0 || *n == 1 => *into = *n == 1,
+                Some(o) => return Err(format!("switch {k:?} must be 0 or 1, got {o:?}")),
+            }
         }
         let mode = |k: &str, cur: bool| -> Result<bool, String> {
             match text(k)?.as_deref() {
@@ -386,6 +429,9 @@ pub fn precheck(s: &Settings) -> Result<(), DoesNotRun> {
         return no("The nozzle exit pressure must be above zero.".into());
     }
     fan_precheck(s)?;
+    if s.cooling {
+        s.charge()?;
+    }
     if s.afterburner {
         ab_precheck(&s.ab())?;
     }
@@ -424,6 +470,8 @@ pub struct Outcome {
     pub ab: Option<AbOutcome>,
     /// Rung 109, with a fan: the bypass stream, the best fan pressure ratio and the fuel-versus-bypass chart.
     pub fan: Option<FanOutcome>,
+    /// Rung 112, with the cooling air charged: what it took and what the same engine does without the charge.
+    pub cooled: Option<DesignCooled>,
 }
 
 /// What the Design view shows beside a turbofan (rung 109).
@@ -469,14 +517,7 @@ pub fn fan_chart(tf: &Turbofan, core: &CoreTo4, s: &Settings) -> Vec<FanChartPoi
 
 /// The bypass stream's T–s points — slice 1's cold-section entropy ([`ts_points`]), the same expressions.
 pub fn ts_fan_points(gas: &Gas, r: &TurbofanResult, fl: &FlightCondition) -> Vec<(&'static str, f64, f64)> {
-    let (tref, pref) = (fl.t0, fl.p0);
-    let s_cold = |t: f64, p: f64| {
-        if gas.cold_is_cpg() {
-            gas.spec.cp_c * (t / tref).ln() - gas.spec.r_c * (p / pref).ln()
-        } else {
-            gas.r_c() * (gas.pr_c(t).ln() - gas.pr_c(tref).ln()) - gas.r_c() * (p / pref).ln()
-        }
-    };
+    let s_cold = |t: f64, p: f64| cold_entropy(gas, fl, t, p);
     let fs = r.fan.as_ref().expect("a fan run");
     vec![("13", s_cold(fs.s13.tt, fs.s13.pt), fs.s13.tt), ("19", s_cold(fs.exit.t9, fs.exit.p9), fs.exit.t9)]
 }
@@ -518,6 +559,9 @@ pub fn run(s: &Settings) -> Result<Outcome, DoesNotRun> {
 /// gas is a fresh one, with no mixture frozen (`gas::EquilibriumSection`'s `Clone`).
 pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
     precheck(s)?;
+    if s.cooling {
+        return crate::sandbox_cooled_design::run_with_gas(s);
+    }
     if s.alpha > 0.0 {
         // Rung 109: the core to the burner exit once, then the fan's run, its best and its chart on that core.
         let tf = build_turbofan(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.fan());
@@ -533,37 +577,64 @@ pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
         let curves = ts_curves(&tf.engine.gas, &result, &ts);
         let ts_fan = ts_fan_points(&tf.engine.gas, &r, &fl);
         return Ok((Outcome { settings: *s, result, ts, curves, ab: None,
-                             fan: Some(FanOutcome { result: r, best, chart, ts_fan }) }, tf.engine.gas));
+                             fan: Some(FanOutcome { result: r, best, chart, ts_fan }), cooled: None }, tf.engine.gas));
     }
     if s.afterburner {
         let e = build_afterburning_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.ab());
         let none = e.run_core(&s.flight(), s.mdot);
-        // The afterburner's own refusals are already plain words; anything else (the lit jet barely faster than the
-        // flight, the efficiency bookkeeping) gets slice 1's words beside the model's message.
-        let words = |m: String| if m.starts_with("The ") || m.starts_with("Heating ") { m }
-                                else { format!("{} Model message: {m}", explain(&m)) };
-        let lit = e.try_continue(&none, AbMode::Lit).map_err(|x| DoesNotRun(words(x.0)))?;
+        let lit = e.try_continue(&none, AbMode::Lit).map_err(|x| DoesNotRun(ab_words(x.0)))?;
         // The unlit readout can itself fail where the lit engine runs (an engine near zero dry thrust, whose
         // efficiency bookkeeping is 0/0): then it is left out, and the page says so.
         let dry = e.try_continue(&none, AbMode::Unlit).ok();
         let gas = &e.engine.gas;       // carries both frozen mixtures on the equilibrium gas
-        let area = |st: &FlowState| st.mdot * powp(st.tt, 0.5) / (st.pt * choked_mfp(gas, st.tt, st.far));
-        let s5 = *none.station("5");
-        let s7_unlit = FlowState { pt: s.pi_fh * s5.pt, ..s5 };     // the unlit duct (`afterburner::try_afterburn`)
-        let a8_ratio = area(lit.station("7")) / area(&s7_unlit);
+        let a8_ratio = lit_throat_ratio(gas, s, none.station("5"), lit.station("7"));
         let result = EngineResult { stations: lit.stations.clone(), performance: lit.performance, v0: lit.v0,
                                     v9: lit.v9, m9: lit.m9, t9: lit.t9, p9: lit.p9 };
         let ts = ts_points(gas, &result, &s.flight());
         let curves = ts_curves(gas, &result, &ts);
         let curve = ts_afterburner_leg(gas, &result, &ts);
         let ab = AbOutcome { detail: lit.detail, dry, none, a8_ratio, curve };
-        return Ok((Outcome { settings: *s, result, ts, curves, ab: Some(ab), fan: None }, e.engine.gas));
+        return Ok((Outcome { settings: *s, result, ts, curves, ab: Some(ab), fan: None, cooled: None }, e.engine.gas));
     }
     let engine = build_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses());
     let result = engine.run(&s.flight(), s.mdot);
     let ts = ts_points(&engine.gas, &result, &s.flight());
     let curves = ts_curves(&engine.gas, &result, &ts);
-    Ok((Outcome { settings: *s, result, ts, curves, ab: None, fan: None }, engine.gas))
+    Ok((Outcome { settings: *s, result, ts, curves, ab: None, fan: None, cooled: None }, engine.gas))
+}
+
+/// The afterburner's own refusals are already plain words; anything else (the lit jet barely faster than the flight, the
+/// efficiency bookkeeping) gets slice 1's words beside the model's message.
+pub(crate) fn ab_words(m: String) -> String {
+    if m.starts_with("The ") || m.starts_with("Heating ") { m } else { format!("{} Model message: {m}", explain(&m)) }
+}
+
+/// The nozzle throat the lit engine needs over the unlit one's, from the turbine's exit and the afterburner's.
+pub(crate) fn lit_throat_ratio(gas: &Gas, s: &Settings, s5: &FlowState, s7: &FlowState) -> f64 {
+    let area = |st: &FlowState| st.mdot * powp(st.tt, 0.5) / (st.pt * choked_mfp(gas, st.tt, st.far));
+    let s7_unlit = FlowState { pt: s.pi_fh * s5.pt, ..*s5 };     // the unlit duct (`afterburner::try_afterburn`)
+    area(s7) / area(&s7_unlit)
+}
+
+/// Entropy of air at `(t, p)` above the outside air's, J/(kg·K).
+pub(crate) fn cold_entropy(gas: &Gas, fl: &FlightCondition, t: f64, p: f64) -> f64 {
+    let (tref, pref) = (fl.t0, fl.p0);
+    if gas.cold_is_cpg() {
+        gas.spec.cp_c * (t / tref).ln() - gas.spec.r_c * (p / pref).ln()
+    } else {
+        gas.r_c() * (gas.pr_c(t).ln() - gas.pr_c(tref).ln()) - gas.r_c() * (p / pref).ln()
+    }
+}
+
+/// Entropy of the burned mixture `far` at `(t, p)` above the same mixture at the outside air's state, J/(kg·K).
+pub(crate) fn hot_entropy(gas: &Gas, fl: &FlightCondition, t: f64, p: f64, far: f64) -> f64 {
+    let (tref, pref) = (fl.t0, fl.p0);
+    if gas.hot_is_cpg() {
+        gas.spec.cp_t * (t / tref).ln() - gas.spec.r_t * (p / pref).ln()
+    } else {
+        let rt = gas.r_t_at(far);
+        rt * (gas.pr_t(t, far).ln() - gas.pr_t(tref, far).ln()) - rt * (p / pref).ln()
+    }
 }
 
 /// Entropy at each station for the T–s diagram, ON THE RUN'S OWN GAS and from the run's OWN
@@ -576,26 +647,12 @@ pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
 /// fuel-air ratio, each referenced to ITS OWN mixture at the ambient datum — so the burner's jump
 /// mixes heat addition with a change of reference mixture (the page says so).
 pub fn ts_points(gas: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'static str, f64, f64)> {
-    let (tref, pref) = (fl.t0, fl.p0);
     let far = r.station("4").far;
-    let s_cold = |t: f64, p: f64| {
-        if gas.cold_is_cpg() {
-            gas.spec.cp_c * (t / tref).ln() - gas.spec.r_c * (p / pref).ln()
-        } else {
-            gas.r_c() * (gas.pr_c(t).ln() - gas.pr_c(tref).ln()) - gas.r_c() * (p / pref).ln()
-        }
-    };
+    let s_cold = |t: f64, p: f64| cold_entropy(gas, fl, t, p);
     // Rung 102: the hot stations each on their OWN mixture — station 7 and the jet carry the afterburner's. Without one,
     // station 9's fuel/air ratio IS station 4's, so this is the slice-1 arithmetic bit for bit. Rung 112: likewise station
     // 5, which carries the cooling air.
-    let s_hot = |t: f64, p: f64, far: f64| {
-        if gas.hot_is_cpg() {
-            gas.spec.cp_t * (t / tref).ln() - gas.spec.r_t * (p / pref).ln()
-        } else {
-            let rt = gas.r_t_at(far);
-            rt * (gas.pr_t(t, far).ln() - gas.pr_t(tref, far).ln()) - rt * (p / pref).ln()
-        }
-    };
+    let s_hot = |t: f64, p: f64, far: f64| hot_entropy(gas, fl, t, p, far);
     let st = |l: &str| -> FlowState { *r.station(l) };
     let mut pts = vec![
         ("0", s_cold(fl.t0, fl.p0), fl.t0),
@@ -898,6 +955,9 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
         }));
         kv.push(("ts_fan".into(), Json::List(ts_fan)));
     }
+    if let (Some(c), Json::Obj(kv)) = (&o.cooled, &mut j) {
+        kv.push(("cooling".into(), crate::sandbox_cooled_design::json(o, c)?));
+    }
     Ok(j)
 }
 
@@ -952,6 +1012,8 @@ fn refusal(reason: &str) -> Json {
 ///   [`crate::sandbox_cooling::explain_cooling`].
 /// - `cutaway`, `cutaway_flame` (with `"settings":{…}` — the design — and optionally `"ideal":1`) → the *Engine*
 ///   view (roadmap A9), [`crate::sandbox_cutaway::call_op`].
+/// - `cooled_fan_point` (with `"settings":{…}` and `"alpha"`) → one bypass ratio of the fan chart with the cooling air
+///   charged (rung 112), [`crate::sandbox_cooled_design::call_op`].
 pub fn call(request: &str) -> String {
     let req = Json::parse(request);
     let op = match req.get("op") { Some(Json::Str(s)) => s.as_str(), _ => "" };
@@ -968,9 +1030,11 @@ pub fn call(request: &str) -> String {
             if let Json::Obj(kv) = &mut j {
                 kv.push(("afterburner".into(), Json::Int(0)));
                 for (k, v) in [("Tt7", s.tt7), ("eta_ab", s.eta_ab), ("pi_fh", s.pi_fh), ("M6", s.m6),
-                               ("alpha", s.alpha), ("pi_f", s.pi_f), ("eta_f", s.eta_f), ("e_f", s.e_f), ("pi_fn", s.pi_fn)] {
+                               ("alpha", s.alpha), ("pi_f", s.pi_f), ("eta_f", s.eta_f), ("e_f", s.e_f), ("pi_fn", s.pi_fn),
+                               ("cool_stages", s.cool_stages), ("cool_loading", s.cool_loading), ("cool_pre_swirl", s.cool_pre_swirl)] {
                     kv.push((k.into(), Json::Float(v)));
                 }
+                kv.push(("cooling".into(), Json::Int(0)));
             }
             j
         }
@@ -1070,6 +1134,7 @@ pub fn call(request: &str) -> String {
             .or_else(|| crate::sandbox_burner::call_op(other, &req))
             .or_else(|| crate::sandbox_cooling::call_op(other, &req))
             .or_else(|| crate::sandbox_cutaway::call_op(other, &req))
+            .or_else(|| crate::sandbox_cooled_design::call_op(other, &req))
             .unwrap_or_else(|| refusal(&format!("unknown op {other:?}"))),
     };
     out.dump_compact()
@@ -1176,7 +1241,10 @@ impl FlySettings {
     }
 
     /// Flying `design` at its own design point (the reduce: shaft speed 1, `π_c` = design).
+    ///
+    /// RUNG 112: the design's own cooling switch is dropped here: *Fly it* charges by [`FlySettings::cooling`] alone.
     pub fn at_design(design: Settings) -> Self {
+        let design = Settings { cooling: false, ..design };
         FlySettings { design, gas: GasModel::ThermallyPerfect, tt4: design.tt4, t0: design.t0,
                       p0: design.p0, m0: design.m0, map: MapShape::Flow, phi_surge: PHI_SURGE_DEFAULT,
                       ab: None, tt7: design.tt7, a8_ratio: 1.0, a8_match: false, hp_vane: HpVane::default(),
@@ -1200,7 +1268,7 @@ impl FlySettings {
     /// CONVERGENT nozzle — capturing hardware needs a throat area (rung 30/31), so the design
     /// numbers here can differ from slice 1's "fully expanded" default. The page shows both.
     pub fn capture(&self) -> Settings {
-        Settings { gas: self.gas, nozzle: NozzleMode::Convergent, ..self.design }
+        Settings { gas: self.gas, nozzle: NozzleMode::Convergent, cooling: false, ..self.design }
     }
 
     pub fn flight(&self) -> FlightCondition { FlightCondition::new(self.t0, self.p0, self.m0) }
@@ -1602,7 +1670,7 @@ pub fn fly_json(o: &FlyOutcome) -> Result<Json, DoesNotRun> {
     let op = Outcome {
         settings: Settings { t0: s.t0, p0: s.p0, m0: s.m0, tt4: s.tt4, pi_c: p.pi_c, mdot: p.mdot_air,
                              gas: s.gas, nozzle: NozzleMode::Convergent, afterburner: false, ..s.design },
-        result: o.result.clone(), ts: o.ts.clone(), curves: o.curves.clone(), ab: None, fan: None,
+        result: o.result.clone(), ts: o.ts.clone(), curves: o.curves.clone(), ab: None, fan: None, cooled: None,
     };
     let mut j = outcome_json(&op)?;
     let d = &o.design;
@@ -1823,6 +1891,8 @@ pub fn check_requests() -> Vec<String> {
     out.extend(check_one_shaft_copies());
     out.extend(check_two_slam_requests());
     out.extend(sandbox_cooled_fly::check_requests());
+    out.extend(crate::sandbox_cooled_design::check_requests());
+    out.extend(crate::sandbox_cutaway::cooled_check_requests());
     out
 }
 

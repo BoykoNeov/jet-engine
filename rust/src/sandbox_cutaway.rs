@@ -32,12 +32,17 @@
 //! * **The lit afterburner** (rung 102): its exit `Tt7` and the lit nozzle throat over the unlit one are the
 //!   design run's own; this module adds the throat RADIUS scale `√(A8 lit / A8 unlit)`.
 //!
-//! The turbine's stage count, all geometry and every colour between the computed points stay DRAWN;
+//! * **The cooling air charged** (rung 112): the turbine then HAS stages (the knob's count: one shaft, or one high-pressure
+//!   stage and the rest low-pressure), so they are drawn as counted, each row with the air it takes and each tapped vane fed
+//!   from its compressor stage. On two shafts the compressor is drawn split, each part sized by rung 85 on its own duty and
+//!   turning at its own speed. Every count is the run's own (`Outcome::cooled`), asserted against the sizing here.
+//!
+//! Uncooled, the turbine's stage count, and always all geometry and every colour between the computed points stay DRAWN;
 //! the page lists them as such.
 
 use crate::blade_speed::{face_props, size, BladeKnobs, Binding, Sizing, SpoolDuty};
 use crate::components::try_sonic_throat;
-use crate::gas::{f_stoich, hf_fuel_default};
+use crate::gas::{f_stoich, hf_fuel_default, FlowState};
 use crate::jobj;
 use crate::nox::try_primary_aft;
 use crate::gas::Gas;
@@ -46,7 +51,7 @@ use crate::sandbox_burner::{self, BurnerSettings};
 use crate::turbofan::try_cold_sonic_throat;
 use crate::visuals::Json;
 
-/// The turbine's stage count as DRAWN: no rung sizes a turbine stage.
+/// The turbine's stage count as DRAWN with the cooling air not charged: the uncooled turbine has no stages.
 pub const TURBINE_STAGES_DRAWN: usize = 2;
 
 /// A real fan's front-row hub-to-tip ratio (about 0.3–0.4): the fan is sized at the COMPRESSOR's (rung 85's default),
@@ -57,9 +62,9 @@ pub const FAN_HUB_TYPICAL: f64 = 0.35;
 /// "ideal" case. (Rung 1's ideal cycle is also a frozen perfect gas; this one keeps the design's gas,
 /// and the inlet keeps its shock loss above Mach 1, which is no knob.) With a fan, its two efficiencies
 /// and its duct too; lit, the afterburner's efficiency and its holders' loss — the heat-addition loss
-/// stays, as physics, not a knob. Only when that part is on, so a turbojet's ideal twin is unchanged.
+/// stays, as physics, not a knob. The cooling air is not charged: it is a loss too. Only when that part is on, so a turbojet's ideal twin is unchanged.
 pub fn ideal(s: &Settings) -> Settings {
-    let mut i = Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0, pi_n: 1.0, ..*s };
+    let mut i = Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0, pi_n: 1.0, cooling: false, ..*s };
     if s.alpha > 0.0 { i.eta_f = 1.0; i.e_f = 1.0; i.pi_fn = 1.0; }
     if s.afterburner { i.eta_ab = 1.0; i.pi_fh = 1.0; }
     i
@@ -111,7 +116,10 @@ pub struct FanDrawn {
 
 pub struct CutawayOutcome {
     pub run: Outcome,
+    /// The one compressor; with the cooling air charged on two shafts, the high-pressure one.
     pub compressor: Compressor,
+    /// The low-pressure compressor (`None`: the compressor is not split).
+    pub lp: Option<Compressor>,
     pub throat: Throat,
     pub fan: Option<FanDrawn>,
 }
@@ -119,19 +127,37 @@ pub struct CutawayOutcome {
 /// The compressor's duty, read off the run: face `Tt2`, work `h(Tt3) − h(Tt2)` on the run's gas, `γ, cp` at the face,
 /// the Fly view's opening map slope.
 pub fn duty(s: &Settings, run: &Outcome) -> SpoolDuty {
+    between(s, run.result.station("2").tt, run.result.station("3").tt)
+}
+
+fn between(s: &Settings, tt2: f64, tt3: f64) -> SpoolDuty {
     let gas = s.gas.gas();
-    let (tt2, tt3) = (run.result.station("2").tt, run.result.station("3").tt);
     let (gamma, cp) = face_props(&gas, tt2);
     SpoolDuty { tt: tt2, dh: gas.h_c(tt3) - gas.h_c(tt2), l: MapShape::Flow.map().l, gamma, cp }
 }
 
 /// Size the compressor and its shaft. A sizing error is a refusal in words.
 pub fn compressor(s: &Settings, run: &Outcome) -> Result<Compressor, DoesNotRun> {
-    let d = duty(s, run);
+    sized(s, duty(s, run), run.result.station("2"))
+}
+
+/// The two compressors of a cooled two-shaft design, low pressure then high (`None`: one compressor). The core's air
+/// passes both whole: every tap is taken at or after a high-pressure stage's exit (D45).
+pub fn split_compressor(s: &Settings, run: &Outcome) -> Result<Option<(Compressor, Compressor)>, DoesNotRun> {
+    let Some((c, s25)) = run.cooled.as_ref().and_then(|c| c.s25.as_ref().map(|q| (c, q))) else { return Ok(None) };
+    let (s2, s3) = (run.result.station("2"), run.result.station("3"));
+    let (lp, hp) = (sized(s, between(s, s2.tt, s25.tt), s2)?, sized(s, between(s, s25.tt, s3.tt), s25)?);
+    assert!(c.compressor.as_deref() == Some(&[lp.sizing.k, hp.sizing.k][..]),
+            "the drawn compressors ({} + {} stages) are not the ones the cooling air is tapped from: {:?}",
+            lp.sizing.k, hp.sizing.k, c.compressor);
+    Ok(Some((lp, hp)))
+}
+
+/// One compressor of duty `d`, its face at the total state `st2`.
+fn sized(s: &Settings, d: SpoolDuty, st2: &FlowState) -> Result<Compressor, DoesNotRun> {
     let kn = BladeKnobs::default();
     let sizing = size(d, kn).map_err(|e| DoesNotRun(format!(
         "The compressor cannot be sized at rung 85's blade settings: {e}. The cutaway cannot draw it.")))?;
-    let st2 = run.result.station("2");
     let rg = d.cp * (d.gamma - 1.0) / d.gamma;
     let r_tip = tip_radius(s.mdot, st2.tt, st2.pt, sizing.m_abs, d.gamma, rg, kn.h);
     Ok(Compressor { vx: kn.phi_d * sizing.u_m, r_tip, rpm: rpm(sizing.u_tip, r_tip), sizing })
@@ -197,10 +223,13 @@ pub fn fan(s: &Settings, run: &Outcome, gas: &Gas) -> Result<Option<FanDrawn>, D
 /// (`tests/sandbox_cutaway.rs`); the afterburner is behind it.
 pub fn cutaway(s: &Settings) -> Result<CutawayOutcome, DoesNotRun> {
     let (run, gas) = sandbox::run_with_gas(s)?;
-    let compressor = compressor(s, &run)?;
+    let (lp, compressor) = match split_compressor(s, &run)? {
+        Some((l, h)) => (Some(l), h),
+        None => (None, compressor(s, &run)?),
+    };
     let throat = throat(&run, &gas)?;
     let fan = fan(s, &run, &gas)?;
-    Ok(CutawayOutcome { run, compressor, throat, fan })
+    Ok(CutawayOutcome { run, compressor, lp, throat, fan })
 }
 
 fn fin(x: f64, what: &str) -> Result<Json, DoesNotRun> {
@@ -208,24 +237,30 @@ fn fin(x: f64, what: &str) -> Result<Json, DoesNotRun> {
 }
 
 pub fn cutaway_json(o: &CutawayOutcome) -> Result<Json, DoesNotRun> {
-    let c = &o.compressor;
-    let z = &c.sizing;
-    let mut j = jobj! {
-        "ok" => Json::Int(1),
-        "run" => outcome_json(&o.run)?,
-        "compressor" => jobj! {
+    let machine = |c: &Compressor| -> Result<Json, DoesNotRun> {
+        let z = &c.sizing;
+        Ok(jobj! {
             "stages" => Json::Int(z.k as i64), "k_star" => fin(z.k_star, "stage count")?,
             "u_m" => fin(z.u_m, "blade speed")?, "u_tip" => fin(z.u_tip, "tip speed")?,
             "vx" => fin(c.vx, "axial speed")?, "m_abs" => fin(z.m_abs, "face Mach")?,
             "h" => z.knobs.h, "r_tip" => fin(c.r_tip, "tip radius")?, "rpm" => fin(c.rpm, "shaft speed")?,
             "binding" => match z.binding { Binding::Airflow => "airflow", Binding::Strength => "strength" },
-        },
-        "turbine_stages" => Json::Int(TURBINE_STAGES_DRAWN as i64),
+        })
+    };
+    // The compressor at the engine's face: the low-pressure one where it is split.
+    let face = o.lp.as_ref().unwrap_or(&o.compressor);
+    let turbine = o.run.cooled.as_ref().map_or(TURBINE_STAGES_DRAWN, |c| c.turbine.iter().sum());
+    let mut j = jobj! {
+        "ok" => Json::Int(1),
+        "run" => outcome_json(&o.run)?,
+        "compressor" => machine(&o.compressor)?,
+        "turbine_stages" => Json::Int(turbine as i64),
         "throat" => jobj! { "choked" => Json::Int(o.throat.choked as i64), "t" => fin(o.throat.t, "throat temperature")? },
-        "speeds" => jobj! { "v0" => fin(o.run.result.v0, "flight speed")?, "vx" => fin(c.vx, "axial speed")?,
+        "speeds" => jobj! { "v0" => fin(o.run.result.v0, "flight speed")?, "vx" => fin(face.vx, "axial speed")?,
                             "v9" => fin(o.run.result.v9, "jet speed")? },
     };
     let Json::Obj(kv) = &mut j else { unreachable!() };
+    if let Some(l) = &o.lp { kv.push(("lp_compressor".into(), machine(l)?)) }
     if let Some(f) = &o.fan {
         let z = &f.sizing;
         kv.push(("fan".into(), jobj! {
@@ -234,7 +269,7 @@ pub fn cutaway_json(o: &CutawayOutcome) -> Result<Json, DoesNotRun> {
             "vx" => fin(f.vx, "fan axial speed")?, "m_abs" => fin(z.m_abs, "fan face Mach")?,
             "h" => z.knobs.h, "r_tip" => fin(f.r_tip, "fan tip radius")?, "rpm" => fin(f.rpm, "fan shaft speed")?,
             "binding" => match z.binding { Binding::Airflow => "airflow", Binding::Strength => "strength" },
-            "radius_ratio" => fin(f.r_tip / c.r_tip, "fan size")?,
+            "radius_ratio" => fin(f.r_tip / face.r_tip, "fan size")?,
             "bypass_share" => fin(o.run.fan.as_ref().map_or(0.0, |fo| fo.result.alpha / (1.0 + fo.result.alpha)), "bypass share")?,
             "throat" => jobj! { "choked" => Json::Int(f.throat.choked as i64), "t" => fin(f.throat.t, "fan throat temperature")? },
             "typical_hub" => match f.typical_hub {
@@ -270,6 +305,23 @@ pub fn ab_check_designs() -> Vec<Settings> {
     let d = Settings::defaults();
     vec![Settings { afterburner: true, ..d },
          Settings { afterburner: true, tt7: 1800.0, nozzle: sandbox::NozzleMode::Convergent, m0: 1.6, ..d }]
+}
+
+/// The engines with the cooling air charged that the gates draw (rung 112): one shaft, the opening two, a turbofan with four
+/// turbine stages, a lit afterburner on two shafts, and one too cool to need any air.
+pub fn cooled_check_designs() -> Vec<Settings> {
+    let d = Settings { cooling: true, ..Settings::defaults() };
+    vec![Settings { pi_f: 1.0, ..d }, d, Settings { alpha: 6.0, tt4: 1650.0, cool_stages: 4.0, ..d },
+         Settings { afterburner: true, tt4: 1400.0, ..d }, Settings { tt4: 950.0, ..d }]
+}
+
+/// Their requests, appended last in [`crate::sandbox::check_requests`]; the last draws the first one's ideal twin.
+pub fn cooled_check_requests() -> Vec<String> {
+    let req = |op: &str, s: &Settings| jobj! { "op" => op, "settings" => s.to_json() }.dump_compact();
+    let mut out: Vec<String> = cooled_check_designs().iter()
+        .flat_map(|s| [req("cutaway", s), req("cutaway_flame", s)]).collect();
+    out.push(jobj! { "op" => "cutaway", "settings" => cooled_check_designs()[0].to_json(), "ideal" => Json::Int(1) }.dump_compact());
+    out
 }
 
 /// The *Engine* view's requests for the browser check, appended LAST in [`crate::sandbox::check_requests`] (every

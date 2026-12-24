@@ -24,10 +24,11 @@
 //! No row needs air ⇒ rung 109's lumped design itself ([`build_turbofan`]; with no bypass stream, `build_turbojet`'s), bit
 //! for bit. Flown in [`crate::flown_two_cooling`].
 
-use crate::afterburner::try_score_total_or_static;
+use crate::afterburner::{try_score_total_or_static, AbMode, Afterburner};
 use crate::blade_speed::{face_props, size, BladeKnobs, SpoolDuty};
-use crate::charged_cooling::{check_shares, coolants, count, energy_residual, front, read_rows, rotor_power, tapped, try_expand_from,
-                             try_settle, Charge, CompressorStages, Expansion, Front, Path, RowReading, StageGas, Stream, Taps};
+use crate::charged_cooling::{check_shares, coolants, count, energy_residual, front, read_rows, rotor_power, tapped, try_continue,
+                             try_expand_from, try_settle, Charge, CompressorStages, Expansion, Front, LitDesign, Path, RowReading,
+                             StageGas, Stream, Taps};
 use crate::components::{Compressor, Nozzle, NozzleExit, Turbine};
 use crate::engine::{EngineResult, FlightCondition, Losses, Performance};
 use crate::flown_turbofan::{split_design, FanComponents};
@@ -279,6 +280,15 @@ impl TwoShaftDesign {
 
     /// Where the taps sit, for the same design on another gas (`None`: no taps were asked for).
     pub fn taps(&self) -> Option<Taps> { self.compressor.as_ref().map(|c| Taps::of(c, &self.rows)) }
+
+    /// Continue from station 5 through an afterburner (rung 102's, as on one shaft). Only with no bypass stream: the two
+    /// streams would have to be mixed first, which no rung does.
+    pub fn try_afterburn(&self, ab: &Afterburner, mode: AbMode) -> Result<LitDesign, Abort> {
+        if self.result.alpha > 0.0 {
+            return Err(Abort("The afterburner is not modelled on a turbofan.".to_string()));
+        }
+        try_continue(&self.gas, &self.result.core.stations, &self.frozen_at, &self.front, ab, mode)
+    }
 
     /// The two compressors' stage counts, LP then HP: rung 85's sizing, each on its own duty (what the Engine view draws).
     pub fn compressor_stages(&self) -> Result<(usize, usize), Abort> {

@@ -157,6 +157,7 @@ sandbox_altitude	1.1
 sandbox_blades	0.9
 sandbox_burner	8.2
 sandbox_controls	7.3
+sandbox_cooled_design	0.5
 sandbox_cooled_fly	1.9
 sandbox_cooling	0.2
 sandbox_cutaway	9.3

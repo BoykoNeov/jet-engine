@@ -219,3 +219,9 @@ page). D46 not applied on two shafts (its reason, the wait, is not there). NEXT:
 the Design and Engine views, then the switch ON (D14).
 **Lessons:** (1) look for other branches' versions of a part before building it: `claude/nifty-fermat-dm24ew` had one; ported and
 compared, it exposed a tap convention. (2) A rule made for a cost must be re-measured when the engine changes.
+**2026-12-24: PART 5 BUILT** (the *Design* and *Engine* views, `sandbox_cooled_design.rs`, anchor § 14). The two views D14 waited
+for exist; D14 itself is ONE constant (`COOLING_OPENS` in the template), put to the user because ON makes the opening *Fly it*
+refuse its slam. NEXT: D14, the cooled slam on the page, D17.
+**Lessons:** (1) look at the picture: every drawn-stream check passed while the streams were invisible (grey on grey). (2) A note
+written by one view's render goes stale in another view that shares its knobs. (3) Two routes to one fixed point agree to its
+tolerance, not to 1e-12.

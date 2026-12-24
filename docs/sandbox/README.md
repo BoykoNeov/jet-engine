@@ -550,3 +550,11 @@ worker, so the throttle stays usable meanwhile. Every other gas always draws the
 point took 0.5 s.
 
 Refused in words so far: an afterburner, and the throttle slam.
+
+### …and on *Design* and *Engine* (part 5, 2026-12-24)
+
+**Knobs:** a *Turbine cooling air* switch (off; the page constant `COOLING_OPENS`), the turbine's stages, their loading, and the
+pre-swirl of the blades' air. *Fly it* takes all four along. The card compares the design with the same one cooled for free and
+lists every row. *Engine* draws the design's own stages, both compressors on two shafts, and a stream per cooled row.
+Ops: `run` and `cutaway` with `cooling: 1`, and `cooled_fan_point` (one bypass ratio of the turbofan chart, asked for after
+the run). Not charged yet: the *Burner* view's nozzle reading, which says so. Anchor § 14.
