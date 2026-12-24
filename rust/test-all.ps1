@@ -90,7 +90,10 @@ $programs = @($programs | Where-Object { $_.Name -like $Only })
 # left by a toolchain or profile change, or by a feature build from before 2026-11-22. `turbojet` is
 # skipped: its stem is shared by the lib/bin unit tests AND the CLI binary that `cargo run` uses.
 if (-not $Features) {
-    $deps = Join-Path $root 'target\release\deps'
+    # Where cargo puts them: target\release\deps, or (met on Rust 1.100) one folder per build,
+    # target\release\build\<package>\<hash>\out. Either may be missing.
+    $dirs = @((Join-Path $root 'target\release\deps\*'), (Join-Path $root 'target\release\build\*\*\out\*')) |
+        Where-Object { Test-Path $_ }
     $keep = @{}; $stems = @{}           # from ALL built programs, not just -Only's
     Get-Content "$logs\build.json" | Where-Object { $_ -like '*"executable":"*' } |
         ForEach-Object { ($_ | ConvertFrom-Json).executable } | Where-Object { $_ } | ForEach-Object {
@@ -99,7 +102,7 @@ if (-not $Features) {
             $stems[($base -replace '-[0-9a-f]{16}$', '')] = $true
         }
     $freed = 0L
-    Get-ChildItem $deps -File | Where-Object { $_.Extension -in '.exe', '.pdb', '.d' } | ForEach-Object {
+    $dirs | ForEach-Object { Get-ChildItem $_ -File } | Where-Object { $_.Extension -in '.exe', '.pdb', '.d' } | ForEach-Object {
         $base = $_.BaseName
         if ($base -notmatch '^(.+)-[0-9a-f]{16}$') { return }
         $stem = $Matches[1]
