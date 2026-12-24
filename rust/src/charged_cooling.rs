@@ -1,4 +1,4 @@
-//! RUNG 112 — THE COOLING AIR CHARGED (part 1: the ONE-SHAFT DESIGN POINT).
+//! RUNG 112 — THE COOLING AIR CHARGED (part 1: the ONE-SHAFT DESIGN POINT; two shafts: `charged_two_shaft`).
 //!
 //! Anchor (every decision D7–D45, the derivation and the pre-registered bars, committed before any of this code
 //! existed): `docs/plans/rung112-anchor-cooling-charged.md` — § 3.1 the mixers, § 3.4 the stages, § 4 the bars.
@@ -232,6 +232,14 @@ impl CompressorStages {
 #[derive(Clone)]
 pub(crate) struct Stream { pub s: FlowState, comp: Option<Vec<(&'static str, f64)>>, pub frozen_at: FlowState }
 
+impl Stream {
+    /// The burner's gas, its mixture frozen at station 4 on `gas`.
+    pub(crate) fn burnt(gas: &Gas, s4: FlowState) -> Result<Stream, Abort> {
+        let comp = if gas.is_equilibrium() { Some(gas.try_freeze_equilibrium(s4.far, s4.tt, s4.pt)?) } else { None };
+        Ok(Stream { s: s4, comp, frozen_at: s4 })
+    }
+}
+
 /// `air` kg/s at `(tc, pc)` joins, carrying `q` J/kg of spin-up energy.
 ///
 /// The perfect, thermally perfect and reacting gases use one sensible balance — rung 91's [`mix`] itself at `q = 0`.
@@ -318,12 +326,12 @@ fn equilibrium_join(
 pub struct StageGas { pub inlet: FlowState, pub after_vane: FlowState, pub after_rotor: FlowState, pub exit: FlowState }
 
 /// Stations 0–4 of the uncooled engine — fixed at a design point, whatever the turbine is cooled with.
-struct Front { s0: FlowState, v0: f64, s2: FlowState, s3: FlowState, s4: FlowState, mdot: f64, burner: Burner,
-               turbine: Turbine, nozzle: Nozzle, eta_m: f64 }
+pub(crate) struct Front { pub s0: FlowState, pub v0: f64, pub s2: FlowState, pub s3: FlowState, pub s4: FlowState,
+                          pub mdot: f64, burner: Burner, turbine: Turbine, pub nozzle: Nozzle, pub eta_m: f64 }
 
-struct March { gas: Gas, stages: Vec<StageGas>, end: Stream, path: Path, dh: f64, u2: f64, spin: f64, work_c: f64,
-               /// Total pressure entering each stage, from the split at `e_t` (what a tap must beat).
-               p_in: Vec<f64> }
+struct March { x: Expansion, dh: f64, u2: f64, spin: f64, work_c: f64 }
+
+impl AsRef<Expansion> for March { fn as_ref(&self) -> &Expansion { &self.x } }
 
 /// The isentropic `η_t` as the polytropic exponent that gives ONE block the same pressure ratio over the same work.
 fn polytropic(gas: &Gas, inlet: &FlowState, turbine: &Turbine, dh: f64) -> f64 {
@@ -337,7 +345,7 @@ fn polytropic(gas: &Gas, inlet: &FlowState, turbine: &Turbine, dh: f64) -> f64 {
     }
 }
 
-fn front(gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fl: &FlightCondition, mdot: f64) -> (Front, Gas) {
+pub(crate) fn front(gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fl: &FlightCondition, mdot: f64) -> (Front, Gas) {
     let eng = build_turbojet(gas.clone(), pi_c, tt4, fl.p0, losses);
     let (s0, v0) = eng.freestream_or_static(fl, mdot);
     let (mut s, mut s2, mut s3) = (s0, s0, s0);
@@ -391,16 +399,21 @@ fn try_march(base: &Gas, fr: &Front, ch: &Charge, eps: &[f64], cool: &[(f64, f64
     let u2 = dh / ch.loading;
     let q = lost * u2;
 
-    let Expansion { gas, stages, end, path, p_in } = try_expand(base, s4, fr.mdot, &fr.turbine, n, eps, cool, dh, q)?;
+    let x = try_expand(base, s4, fr.mdot, &fr.turbine, n, eps, cool, dh, q)?;
 
     // THE SHAFT CLOSES, from the turbine's own outputs: rotor power less the spin-up, against the compressor's.
-    let rotor: f64 = stages.iter()
-        .map(|s| s.after_vane.mdot * (gas.h_t(s.after_vane.tt, s.after_vane.far) - gas.h_t(s.after_rotor.tt, s.after_rotor.far)))
-        .sum::<f64>() / fr.mdot;
+    let rotor = rotor_power(&x.gas, &x.stages) / fr.mdot;
     let spin = q * sum_b;
     assert!((fr.eta_m * (rotor - spin) - work_c).abs() < 1e-6 * work_c,
             "rung-112: shaft does not close: rotors {rotor}, spin-up {spin}, compressor {work_c}");
-    Ok(March { gas, stages, end, path, dh, u2, spin, work_c, p_in })
+    Ok(March { x, dh, u2, spin, work_c })
+}
+
+/// What the rotors of `stages` take out of the gas, W, from the turbine's own outputs.
+pub(crate) fn rotor_power(gas: &Gas, stages: &[StageGas]) -> f64 {
+    stages.iter()
+        .map(|s| s.after_vane.mdot * (gas.h_t(s.after_vane.tt, s.after_vane.far) - gas.h_t(s.after_rotor.tt, s.after_rotor.far)))
+        .sum::<f64>()
 }
 
 /// The turbine's inside at a given work per stage — all a shaft balance (the design) or the throats (flown) must supply.
@@ -418,7 +431,17 @@ pub(crate) fn try_expand(
     base: &Gas, s4: FlowState, mdot: f64, turbine: &Turbine, n: usize, eps: &[f64], cool: &[(f64, f64)], dh: f64, q: f64,
 ) -> Result<Expansion, Abort> {
     let gas = base.clone();
-    let comp = if gas.is_equilibrium() { Some(gas.try_freeze_equilibrium(s4.far, s4.tt, s4.pt)?) } else { None };
+    let start = Stream::burnt(&gas, s4)?;
+    let (stages, end, path, p_in) = try_expand_from(&gas, start, mdot, turbine, n, eps, cool, dh, q)?;
+    Ok(Expansion { gas, stages, end, path, p_in })
+}
+
+/// [`try_expand`]'s march from any stream already in the gas path, on the gas that carries its mixture: the whole turbine
+/// on one shaft, each shaft's own turbine on two.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(crate) fn try_expand_from(
+    gas: &Gas, start: Stream, mdot: f64, turbine: &Turbine, n: usize, eps: &[f64], cool: &[(f64, f64)], dh: f64, q: f64,
+) -> Result<(Vec<StageGas>, Stream, Path, Vec<f64>), Abort> {
     // Where does the turbine really split? At an active mixer BETWEEN two rotors (blade 1 … vane n).
     let splits = |j: usize| j + 1 < n && (eps[2 * j + 1] != 0.0 || eps[2 * j + 2] != 0.0);
     let blocks = 1 + (0..n).filter(|&j| splits(j)).count();
@@ -426,9 +449,8 @@ pub(crate) fn try_expand(
                else if eps[1..].iter().all(|e| *e == 0.0) { Path::VaneOnly }
                else if blocks == 1 { Path::OneBlock } else { Path::Split };
 
-    let start = Stream { s: s4, comp, frozen_at: s4 };
-    let first = try_join(&gas, &start, eps[0] * mdot, cool[0].0, cool[0].1, 0.0)?;
-    let e_t = if n > 1 { polytropic(&gas, &first.s, turbine, n as f64 * dh) } else { 1.0 };
+    let first = try_join(gas, &start, eps[0] * mdot, cool[0].0, cool[0].1, 0.0)?;
+    let e_t = if n > 1 { polytropic(gas, &first.s, turbine, n as f64 * dh) } else { 1.0 };
     let part = Turbine::new(1.0, Some(e_t));
 
     let mut stages: Vec<StageGas> = Vec::with_capacity(n);
@@ -440,24 +462,24 @@ pub(crate) fn try_expand(
         let last = (j..n).find(|&i| splits(i) || i + 1 == n).expect("the last rotor ends a block");
         let inlet = now.s;
         let v = if j == 0 { first.clone() } else {
-            try_join(&gas, &now, eps[2 * j] * mdot, cool[2 * j].0, cool[2 * j].1, 0.0)? };
+            try_join(gas, &now, eps[2 * j] * mdot, cool[2 * j].0, cool[2 * j].1, 0.0)? };
         let whole = (last - j + 1) as f64 * dh;
-        let out = if blocks == 1 { turbine.apply(&v.s, &gas, whole) } else { part.apply(&v.s, &gas, whole) };
+        let out = if blocks == 1 { turbine.apply(&v.s, gas, whole) } else { part.apply(&v.s, gas, whole) };
         // The rows inside a block see the gas partway down it: a reading, so the block's own end stays exact.
         let mut a = v.s;
         for i in j..=last {
-            let done = if i == last { out } else { part.apply(&v.s, &gas, (i - j + 1) as f64 * dh) };
+            let done = if i == last { out } else { part.apply(&v.s, gas, (i - j + 1) as f64 * dh) };
             p_in.push(if i == j { inlet.pt } else { a.pt });
             stages.push(StageGas { inlet: if i == j { inlet } else { a }, after_vane: a, after_rotor: done, exit: done });
             a = done;
         }
-        now = try_join(&gas, &Stream { s: out, ..v }, eps[2 * last + 1] * mdot, cool[2 * last + 1].0,
+        now = try_join(gas, &Stream { s: out, ..v }, eps[2 * last + 1] * mdot, cool[2 * last + 1].0,
                        cool[2 * last + 1].1, q)?;
         stages[last].exit = now.s;
         j = last + 1;
     }
 
-    Ok(Expansion { gas, stages, end: now, path, p_in })
+    Ok((stages, now, path, p_in))
 }
 
 // =========================================================================================
@@ -526,21 +548,8 @@ impl ChargedDesign {
     /// Independent of the march's own checks: it sees neither the stages nor the spin-up, which is internal — charging
     /// one half of it alone would open this balance.
     pub fn energy_closure(&self) -> f64 {
-        let (fr, g, s5) = (&self.front, &self.gas, self.station("5"));
-        let bearings = self.compressor_work * (1.0 / fr.eta_m - 1.0);
-        let burner_air = 1.0 - self.total_share;
-        let f = fr.s4.far;
-        let b = fr.burner;
-        if g.is_equilibrium() {
-            let kg = m_air() / 1000.0;
-            let comp5 = g.freeze_equilibrium(self.frozen_at.far, self.frozen_at.tt, self.frozen_at.pt);
-            let n_fuel = g.n_fuel_per_air(f) * burner_air;
-            let input = g.h_air_abs_b(fr.s2.tt) + n_fuel * (g.hf_fuel_molar() - (1.0 - b.eta_b) * g.lhv_molar());
-            let out = g.h_products_abs_b(&comp5, s5.tt) + bearings * kg;
-            return (input - out) / (n_fuel * g.lhv_molar());
-        }
-        let heat = burner_air * f * b.eta_b * g.hpr();
-        (g.h_c(fr.s2.tt) + heat - s5.mdot / fr.mdot * g.h_t(s5.tt, s5.far) - bearings) / heat
+        let bearings = self.compressor_work * (1.0 / self.front.eta_m - 1.0);
+        energy_residual(&self.gas, &self.front, self.station("5"), &self.frozen_at, self.total_share, bearings)
     }
 
     /// Continue from station 5 through an afterburner (rung 102's own duct and burner), on the total fuel.
@@ -557,6 +566,26 @@ impl ChargedDesign {
         try_score_total_or_static(&self.gas, &self.stations, into.far, self.v0, exit.t9, exit.v9, exit.p9,
                                   self.front.nozzle.p_ambient, self.gas.hpr())
     }
+}
+
+/// Air in + fuel − what leaves in station 5's gas − `taken` (J per kg of face air that leaves by the shafts), over the
+/// fuel's heat.
+pub(crate) fn energy_residual(
+    g: &Gas, fr: &Front, s5: &FlowState, frozen_at: &FlowState, total_share: f64, taken: f64,
+) -> f64 {
+    let burner_air = 1.0 - total_share;
+    let f = fr.s4.far;
+    let b = fr.burner;
+    if g.is_equilibrium() {
+        let kg = m_air() / 1000.0;
+        let comp5 = g.freeze_equilibrium(frozen_at.far, frozen_at.tt, frozen_at.pt);
+        let n_fuel = g.n_fuel_per_air(f) * burner_air;
+        let input = g.h_air_abs_b(fr.s2.tt) + n_fuel * (g.hf_fuel_molar() - (1.0 - b.eta_b) * g.lhv_molar());
+        let out = g.h_products_abs_b(&comp5, s5.tt) + taken * kg;
+        return (input - out) / (n_fuel * g.lhv_molar());
+    }
+    let heat = burner_air * f * b.eta_b * g.hpr();
+    (g.h_c(fr.s2.tt) + heat - s5.mdot / fr.mdot * g.h_t(s5.tt, s5.far) - taken) / heat
 }
 
 /// The design continued through a lit (or fitted and unlit) afterburner.
@@ -606,36 +635,51 @@ fn design_with(
         None if ch.taps && ch.stages > 1 => Some(CompressorStages::try_new(&base, &fr.s2, &fr.s3)?),
         None => None,
     };
+    let st = try_settle(ch, tt4, fr.s4.far, &fr.s3, comp.as_ref(), held, |eps, cool| try_march(&base, &fr, ch, eps, cool))?;
+    finish(gas, pi_c, tt4, losses, ch, fl, fr, comp, st.m, &st.eps, &st.tap, &st.cool, st.passes)
+}
+
+/// The fixed point's end: the march, and what it was marched on.
+pub(crate) struct Settled<M> { pub m: M, pub eps: Vec<f64>, pub tap: Vec<Option<usize>>, pub cool: Vec<(f64, f64)>,
+                               pub passes: usize }
+
+/// The shares and taps that hold every row, around any turbine march (one shaft's or two). `s3` is the compressor's exit,
+/// `comp` the stage exits a later vane may tap, `f` the burner's fuel-air ratio.
+pub(crate) fn try_settle<M: AsRef<Expansion>>(
+    ch: &Charge, tt4: f64, f: f64, s3: &FlowState, comp: Option<&CompressorStages>, held: Option<Option<&Taps>>,
+    march: impl Fn(&[f64], &[(f64, f64)]) -> Result<M, Abort>,
+) -> Result<Settled<M>, Abort> {
     let rows = 2 * ch.stages;
     let mut eps = vec![0.0_f64; rows];
     let mut tap: Vec<Option<usize>> = match held { Some(Some(t)) => t.at.clone(), _ => vec![None; rows] };
     assert!(tap.len() == rows, "rung-112: the taps were placed on another turbine");
     for pass in 1..=MAX_PASSES {
-        let cool = coolants(&fr, comp.as_ref(), &tap);
-        let m = try_march(&base, &fr, ch, &eps, &cool)?;
+        let cool = coolants(s3, comp, &tap);
+        let m = march(&eps, &cool)?;
+        let x = m.as_ref();
         let mut next = tap.clone();
-        if let (Some(c), None) = (&comp, held) {
+        if let (Some(c), None) = (comp, held) {
             for j in 1..ch.stages {
-                let at = c.place(m.p_in[j]);
+                let at = c.place(x.p_in[j]);
                 next[2 * j] = Some(match tap[2 * j] { Some(old) if pass > TAP_FREE_PASSES => at.max(old), _ => at });
             }
         }
-        let cool_next = coolants(&fr, comp.as_ref(), &next);
-        let w = (0..rows).map(|r| try_row_need(r, entering(&m, r).tt, cool_next[r].0, &ch.limit))
+        let cool_next = coolants(s3, comp, &next);
+        let w = (0..rows).map(|r| try_row_need(r, entering(x, r).tt, cool_next[r].0, &ch.limit))
             .collect::<Result<Vec<_>, _>>()?;
-        let (new, _) = shares_of(&w, fr.s4.far);
+        let (new, _) = shares_of(&w, f);
         // The same rows must be active too: a row appearing inside the tolerance would change the turbine's split.
         let settled = next == tap && eps.iter().zip(&new).all(|(a, b)| (a - b).abs() <= ch.tol && (*a == 0.0) == (*b == 0.0));
         if settled {
-            if let (Some(c), Some(_)) = (&comp, held) {
-                let short = |r: usize| tap[r].is_some_and(|t| c.pt[t] < (1.0 + TAP_MARGIN) * m.p_in[r / 2]);
+            if let (Some(c), Some(_)) = (comp, held) {
+                let short = |r: usize| tap[r].is_some_and(|t| c.pt[t] < (1.0 + TAP_MARGIN) * x.p_in[r / 2]);
                 if let Some(r) = (0..rows).find(|r| short(*r)) {
                     tap[r] = None;
                     continue;
                 }
             }
             check_shares(&eps, tt4)?;
-            return finish(gas, pi_c, tt4, losses, ch, fl, fr, comp, m, &eps, &tap, &cool, pass);
+            return Ok(Settled { m, eps, tap, cool, passes: pass });
         }
         eps = new;
         tap = next;
@@ -653,21 +697,48 @@ pub fn try_design_at_shares(
     check_shares(eps, tt4)?;
     let (fr, base) = front(gas, pi_c, tt4, losses, fl, mdot);
     let tap = vec![None; eps.len()];
-    let cool = coolants(&fr, None, &tap);
+    let cool = coolants(&fr.s3, None, &tap);
     let m = try_march(&base, &fr, ch, eps, &cool)?;
     finish(gas, pi_c, tt4, losses, ch, fl, fr, None, m, eps, &tap, &cool, 1)
 }
 
 /// The gas entering row `r`: the stage's inlet for its vane, the gas after the vane's air for its blade.
-fn entering(m: &March, r: usize) -> &FlowState {
-    let s = &m.stages[r / 2];
+fn entering(x: &Expansion, r: usize) -> &FlowState {
+    let s = &x.stages[r / 2];
     if r % 2 == 0 { &s.inlet } else { &s.after_vane }
 }
 
-fn coolants(fr: &Front, comp: Option<&CompressorStages>, tap: &[Option<usize>]) -> Vec<(f64, f64)> {
+pub(crate) fn coolants(s3: &FlowState, comp: Option<&CompressorStages>, tap: &[Option<usize>]) -> Vec<(f64, f64)> {
     tap.iter().map(|t| match (t, comp) {
         (Some(i), Some(c)) => (c.tt[*i], c.pt[*i]),
-        _ => (fr.s3.tt, fr.s3.pt),
+        _ => (s3.tt, s3.pt),
+    }).collect()
+}
+
+pub(crate) fn count(path: Path) { PATHS.with(|c| { let mut x = c.get(); x[path as usize] += 1; c.set(x) }) }
+
+/// The share of the face air that leaves the compressor before its exit.
+pub(crate) fn tapped(comp: Option<&CompressorStages>, eps: &[f64], tap: &[Option<usize>]) -> f64 {
+    let last = comp.map_or(usize::MAX, |c| c.len() - 1);
+    eps.iter().zip(tap).filter(|(_, t)| t.is_some_and(|t| t < last)).map(|(e, _)| e).sum()
+}
+
+/// Every row at the converged point; its air must be able to flow into it (asserted).
+pub(crate) fn read_rows(
+    ch: &Charge, x: &Expansion, mdot: f64, comp: Option<&CompressorStages>, eps: &[f64], tap: &[Option<usize>],
+    cool: &[(f64, f64)],
+) -> Vec<RowReading> {
+    for r in (0..eps.len()).filter(|r| eps[*r] != 0.0) {
+        assert!(cool[r].1 >= entering(x, r).pt, "rung-112: cooling air at {:.0} Pa cannot flow into gas at {:.0} Pa",
+                cool[r].1, entering(x, r).pt);
+    }
+    let last_tap = comp.map_or(usize::MAX, |c| c.len() - 1);
+    (0..eps.len()).map(|r| {
+        let g = entering(x, r);
+        RowReading { stage: r / 2 + 1, row: kind(r), gas_tt: g.tt, coolant_tt: cool[r].0, coolant_pt: cool[r].1,
+                     tap: tap[r].filter(|t| *t < last_tap).map(|t| t + 1), share: eps[r],
+                     metal: row_metal(r, g.tt, cool[r].0, eps[r] * mdot / g.mdot, ch.limit.factor),
+                     limit: ch.limit.of(kind(r)) }
     }).collect()
 }
 
@@ -676,44 +747,33 @@ fn finish(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, ch: &Charge, fl: &FlightCondition, fr: Front,
     compressor: Option<CompressorStages>, mut m: March, eps: &[f64], tap: &[Option<usize>], cool: &[(f64, f64)], passes: usize,
 ) -> Result<ChargedDesign, Abort> {
-    PATHS.with(|c| { let mut x = c.get(); x[m.path as usize] += 1; c.set(x) });
-    for r in (0..eps.len()).filter(|r| eps[*r] != 0.0) {
-        assert!(cool[r].1 >= entering(&m, r).pt, "rung-112: cooling air at {:.0} Pa cannot flow into gas at {:.0} Pa",
-                cool[r].1, entering(&m, r).pt);
-    }
-    let last_tap = compressor.as_ref().map_or(usize::MAX, |c| c.len() - 1);
-    let rows = (0..eps.len()).map(|r| {
-        let g = entering(&m, r);
-        RowReading { stage: r / 2 + 1, row: kind(r), gas_tt: g.tt, coolant_tt: cool[r].0, coolant_pt: cool[r].1,
-                     tap: tap[r].filter(|t| *t < last_tap).map(|t| t + 1), share: eps[r],
-                     metal: row_metal(r, g.tt, cool[r].0, eps[r] * fr.mdot / g.mdot, ch.limit.factor),
-                     limit: ch.limit.of(kind(r)) }
-    }).collect();
+    count(m.x.path);
+    let rows = read_rows(ch, &m.x, fr.mdot, compressor.as_ref(), eps, tap, cool);
+    let tapped = tapped(compressor.as_ref(), eps, tap);
     // Moved, never cloned: a clone of the equilibrium gas starts with no mixture frozen.
-    let run_gas = std::mem::take(&mut m.gas);
+    let run_gas = std::mem::take(&mut m.x.gas);
     let common = |stations, performance, exit: (f64, f64, f64, f64), v0, gas, frozen_at, fr| ChargedDesign {
-        stations, performance, v0, v9: exit.0, m9: exit.1, t9: exit.2, p9: exit.3, path: m.path, passes, rows,
-        stages: m.stages.clone(), compressor, dh_stage: m.dh, blade_speed: powp(m.u2, 0.5), compressor_work: m.work_c,
+        stations, performance, v0, v9: exit.0, m9: exit.1, t9: exit.2, p9: exit.3, path: m.x.path, passes, rows,
+        stages: m.x.stages.clone(), compressor, dh_stage: m.dh, blade_speed: powp(m.u2, 0.5), compressor_work: m.work_c,
         spin_up: m.spin, total_share: eps.iter().sum(), gas, front: fr, frozen_at,
     };
-    if m.path == Path::Uncooled {
+    if m.x.path == Path::Uncooled {
         let eng = build_turbojet(gas.clone(), pi_c, tt4, fl.p0, losses);
         let r = eng.run(fl, fr.mdot);
         let s4 = *r.station("4");
         return Ok(common(r.stations, r.performance, (r.v9, r.m9, r.t9, r.p9), r.v0, eng.gas, s4, fr));
     }
-    let s5 = m.end.s;
+    let s5 = m.x.end.s;
     // Every stream is back: the nozzle passes the whole face air and the fuel.
     assert!((s5.mdot - fr.mdot * (1.0 + s5.far)).abs() <= 1e-10 * s5.mdot, "rung-112: air lost on the way to the nozzle");
     let exit = fr.nozzle.try_apply(&s5, &run_gas)?;
-    let tapped: f64 = eps.iter().zip(tap).filter(|(_, t)| t.is_some_and(|t| t < last_tap)).map(|(e, _)| e).sum();
     let s3 = FlowState { mdot: fr.mdot * (1.0 - tapped), ..fr.s3 };
-    let mut stations = vec![("0", fr.s0), ("2", fr.s2), ("3", s3), ("4", m.stages[0].inlet)];
-    if eps[0] != 0.0 { stations.push(("41", m.stages[0].after_vane)) }
+    let mut stations = vec![("0", fr.s0), ("2", fr.s2), ("3", s3), ("4", m.x.stages[0].inlet)];
+    if eps[0] != 0.0 { stations.push(("41", m.x.stages[0].after_vane)) }
     stations.push(("5", s5));
     stations.push(("9", exit.state));
     let performance = try_score_total_or_static(&run_gas, &stations, s5.far, fr.v0, exit.t9, exit.v9, exit.p9, fl.p0,
                                                 run_gas.hpr())?;
     let v0 = fr.v0;
-    Ok(common(stations, performance, (exit.v9, exit.m9, exit.t9, exit.p9), v0, run_gas, m.end.frozen_at, fr))
+    Ok(common(stations, performance, (exit.v9, exit.m9, exit.t9, exit.p9), v0, run_gas, m.x.end.frozen_at, fr))
 }

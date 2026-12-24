@@ -263,7 +263,16 @@ pub fn score_turbofan(
     gas: &Gas, stations: &[(&'static str, FlowState)], alpha: f64, v0: f64,
     core: &NozzleExit, fan: &NozzleExit, p0: f64, hpr: f64,
 ) -> FanScore {
-    let f = station(stations, "4").far;
+    score_two_jets(gas, stations, station(stations, "4").far, alpha, v0, core, fan, p0, hpr)
+}
+
+/// [`score_turbofan`] on a given core fuel-air ratio `f`, fuel over the core's whole air: with cooling air charged
+/// (rung 112) that is station 5's, not the burner's.
+#[allow(clippy::too_many_arguments)]
+pub fn score_two_jets(
+    gas: &Gas, stations: &[(&'static str, FlowState)], f: f64, alpha: f64, v0: f64,
+    core: &NozzleExit, fan: &NozzleExit, p0: f64, hpr: f64,
+) -> FanScore {
     let (t9, v9, p9) = (core.t9, core.v9, core.p9);
     let pressure_thrust = (1.0 + f) * gas.r_t_at(f) * t9 * (1.0 - p0 / p9) / v9;
     let core_thrust = (1.0 + f) * v9 - v0 + pressure_thrust;

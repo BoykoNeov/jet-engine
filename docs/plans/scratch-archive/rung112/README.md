@@ -47,3 +47,6 @@ Run from a scratch crate depending on `turbojet` by path (`W:\temp\claude\jet-pr
   to the three ratios at 1240 K and the edges bisected to 0.01 K. In `p8_scan.txt` one point (`π_c` 19.5, 11 km, Mach 0.6,
   1655 K) is refused as an unbalanced shaft: it is inside the zone, and the solver now names the valve there. Its "net of
   slope" column uses a slope from a 1 K step below the switch.
+- `hand_two_on_model_constants.py` — anchor § 11: `hand_two_shafts.py` on the model's own perfect-gas constants, its pressures
+  re-marched on § 3.3's two held efficiencies, each case checked to have converged: the figures
+  `rust/tests/rung112_two_shaft.rs` holds the code to. Run from this folder.

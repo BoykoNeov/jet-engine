@@ -2,7 +2,8 @@
 
 **Status: PARTS 1 AND 2 BUILT. Part 1, 2026-12-23: the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2,
 P3, P6 and P10 scored: § 8. Part 2, 2026-12-24: the one-shaft *Fly it* and slam (`rust/src/flown_cooling.rs`), P4 and P8
-scored, BOTH MISSED IN PART: § 9. On the page's *Fly it*, one shaft, OFF by default so far: § 10.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+scored, BOTH MISSED IN PART: § 9. On the page's *Fly it*, one shaft, OFF by default so far: § 10. Part 3, 2026-12-24: the
+two-shaft design point (`rust/src/charged_two_shaft.rs`), P7 scored 18 of 18: § 11.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
@@ -1315,3 +1316,60 @@ The other programs were not rerun.
 
 **Owed on Windows:** as § 8. The committed page was built in this Linux container, so `check.ps1`'s freshness check will call it
 stale until `build.ps1` is run there.
+
+## 11. BUILT, part 3 — the two-shaft design point (2026-12-24)
+
+**Code:** `rust/src/charged_two_shaft.rs` (`try_two_shaft_design`), on part 1's march and fixed point, which now take any
+stream and any number of shafts. No page view calls it yet. **Tests:** `rust/tests/rung112_two_shaft.rs` (10, half a second).
+
+**P7, on the frozen bars: 18 HIT of 18 at the first run** (equilibrium / thermally perfect gas).
+
+| | measured |
+|---|---|
+| (a) turbofan, TSFC against uncooled | +1.67 / +1.52 % at 1200 K, −5.12 / −4.67 % at 1800 K; one sign change, 1350–1400 K on both |
+| (a) saving at 1500 K, fan against opening design | −1.20 against −1.91 %; −1.08 against −1.79 % |
+| (b) opening design, TSFC at 1300, 1500, 1800 K | −0.53, −1.91, −5.10 %; −0.50, −1.79, −4.65 % |
+| (b) opening design at 1500 K, thrust | −4.90 / −4.99 % |
+| (b) opening design at 1500 K, air | 6.72 / 6.69 % of the core's, against 8.42 / 8.38 % on one shaft |
+
+Every opening-design cell takes air in the LP turbine (0.03 % of the core's at 1300 K, 6.8 % at 1800 K), so none is vacuous. § 4's
+"what a HIT cannot prove" holds here too.
+
+**The shape of the opening design** (§ 3.3's hand figures in brackets): 1 + 4 compressor stages (1 + 4), the HP stage 0.853 of
+the turbine's work (0.853), blades 363 and 107 m/s (363, 106).
+
+**The hand route on the model's perfect-gas constants** (`scratch-archive/rung112/hand_two_on_model_constants.py`), six
+designs: air within 3e-4 points, both blade speeds to 0.01 m/s, turbine-exit pressure to 1e-7, thrust to 2.5e-4 (that
+route's rounded gas constant; the uncooled engines show the same).
+- **It first disagreed, and the reason is worth keeping.** That route expands every rotor at one polytropic efficiency; § 3.3
+  holds two, split on the uncooled design. The turbine-exit pressure moves by 0.05 % on the opening design and 0.2 % on the
+  bypass-6 turbofan, and the fan's thrust by 0.08 %. Re-marched on § 3.3's rule the hand pressures land on the model's. So the
+  efficiency rule § 3.3 calls CHOSEN is worth that much.
+- **One hand case had never converged** (1500 K, 2 stages, no spin-up): its tap sits on a compressor-stage step and
+  `hand_two_shafts.py` stops silently after 400 passes. The new script checks convergence. § 3.3's 2 358-cell count was made
+  without that check; P7's bars rest on none of it.
+
+**Other checks.**
+- Part 1's one-shaft designs did not move: 225 designs dumped at full precision before and after, identical.
+- The core's energy closes to 1e-6 on all five gases, with and without a bypass stream.
+- With a fan ratio that gives every wheel equal work (3.86) the split turbine is part 1's one-shaft turbine: identical with
+  no air, 1.1e-4 apart in pressure at 3 % (the efficiency rule again).
+- A census of the knobs (perfect and thermally perfect gas) on designs today's page runs: 2 393 run and settle (25 passes at
+  most), 211 are refused in words, none crashes. The one new wall: a turbofan near its limit today cannot also pay for its
+  cooling air (130).
+
+**Decided in code, not in § 3.3.**
+- **A fan ratio at or above the whole compressor's is refused** (81 of the census): the HP compressor would have no work. Today's
+  lumped Design view runs a turbofan there; with the switch on it will not.
+- **A bypass stream with a fan ratio of 1 is refused**, in *Fly it*'s own words.
+- **Where no row needs air the lumped design is returned**, so stations 25 and 45 are reported only on a charged design.
+
+**Gates of § 4.1 now closed for the two-shaft design point:** 2 to 5, 9, 12 and D42's refusal in 13. **Next:** this engine in *Fly it*
+(D38's throats, rung 104's law by D44, rung 111's charts), then the Design and Engine views, then D14's switch ON.
+
+**Tests run (Linux container).** The 29 programs this change can reach (`rung102`, `rung109` to `rung112*`, every `sandbox*`,
+`visuals`, `cli_golden`, `claude_md_reference`): 27 pass. `cli_golden` and `visuals` hold one failing test each, on § 9's list, and
+fail with the same digits on the commit before. `cli_golden` stops at its first difference, so the three turbofan panels were
+compared between the two builds directly: byte-equal. The other programs were not rerun.
+
+**Owed on Windows:** as § 8. The committed page was not rebuilt: no page reply moves.

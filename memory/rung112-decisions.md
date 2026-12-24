@@ -207,3 +207,10 @@ a browser. The charge switch is OFF by default until two shafts and the Design v
 two shafts, or the cooled slam on the page.
 **Lesson:** a shared page helper can hold an identity that a new effect breaks (the T–s chart read station 5 on station 4's
 mixture, true until air joins between them): grep the helpers for "the same value, so" comments before reusing them.
+**2026-12-24: PART 3 BUILT** (two-shaft DESIGN POINT, `rust/src/charged_two_shaft.rs`, anchor § 11), user said yes to two shafts
+first. P7 18 of 18. NEXT: the same engine in *Fly it* (rungs 110/111's matcher with D38 throats, D44's LP law), then the Design
+and Engine views, then the switch ON (D14).
+**Lessons:** (1) when an independent route disagrees, compare the UNCOOLED pair and each intermediate state before moving the
+bar: here air and temperatures matched and only a pressure did not, which named the cause (one held efficiency against two).
+(2) A hand solver that stops after N passes must say whether it converged; one of my reference cases was an endless alternation.
+(3) A bar I called "second order" was first order; halve the input and look.

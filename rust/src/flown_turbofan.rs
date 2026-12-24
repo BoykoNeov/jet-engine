@@ -29,7 +29,7 @@ use crate::engine::{EngineResult, FlightCondition, Performance};
 use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::map::ComponentMap;
 use crate::matcher::OffDesignMatcher;
-use crate::turbofan::Turbofan;
+use crate::turbofan::{Turbofan, TurbofanResult};
 use crate::two_spool::{build_two_spool_turbojet, Bypass, FanOut, IdleRule, TwoSpoolCore, TwoSpoolEngine,
                        TwoSpoolLosses, TwoSpoolMapCore, TwoSpoolMapMatcher};
 
@@ -83,6 +83,16 @@ impl FanComponents {
 /// each part's isentropic efficiency read off its states. Rung 109's design must run and end in the fixed convergent
 /// nozzle (rung 30) — the throat the flown engine keeps.
 pub fn split_rung109(tf: &Turbofan, flight: &FlightCondition, mdot: f64) -> Result<FanComponents, Abort> {
+    match tf.engine.components.last() {
+        Some((_, Component::Nozzle(n))) => assert!(n.convergent,
+            "rung 110 flies the FIXED CONVERGENT nozzle (rung 30): design the turbofan with it"),
+        _ => panic!("a turbojet ends in its nozzle"),
+    }
+    Ok(split_design(tf, &tf.try_run(flight, mdot)?))
+}
+
+/// The split itself, on a run `r` of `tf`. It reads stations 2 to 5 only, so any nozzle will do (rung 112's Design view).
+pub fn split_design(tf: &Turbofan, r: &TurbofanResult) -> FanComponents {
     let eng = &tf.engine;
     let gas = &eng.gas;
     let by = |label: &str| eng.components.iter().find(|(l, _)| *l == label).map(|&(_, c)| c)
@@ -91,8 +101,6 @@ pub fn split_rung109(tf: &Turbofan, flight: &FlightCondition, mdot: f64) -> Resu
         (Component::Inlet(i), Component::Compressor(c), Component::Burner(b), Component::Nozzle(n)) => (i.pi_d, c, b, n),
         _ => panic!("a turbojet is inlet, compressor, burner, turbine, nozzle"),
     };
-    assert!(nozzle.convergent, "rung 110 flies the FIXED CONVERGENT nozzle (rung 30): design the turbofan with it");
-    let r = tf.try_run(flight, mdot)?;
     let (s2, s3, s4, s5) = (*r.core.station("2"), *r.core.station("3"), *r.core.station("4"), *r.core.station("5"));
     let f = s4.far;
     let pi_f = tf.fan.pi_f;
@@ -109,7 +117,7 @@ pub fn split_rung109(tf: &Turbofan, flight: &FlightCondition, mdot: f64) -> Resu
     let eta_root = if pi_f == 1.0 { 1.0 } else { dhs(s2.tt, pi_f) / (h25 - h2) };
     let eta_hpc = dhs(tt25, pi_hpc) / (h3 - h25);
     // The fan tip on the bypass air: rung 109's own fan knob, read as isentropic.
-    let eta_f = match (tf.fan.alpha > 0.0, r.fan) {
+    let eta_f = match (tf.fan.alpha > 0.0, &r.fan) {
         (true, Some(fs)) => dhs(s2.tt, pi_f) / (gas.h_c(fs.s13.tt) - h2),
         _ => match tf.fan.e_f {
             None => tf.fan.eta_f,
@@ -125,11 +133,11 @@ pub fn split_rung109(tf: &Turbofan, flight: &FlightCondition, mdot: f64) -> Resu
     let eta_hpt = (h4 - h45) / (h4 - gas.h_t(gas.t_from_pr_t(gas.pr_t(s4.tt, f) * (pt45 / s4.pt), f), f));
     let h5 = gas.h_t(s5.tt, f);
     let eta_lpt = (h45 - h5) / (h45 - gas.h_t(gas.t_from_pr_t(gas.pr_t(tt45, f) * (s5.pt / pt45), f), f));
-    Ok(FanComponents {
+    FanComponents {
         pi_d, pi_f, eta_root, eta_f, pi_hpc, eta_hpc, eta_b: burner.eta_b, pi_b: burner.pi_b, eta_hpt, eta_lpt,
         eta_m_hp: eng.eta_m, eta_m_lp: eng.eta_m, pi_n: nozzle.pi_n, pi_fn: tf.fan.pi_fn, alpha: tf.fan.alpha,
         tt4: burner.tt4,
-    })
+    }
 }
 
 /// The fixed turbofan, ready to fly — the two-shaft matcher on flat maps.
