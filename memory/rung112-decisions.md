@@ -214,3 +214,8 @@ and Engine views, then the switch ON (D14).
 bar: here air and temperatures matched and only a pressure did not, which named the cause (one held efficiency against two).
 (2) A hand solver that stops after N passes must say whether it converged; one of my reference cases was an endless alternation.
 (3) A bar I called "second order" was first order; halve the input and look.
+**2026-12-24: PART 4 BUILT** (two shafts and the turbofan in *Fly it*, steady, `rust/src/flown_two_cooling.rs`, anchor § 13; on the
+page). D46 not applied on two shafts (its reason, the wait, is not there). NEXT: the cooled slam (page view, then two shafts),
+the Design and Engine views, then the switch ON (D14).
+**Lessons:** (1) look for other branches' versions of a part before building it: `claude/nifty-fermat-dm24ew` had one; ported and
+compared, it exposed a tap convention. (2) A rule made for a cost must be re-measured when the engine changes.

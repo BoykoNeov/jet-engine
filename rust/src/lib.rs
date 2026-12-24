@@ -146,6 +146,7 @@ pub mod combustor;
 pub mod charged_cooling;
 pub mod charged_two_shaft;
 pub mod flown_cooling;
+pub mod flown_two_cooling;
 pub mod components;
 pub mod corrected_tables;
 pub mod mach_axis;

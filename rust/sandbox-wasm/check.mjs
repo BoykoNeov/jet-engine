@@ -75,6 +75,11 @@ const ENTROPY = /\.s$|\.ts_(burner|reject|afterburner)\.\d+\.0$|\.settled_(lp|hp
 const GAP = /\.gap_(ram|nozzle)\.\d+$/;
 const GAP_ABS = 1e-10;
 const GAP_REL = 1e-12;
+// RUNG 112: a turbine row's air is a SHARE of the compressor's (natural scale 1) and falls to zero where its metal meets
+// its limit, so a row just past that point has a share near 1e-4 and its RELATIVE gap grows without bound: 1.18e-9 on
+// 1.36e-4 (check request #511, 2026-12-24) is 1.6e-13 of the engine's air. So a share also passes within 1e-11 of that air.
+const SHARE = /\.cooling\.rows\.\d+\.share$/;
+const SHARE_ABS = 1e-11;
 const BARS = {
   perfect: { rel: 1e-13, s_abs: 1e-10 },
   table: { rel: 1e-9, s_abs: 1e-6 },
@@ -110,7 +115,8 @@ function compare(a, b, path, fails, kind) {
     const key = kind + (isGap ? ' thrust-gap parts (abs)' : isS ? (kind === 'march' ? ' settled gap (abs)' : ' entropy (abs)') : ' relative');
     if (!worst[key] || d > worst[key].d) worst[key] = { d, where: path };
     const gapRel = isGap && d <= GAP_REL * Math.max(Math.abs(a), Math.abs(b));
-    if (!(d <= bar) && !gapRel) fails.push(`${path}: browser ${a} vs native ${b} (${isS ? 'abs' : 'rel'} ${d.toExponential(2)} > ${bar})`);
+    const shareAbs = SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS;
+    if (!(d <= bar) && !gapRel && !shareAbs) fails.push(`${path}: browser ${a} vs native ${b} (${isS ? 'abs' : 'rel'} ${d.toExponential(2)} > ${bar})`);
     return;
   }
   if (Array.isArray(a) !== Array.isArray(b) || typeof a !== typeof b || (a === null) !== (b === null)) {

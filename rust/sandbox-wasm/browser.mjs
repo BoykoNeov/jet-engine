@@ -1327,12 +1327,13 @@ try {
   check('the_engine_returns_to_the_opening_design', engBack.state === 'ran' && !close(engBack.cut, natFor('cutaway', {})), JSON.stringify(engBack.state));
   await ev(`window.sandbox.design()`);
 
-  // 17b. RUNG 112: the cooling air charged on Fly it (one shaft), and D46 -- on the equilibrium gas the chosen point only,
+  // 17b. RUNG 112: the cooling air charged on Fly it (one shaft, then the opening two), and D46 -- on the equilibrium gas the chosen point only,
   // the whole line when it is asked for, that line on its own worker, stopped when the choice goes back.
   await ev(`window.sandbox.set({pi_f: 1})`);
   const coolState = await ev(`window.sandbox.fly({cooling: 'reset', gas: 'perfect', Tt4: 1300})`, 60000);
-  const coolNat = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).map(l => l.split('\t')).filter(l => l.length === 2)
-    .map(([q, r]) => [JSON.parse(q), r]).find(([q]) => q.op === 'fly' && q.fly.cooling === 'reset' && q.fly.gas === 'perfect' && q.fly.Tt4 === 1300);
+  const [coolNat, cool2Nat] = [true, false].map(one => readFileSync(nativeTxt, 'utf8').split(/\r?\n/).map(l => l.split('\t')).filter(l => l.length === 2)
+    .map(([q, r]) => [JSON.parse(q), r]).find(([q]) => q.op === 'fly' && q.fly.cooling === 'reset' && q.fly.gas === 'perfect' && q.fly.Tt4 === 1300
+                                                  && (q.fly.design.pi_f === 1) === one));
   const coolGap = coolNat ? close(await ev('window.sandbox.last'), JSON.parse(coolNat[1])) : 'no native reply';
   const coolCard = await ev(`[document.getElementById('fly-cool-card').hidden, document.getElementById('fly-cool-table').tBodies[0].rows.length, document.getElementById('fly-cool-line-row').hidden]`);
   check('the_cooled_engine_flies_and_shows_every_row', coolState === 'ran' && !coolGap && JSON.stringify(coolCard) === '[false,6,true]',
@@ -1347,6 +1348,16 @@ try {
   const lineRuns = await waitFor(`/running line: ([2-9]|1[0-7]) of 17/.test(${prog})`, 90000);
   await ev(`(e => { e.value = 'point'; e.dispatchEvent(new Event('change')); })(document.getElementById('fly-cool_line'))`);
   check('the_whole_line_runs_when_chosen_and_stops_when_not', lineRuns && await waitFor(`/no running line/.test(${prog})`, 60000), await ev(prog));
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({pi_f: ${piF0}})`);
+  const cool2State = await ev(`window.sandbox.fly({cooling: 'reset', gas: 'perfect', Tt4: 1300})`, 60000);
+  const cool2Gap = cool2Nat ? close(await ev('window.sandbox.last'), JSON.parse(cool2Nat[1])) : 'no native reply';
+  const cool2Card = await ev(`[document.getElementById('fly-cool-card').hidden, document.getElementById('fly-cool-table').tBodies[0].rows.length, document.getElementById('fly-cool-two').hidden, document.getElementById('fly-cooling').disabled]`);
+  check('the_cooled_two_shaft_engine_flies_and_shows_every_row', cool2State === 'ran' && !cool2Gap && JSON.stringify(cool2Card) === '[false,6,false,false]',
+        JSON.stringify([cool2State, cool2Gap, cool2Card]));
+  await ev(`window.sandbox.fly({gas: 'equilibrium'})`, 60000);
+  const line2 = await waitFor(`/K runs/.test(${prog})`, 90000);
+  check('the_cooled_two_shaft_line_draws_itself_on_the_equilibrium_gas', line2 && await ev(`document.getElementById('fly-cool-line-row').hidden`), await ev(prog));
   await ev(`window.sandbox.design()`);
 
   // 18. Nothing threw on the page along the way.

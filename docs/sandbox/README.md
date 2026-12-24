@@ -533,16 +533,20 @@ on the equilibrium gas, and fitted-unlit with the throat opened.
 ~1.7 s (a real search for a root that is not there). A page-only solver switch (`fast_joint`) makes this possible; off,
 every other caller stays bit for bit.
 
-## Rung 112 — the turbine's cooling air charged on *Fly it* (one shaft, 2026-12-24)
+## Rung 112 — the turbine's cooling air charged on *Fly it* (2026-12-24)
 
 **Knob:** *Turbine cooling air*, off by default: off (the turbine is cooled for free, as before), **re-set at every throttle**
 (each row takes the air that holds its metal at its limit) or **fixed at the design's** (a hotter throttle then overheats the
 metal). The engine flown is the cooled design, sized with its air. A table shows every turbine row's air, where in the
 compressor it comes from, its metal and its limit (`sandbox_cooled_fly.rs`; anchor
-`docs/plans/rung112-anchor-cooling-charged.md` § 10).
+`docs/plans/rung112-anchor-cooling-charged.md` §§ 10 and 13).
 
-**The running line on the equilibrium gas.** A cooled point there takes about 4 s in the browser, so the page works out your
+**Two shafts and the turbofan** fly with it too: the HP shaft has the first turbine stage, the LP shaft the others, and the taps
+are on the HP compressor. Both charts and both stall margins are rung 111's.
+
+**The running line on the equilibrium gas, one shaft.** A cooled point there takes about 4 s in the browser, so the page works out your
 point only and says so. *Running line on this gas* draws the whole line instead (17 points, measured at 47 s), on its own
-worker, so the throttle stays usable meanwhile. Every other gas always draws the line.
+worker, so the throttle stays usable meanwhile. Every other gas always draws the line, and so do two shafts, where a
+point took 0.5 s.
 
-Refused in words so far: two shafts (a fan pressure ratio above 1), an afterburner, and the throttle slam.
+Refused in words so far: an afterburner, and the throttle slam.

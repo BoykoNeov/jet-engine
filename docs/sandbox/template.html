@@ -365,7 +365,7 @@ footer h2.sec { margin: 8px 0 4px; }
           and the burning zone's speed are the design's (Design view); the duct and the dry throat are sized there.</p>
       </div>
     </fieldset>
-    <!-- Rung 112: the turbine's cooling air charged to the engine you fly (one shaft). -->
+    <!-- Rung 112: the turbine's cooling air charged to the engine you fly (one shaft or two). -->
     <fieldset id="fly-cool-set" hidden>
       <legend>Turbine cooling air</legend>
       <div class="knob"><label for="fly-cooling">Charge the engine for it <small>rung 112</small></label>
@@ -374,8 +374,6 @@ footer h2.sec { margin: 8px 0 4px; }
           <option value="reset">On, the air re-set at every throttle</option>
           <option value="fixed">On, the air fixed at the design's</option>
         </select></div>
-      <p class="note" id="fly-cool-two" hidden>Charged on the one-shaft engine only so far: set the fan pressure ratio to 1 and the
-        bypass ratio to 0 on the Design view.</p>
       <div id="fly-cool-box" hidden>
         <div class="knob" id="fly-cool-line-row" hidden><label for="fly-cool_line">Running line on this gas</label>
           <select id="fly-cool_line" style="grid-column: 1 / -1">
@@ -383,7 +381,8 @@ footer h2.sec { margin: 8px 0 4px; }
             <option value="full">The whole line (slow: 17 points, seconds each)</option>
           </select></div>
         <p class="note">Film-cooled 1985 metals, a three-stage turbine. The engine flown is the cooled design, sized with its cooling
-          air, so its thrust is below the Design view's, which does not charge for it yet. <b>Re-set</b> gives each row the air that
+          air<span id="fly-cool-two" hidden>; the high-pressure shaft has the first turbine stage, the low-pressure shaft the other
+          two, and the taps are on the HP compressor</span>, so its thrust is below the Design view's, which does not charge for it yet. <b>Re-set</b> gives each row the air that
           holds its metal at its limit; <b>fixed</b> keeps the design's air, so a hotter throttle overheats the metal.</p>
       </div>
     </fieldset>
@@ -1949,8 +1948,8 @@ function showSettings() {
     $("fly-ab").value = F.ab; $("fly-a8-match").checked = F.a8_match === 1;
     // Rung 112: the cooling air; the running line's choice only where the line is slow.
     $("fly-cooling").value = F.cooling || "off"; $("fly-cool_line").value = F.cool_line || "point";
-    $("fly-cooling").disabled = two && !cooledF(); $("fly-cool-two").hidden = !two;
-    $("fly-cool-box").hidden = !cooledF(); $("fly-cool-line-row").hidden = F.gas !== "equilibrium";
+    $("fly-cool-two").hidden = !two;
+    $("fly-cool-box").hidden = !cooledF(); $("fly-cool-line-row").hidden = F.gas !== "equilibrium" || twoF();
     $("fly-ab-box").hidden = F.ab === "none"; $("fly-a8").disabled = $("fly-a8-r").disabled = F.a8_match === 1;
   }
   if (SL) {
@@ -2146,7 +2145,7 @@ async function runNow() {
   const fly = mode === "fly";
   if (fly && slow()) $("status").textContent = fanF()
     ? `Computing the turbofan on the ${GAS_WORDS[F.gas]} (about 0.1–0.7 s)…`
-    : cooledF() ? `Computing the cooled engine on the ${GAS_WORDS[F.gas]}` + (F.gas === "equilibrium" ? " (several seconds)…" : "…")
+    : cooledF() ? `Computing the cooled engine on the ${GAS_WORDS[F.gas]}` + (slowLine() ? " (several seconds)…" : "…")
     : "Computing on the equilibrium gas (about half a second)…";
   const t = await model.ask(JSON.stringify(fly ? { op: "fly", fly: F } : { op: "run", settings: S }));
   if (my !== gen) return;                       // a newer change is already on its way
@@ -2436,7 +2435,7 @@ function drawCooled() {
   const tb = $("fly-cool-table").tBodies[0]; tb.innerHTML = "";
   for (const r of c.rows) {
     const tr = tb.insertRow();
-    const from = !(r.share > 0) ? "–" : r.tap !== null ? `compressor stage ${r.tap}` : r.switched ? "compressor exit (its tap is short of pressure)" : "compressor exit";
+    const from = !(r.share > 0) ? "–" : r.tap !== null ? `${last.two ? "HP " : ""}compressor stage ${r.tap}` : r.switched ? "compressor exit (its tap is short of pressure)" : "compressor exit";
     for (const v of [`Stage ${r.stage} ${r.row}`, r.share > 0 ? pc(r.share) : "0", from, r.share > 0 ? fmt(r.air_Tt, 4) : "–",
                      fmt(r.gas_Tt, 4), fmt(r.metal, 4), fmt(r.limit, 4)]) tr.insertCell().textContent = v;
   }
@@ -2446,7 +2445,7 @@ function drawCooled() {
 // engine on the equilibrium gas): those run on their OWN worker, killed when the line is no longer wanted, so a throttle
 // move never waits behind one.
 let lineW = null, lineBusy = 0;
-const slowLine = () => cooledF() && F.gas === "equilibrium";
+const slowLine = () => cooledF() && !twoF() && F.gas === "equilibrium";      // two shafts: a point is quick
 function stopLine() {
   if (lineW && lineBusy) { lineW.kill(); lineW = null; lineBusy = 0; }
 }

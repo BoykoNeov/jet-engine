@@ -34,3 +34,6 @@ its flame-out stops, `src/bin/controls.rs` the 1 000-request Controls sweep (§ 
 the same sources built against the UNCHANGED code (a git worktree at `aa585fa`, not kept): only its
 `Cargo.toml` differs. `other_reqs.txt` holds the 8 stop requests; `ctl_crash_head.txt` / `ctl_crash.txt`
 are the Controls sweep's before/after tallies § 14.3 quotes.
+
+**Added 2026-12-24 — `rung112/two_flown_compare.rs`** (anchor § 13): the 976-point grid dumped by this line's cooled two-shaft
+solver, compared with the same grid from branch `claude/nifty-fermat-dm24ew`. An example of the crate: copy it to `rust/examples/` to run.

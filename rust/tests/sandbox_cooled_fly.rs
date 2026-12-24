@@ -1,9 +1,9 @@
-//! RUNG 112 on the page: *Fly it* with the turbine's cooling air charged, one shaft (`src/sandbox_cooled_fly.rs`), and
+//! RUNG 112 on the page: *Fly it* with the turbine's cooling air charged (`src/sandbox_cooled_fly.rs`), one shaft and two, and
 //! D46's running line on the equilibrium gas: the chosen point only by default, the whole line when asked.
 
 use turbojet::flown_cooling::Shares;
 use turbojet::afterburner::AbMode;
-use turbojet::sandbox::{call, fly, DoesNotRun, FlySettings, GasModel, RUNNING_LINE_POINTS};
+use turbojet::sandbox::{call, fly, DoesNotRun, FlySettings, GasModel, Settings, RUNNING_LINE_POINTS};
 use turbojet::sandbox_transient::{slam, SlamSettings};
 use turbojet::visuals::Json;
 
@@ -52,6 +52,9 @@ fn the_line_is_left_out_on_the_equilibrium_gas_only_and_only_by_default() {
             }
         }
     }
+    // Two shafts are quick on this gas too, so their line is never left out.
+    let r = ask("running_grid", &FlySettings { gas: GasModel::Equilibrium, ..two(0.0, Shares::ReSet) });
+    assert!(matches!(&r, Json::List(v) if v.len() == RUNNING_LINE_POINTS + 1));
     // The point itself is worked out either way.
     let r = ask("fly", &FlySettings { gas: GasModel::Equilibrium, ..on(Shares::ReSet) });
     assert!(num(&r, "ok") == 1.0 && num(r.get("cooling").unwrap(), "total") > 0.05);
@@ -118,14 +121,68 @@ fn a_running_point_is_the_fly_point() {
                                                && !m.contains("rung-112")), "{hot:?}");
 }
 
+fn two(alpha: f64, shares: Shares) -> FlySettings {
+    let d = FlySettings::defaults();
+    FlySettings { cooling: Some(shares), design: Settings { alpha, ..d.design }, ..d }
+}
+
+/// Two shafts and the turbofan: rung 111's reply with the cooling beside it. At its design point it is the cooled design; hot,
+/// re-set holds the metal and fixed does not; a running point is the fly point.
+#[test]
+fn two_shafts_fly_cooled() {
+    for alpha in [0.0, 6.0] {
+        for gas in GasModel::ALL {
+            for shares in [Shares::ReSet, Shares::Fixed] {
+                let s = FlySettings { gas, ..two(alpha, shares) };
+                let r = ask("fly", &s);
+                let (c, d, t) = (r.get("cooling").unwrap(), r.get("design_point").unwrap(), r.get("two").unwrap());
+                assert!((num(&r, "thrust") / num(d, "thrust") - 1.0).abs() < 3e-5, "{alpha} {gas:?} {shares:?}");
+                assert!((num(c, "total") - num(c, "design_total")).abs() < 1e-5 && num(c, "total") > 0.04 && over(&r).abs() < 0.1);
+                assert!((num(t, "pi_f") / num(d, "pi_f") - 1.0).abs() < 3e-5);
+                // The jet's entropy is read on the thinned gas: a nozzle only adds its pressure loss's.
+                let o = turbojet::sandbox_cooled_fly::fly_two(&s).unwrap_or_else(|DoesNotRun(m)| panic!("{m}")).1;
+                assert!(o.point.station("5").far < o.point.station("4").far && o.gas.is_some());
+            }
+        }
+        let hot = |shares| ask("fly", &FlySettings { tt4: 1650.0, ..two(alpha, shares) });
+        assert!(over(&hot(Shares::ReSet)) < 0.1 && over(&hot(Shares::Fixed)) > 50.0);
+        let s = FlySettings { tt4: 1300.0, ..two(alpha, Shares::ReSet) };
+        let (p, f) = (ask("running_point", &s), ask("fly", &s));
+        assert_eq!(num(&p, "air"), num(f.get("cooling").unwrap(), "total"));
+        for k in ["m_fan", "pi_f", "m_hp", "pi_hpc"] { assert_eq!(num(p.get("two").unwrap(), k), num(f.get("two").unwrap(), k), "{k}"); }
+        // Cold, no row takes air.
+        assert_eq!(num(ask("fly", &FlySettings { tt4: 900.0, ..s }).get("cooling").unwrap(), "total"), 0.0);
+    }
+}
+
+/// A design too cool to need air is, on the page, today's two-shaft reply with a table beside it.
+#[test]
+fn a_two_shaft_design_that_needs_no_air_replies_as_today() {
+    let mut s = two(1.0, Shares::ReSet);
+    (s.design.tt4, s.tt4, s.gas) = (950.0, 900.0, GasModel::Reacting);
+    let (mut a, b) = (ask("fly", &s), ask("fly", &FlySettings { cooling: None, ..s }));
+    let Json::Obj(kv) = &mut a else { panic!() };
+    kv.retain(|(k, _)| k != "cooling" && k != "fly");
+    let mut b = b;
+    let Json::Obj(kv) = &mut b else { panic!() };
+    kv.retain(|(k, _)| k != "fly");
+    assert_eq!(a.dump_compact(), b.dump_compact());
+}
+
 /// What it does not fly yet is refused in words.
 #[test]
 fn what_is_not_built_is_refused_in_words() {
     let no = |s: &FlySettings| match ask("fly", s).get("reason") { Some(Json::Str(m)) => m.clone(), o => panic!("{o:?}") };
-    assert!(no(&FlySettings { cooling: Some(Shares::ReSet), ..FlySettings::defaults() }).contains("one-shaft engine only"));
-    assert!(no(&FlySettings { ab: Some(AbMode::Lit), ..on(Shares::ReSet) }).contains("afterburner"));
-    let sl = SlamSettings { fly: on(Shares::ReSet), ..SlamSettings::defaults() };
-    assert!(matches!(slam(&sl), Err(DoesNotRun(m)) if m.contains("cooling air")));
+    for s in [on(Shares::ReSet), two(0.0, Shares::ReSet)] {
+        assert!(no(&FlySettings { ab: Some(AbMode::Lit), ..s }).contains("afterburner"));
+        assert!(matches!(slam(&SlamSettings { fly: s, ..SlamSettings::defaults() }), Err(DoesNotRun(m)) if m.contains("cooling air")));
+    }
+    // The two-shaft engine's own refusals keep their words; below idle names no rung.
+    let vanes = FlySettings { hp_vane: turbojet::hp_vane::HpVane::law(), ..two(6.0, Shares::ReSet) };
+    assert_eq!(no(&vanes), no(&FlySettings { cooling: None, ..vanes }));
+    let cold = no(&FlySettings { tt4: 750.0, t0: 288.15, p0: 101_325.0, m0: 0.0, ..two(6.0, Shares::Fixed) });
+    println!("{cold}");
+    assert!(cold.contains("idle") && !cold.contains("rung-"), "{cold}");
     assert!(FlySettings::from_json(&Json::parse(r#"{"cooling":"some"}"#)).is_err());
     assert!(FlySettings::from_json(&Json::parse(r#"{"cool_line":1}"#)).is_err());
 }

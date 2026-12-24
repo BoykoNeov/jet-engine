@@ -1,5 +1,5 @@
-//! RUNG 112 on the page — *Fly it* with the turbine's cooling air charged, ONE shaft (`flown_cooling`; anchor
-//! `docs/plans/rung112-anchor-cooling-charged.md` § 10).
+//! RUNG 112 on the page — *Fly it* with the turbine's cooling air charged: one shaft (`flown_cooling`; anchor
+//! `docs/plans/rung112-anchor-cooling-charged.md` § 10), two shafts and the turbofan (`flown_two_cooling`; § 13).
 //!
 //! A switch on the *Fly it* settings (`FlySettings::cooling`): off (today's page, bit for bit), re-set at every point
 //! (D15), or fixed at the design (D20). The engine flown is then the COOLED design, its throats sized on it (D38).
@@ -9,15 +9,17 @@
 //! One cooled point there takes seconds, and the line is 17 of them. By default the page works out the chosen point only
 //! and says why there is no line; `FlySettings::cool_line_full` asks for the whole line. Every other gas always gets it.
 
-use crate::charged_cooling::Charge;
+use crate::charged_cooling::{Charge, RowReading};
 use crate::engine::EngineResult;
 use crate::flown_cooling::{CooledInstant, FlownCooling, Hardware, Shares};
+use crate::flown_turbofan::FlownStall;
+use crate::flown_two_cooling::{FlownTwoCooling, TwoCooledPoint};
 use crate::gas::Abort;
 use crate::jobj;
 use crate::matcher::Branch;
 use crate::metal_temperature::Row;
 use crate::sandbox::{explain_fly, finite, fly_below_idle, stall_reading, ts_curves, ts_points, DoesNotRun, FlyOutcome,
-                     FlySettings, GasModel, SpoolPoint, Stall};
+                     FlySettings, GasModel, Settings, SpoolPoint, Stall};
 use crate::visuals::Json;
 
 /// The `cooling` setting's words.
@@ -36,10 +38,6 @@ pub fn precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
         return Ok(());
     }
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
-    if crate::sandbox_two_shaft::two_shafts(s) {
-        return no("The turbine's cooling air is charged on the one-shaft engine only so far. Set the fan pressure ratio to 1 \
-                   and the bypass ratio to 0 on the Design view, or turn the cooling air off.");
-    }
     if s.ab.is_some() {
         return no("The turbine's cooling air is not charged with an afterburner fitted yet. Set the afterburner to \"not \
                    fitted\", or turn the cooling air off.");
@@ -47,9 +45,10 @@ pub fn precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     Ok(())
 }
 
-/// Why this engine gets no running line — `None`: it gets one.
+/// Why this engine gets no running line — `None`: it gets one. Two shafts always do: a point there takes a tenth of a
+/// second at most (anchor § 13), so D46's reason does not hold.
 pub fn no_line(s: &FlySettings) -> Option<&'static str> {
-    (s.cooling.is_some() && s.gas == GasModel::Equilibrium && !s.cool_line_full).then_some(
+    (s.cooling.is_some() && !crate::sandbox_two_shaft::two_shafts(s) && s.gas == GasModel::Equilibrium && !s.cool_line_full).then_some(
         "no running line: with cooling air on the equilibrium gas each point takes seconds, so only your point is worked \
          out (choose \"the whole line\" to draw it)")
 }
@@ -65,13 +64,58 @@ fn words(e: Abort) -> DoesNotRun {
     }
 }
 
-/// The cooled design as hardware: the fly gas, the taps placed by the design's own gas (D36).
-pub fn solver(s: &FlySettings) -> Result<FlownCooling, DoesNotRun> {
+/// Two shafts: the same, and rung 111's words for that engine's own refusals.
+fn two_words(e: Abort) -> DoesNotRun {
+    if e.0.starts_with("rung-112: ") { words(e) } else { crate::sandbox_two_shaft::words(e, "") }
+}
+
+fn no_design(DoesNotRun(m): DoesNotRun) -> DoesNotRun { DoesNotRun(format!("The cooled design does not run: {m}")) }
+
+fn hardware(s: &FlySettings) -> (Settings, Hardware, Shares) {
     let d = s.capture();
     let hw = Hardware { pi_c: d.pi_c, tt4: d.tt4, losses: d.losses(), flight: d.flight(), mdot: d.mdot };
-    let shares = s.cooling.expect("the cooled engine is asked for with the cooling air on");
+    (d, hw, s.cooling.expect("the cooled engine is asked for with the cooling air on"))
+}
+
+/// The cooled design as hardware: the fly gas, the taps placed by the design's own gas (D36).
+pub fn solver(s: &FlySettings) -> Result<FlownCooling, DoesNotRun> {
+    let (d, hw, shares) = hardware(s);
     FlownCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, s.map.map(), s.hp_vane, Charge::default(), shares)
-        .map_err(|e| { let DoesNotRun(m) = words(e); DoesNotRun(format!("The cooled design does not run: {m}")) })
+        .map_err(|e| no_design(words(e)))
+}
+
+/// The same on two shafts, each compressor on its chart with its stall line (as `sandbox_two_shaft::build`).
+pub fn two_solver(s: &FlySettings) -> Result<FlownTwoCooling, DoesNotRun> {
+    let (d, hw, shares) = hardware(s);
+    FlownTwoCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, d.fan(), s.fan_map.map().with_phi_surge(s.phi_surge_fan),
+                             s.map.map().with_phi_surge(s.phi_surge), s.hp_vane, Charge::default(), shares)
+        .map_err(|e| no_design(two_words(e)))
+}
+
+/// The two-shaft point at `s`'s throttle and flight, with both stall margins.
+pub fn fly_two(s: &FlySettings) -> Result<(FlownTwoCooling, TwoCooledPoint, FlownStall), DoesNotRun> {
+    let e = two_solver(s)?;
+    let p = e.try_point(&s.flight(), s.tt4).map_err(two_words)?;
+    if !(p.point.thrust > 0.0) {
+        return Err(fly_below_idle(p.point.thrust));
+    }
+    let st = e.ft.stall_of(p.point.clone());
+    Ok((e, p, st))
+}
+
+/// The two-shaft reply: rung 111's, plus the `cooling` object.
+pub fn fly_two_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
+    let (e, p, st) = fly_two(s)?;
+    let own;
+    let gas = match &p.gas {
+        Some(g) => g.as_ref(),
+        None => { own = crate::sandbox_two_slam::ts_gas(s, &p.point)?; &own }
+    };
+    let mut j = crate::sandbox_two_shaft::point_json_on(s, &e.ft, &e.design.result, &st, gas)?;
+    if let Json::Obj(kv) = &mut j {
+        kv.push(("cooling".into(), rows_json(s, &p.rows, &p.open, e.design.total_share, e.charge.stages)?));
+    }
+    Ok(j)
 }
 
 /// The cooled part of a fly run.
@@ -109,25 +153,39 @@ pub fn fly(s: &FlySettings) -> Result<FlyOutcome, DoesNotRun> {
 
 /// The reply's `cooling` object: every row's air, where it comes from, its metal and its limit.
 pub fn json(s: &FlySettings, c: &FlyCooled) -> Result<Json, DoesNotRun> {
+    rows_json(s, &c.at.rows, &c.at.open, c.design_share, c.stages)
+}
+
+fn rows_json(s: &FlySettings, read: &[RowReading], open: &[bool], design_share: f64, stages: usize) -> Result<Json, DoesNotRun> {
     let mut rows = Vec::new();
-    for (k, r) in c.at.rows.iter().enumerate() {
+    for (k, r) in read.iter().enumerate() {
         rows.push(jobj! {
             "stage" => Json::Int(r.stage as i64), "row" => if r.row == Row::Vane { "vane" } else { "blade" },
             "gas_Tt" => finite(r.gas_tt, "gas temperature")?, "air_Tt" => finite(r.coolant_tt, "cooling-air temperature")?,
             "share" => finite(r.share, "air share")?, "metal" => finite(r.metal, "metal temperature")?, "limit" => r.limit,
             // The compressor stage a later vane is tapped from; null: compressor-exit air (always, or switched to: D35).
-            "tap" => match r.tap { Some(t) if !c.at.open[k] => Json::Int(t as i64), _ => Json::Null },
-            "switched" => Json::Int(c.at.open[k] as i64),
+            "tap" => match r.tap { Some(t) if !open[k] => Json::Int(t as i64), _ => Json::Null },
+            "switched" => Json::Int(open[k] as i64),
         });
     }
     Ok(jobj! {
-        "mode" => key(s.cooling), "total" => c.at.total_share(), "design_total" => c.design_share,
-        "stages" => Json::Int(c.stages as i64), "rows" => Json::List(rows),
+        "mode" => key(s.cooling), "total" => read.iter().map(|r| r.share).sum::<f64>(), "design_total" => design_share,
+        "stages" => Json::Int(stages as i64), "rows" => Json::List(rows),
     })
 }
 
 /// One running-line point. Like the uncooled one's, a throttle that does not run ends the line there.
 pub fn running_point_json(s: &FlySettings) -> Json {
+    if crate::sandbox_two_shaft::two_shafts(s) {
+        return match fly_two(s) {
+            Ok((_, p, st)) => {
+                let mut j = crate::sandbox_two_shaft::running_json(s, &st);
+                if let Json::Obj(kv) = &mut j { kv.push(("air".into(), Json::Float(p.total_share()))) }
+                j
+            }
+            Err(DoesNotRun(m)) => jobj! { "ok" => Json::Int(0), "reason" => m },
+        };
+    }
     let cmap = s.map.map().with_phi_surge(s.phi_surge);
     let run = || -> Result<Json, DoesNotRun> {
         let e = solver(s)?;
@@ -159,6 +217,20 @@ pub fn check_requests() -> Vec<String> {
     out.push(ask("running_point", FlySettings { tt4: 1300.0, ..on }));
     out.push(ask("running_grid", FlySettings { gas: GasModel::Equilibrium, ..on }));          // the point only
     out.push(ask("running_grid", FlySettings { gas: GasModel::Equilibrium, cool_line_full: true, ..on }));
-    out.push(ask("fly", FlySettings { cooling: Some(Shares::ReSet), ..FlySettings::defaults() }));   // two shafts
+    // Two shafts: the opening design and a turbofan, both share settings, hot, cold and past the running line's end.
+    let two = |alpha: f64, gas: GasModel, tt4: f64, shares: Shares| {
+        let d = FlySettings::defaults();
+        FlySettings { gas, tt4, cooling: Some(shares), design: Settings { alpha, ..d.design }, ..d }
+    };
+    out.push(ask("fly", two(0.0, GasModel::ThermallyPerfect, 1500.0, Shares::ReSet)));
+    for gas in [GasModel::Perfect, GasModel::Reacting] {
+        out.push(ask("fly", two(0.0, gas, 1300.0, Shares::ReSet)));
+        out.push(ask("fly", two(6.0, gas, 1650.0, Shares::Fixed)));
+    }
+    out.push(ask("fly", two(0.0, GasModel::Equilibrium, 1500.0, Shares::ReSet)));
+    out.push(ask("fly", two(6.0, GasModel::Perfect, 850.0, Shares::ReSet)));                   // no row needs air
+    out.push(ask("fly", FlySettings { t0: 288.15, p0: 101_325.0, m0: 0.0,
+                                         ..two(6.0, GasModel::ThermallyPerfect, 750.0, Shares::Fixed) }));                 // below idle
+    out.push(ask("running_point", two(6.0, GasModel::Perfect, 1300.0, Shares::ReSet)));
     out
 }

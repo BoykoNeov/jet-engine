@@ -300,6 +300,14 @@ impl FlownTurbofan {
         }
     }
 
+    /// The chart core, mutably: RUNG 112 sizes its throats on a cooled design.
+    pub(crate) fn map_core_mut(&mut self) -> Option<&mut TwoSpoolMapCore> {
+        match &mut self.matcher {
+            Shafts::Two(TwoSpoolMapMatcher::Full(m)) => Some(m),
+            _ => None,
+        }
+    }
+
     /// The two-shaft core (`None` on a single shaft).
     pub fn core(&self) -> Option<&TwoSpoolCore> {
         match &self.matcher {

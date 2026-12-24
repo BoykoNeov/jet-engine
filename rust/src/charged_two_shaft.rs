@@ -22,15 +22,15 @@
 //! # Reduce — by dispatch
 //!
 //! No row needs air ⇒ rung 109's lumped design itself ([`build_turbofan`]; with no bypass stream, `build_turbojet`'s), bit
-//! for bit. Nothing on the page calls this module yet.
+//! for bit. Flown in [`crate::flown_two_cooling`].
 
 use crate::afterburner::try_score_total_or_static;
 use crate::blade_speed::{face_props, size, BladeKnobs, SpoolDuty};
 use crate::charged_cooling::{check_shares, coolants, count, energy_residual, front, read_rows, rotor_power, tapped, try_expand_from,
-                             try_settle, Charge, CompressorStages, Expansion, Front, Path, RowReading, StageGas, Stream};
+                             try_settle, Charge, CompressorStages, Expansion, Front, Path, RowReading, StageGas, Stream, Taps};
 use crate::components::{Compressor, Nozzle, NozzleExit, Turbine};
 use crate::engine::{EngineResult, FlightCondition, Losses, Performance};
-use crate::flown_turbofan::split_design;
+use crate::flown_turbofan::{split_design, FanComponents};
 use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::turbofan::{build_turbofan, score_two_jets, try_cold_nozzle, Fan, FanStream, TurbofanResult, NO_CORE_PRESSURE};
 
@@ -64,6 +64,8 @@ pub struct TwoShaftDesign {
     pub gas: Gas,
     /// Station 25: between the two compressors.
     pub s25: FlowState,
+    /// The parts of the two-shaft engine, the turbines' efficiencies split on the uncooled design.
+    pub components: FanComponents,
     front: Front,
     frozen_at: FlowState,
     fan_work: f64,
@@ -172,7 +174,16 @@ fn check(pi_c: f64, ch: &Charge, fan: &Fan) -> Result<(), Abort> {
 pub fn try_two_shaft_design(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64,
 ) -> Result<TwoShaftDesign, Abort> {
-    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None)
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, None)
+}
+
+/// [`try_two_shaft_design`] on taps already placed (D36: *Fly it* re-runs the design on its own gas); a tap with less than
+/// 2 % to spare on THIS gas feeds from the compressor exit, the rule every flown point follows (D35).
+#[allow(clippy::too_many_arguments)]
+pub fn try_two_shaft_design_on(
+    gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, taps: Option<&Taps>,
+) -> Result<TwoShaftDesign, Abort> {
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, Some(taps))
 }
 
 /// The engine at GIVEN shares of core face air (vane 1, blade 1, vane 2, …), every row on compressor-exit air: the gates'
@@ -181,12 +192,13 @@ pub fn try_two_shaft_design(
 pub fn try_two_shaft_at_shares(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, eps: &[f64],
 ) -> Result<TwoShaftDesign, Abort> {
-    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, Some(eps))
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, Some(eps), None)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn design(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, given: Option<&[f64]>,
+    held: Option<Option<&Taps>>,
 ) -> Result<TwoShaftDesign, Abort> {
     check(pi_c, ch, &fan)?;
     // The uncooled lumped design: the two turbines' efficiencies, and the answer itself where no row needs air.
@@ -211,8 +223,13 @@ fn design(
         }
         None => {
             // D45: the taps' stages are the HP compressor's alone.
-            let comp = if ch.taps { Some(CompressorStages::try_new(&base, &two.s25, &two.front.s3)?) } else { None };
-            let st = try_settle(ch, tt4, two.front.s4.far, &two.front.s3, comp.as_ref(), None,
+            let (s25, s3) = (&two.s25, &two.front.s3);
+            let comp = match held {
+                Some(t) => t.map(|t| CompressorStages::with_count(&base, s25, s3, t.count)).transpose()?,
+                None if ch.taps => Some(CompressorStages::try_new(&base, s25, s3)?),
+                None => None,
+            };
+            let st = try_settle(ch, tt4, two.front.s4.far, s3, comp.as_ref(), held,
                                 |eps, cool| try_march(&base, &two, ch, eps, cool))?;
             (st.m, st.eps, st.tap, st.cool, st.passes, comp)
         }
@@ -226,7 +243,7 @@ fn design(
     };
     let frozen_at = if x.path == Path::Uncooled { *result.core.station("4") } else { x.end.frozen_at };
     Ok(TwoShaftDesign { result, path: x.path, passes, rows, stages: x.stages, compressor: comp, hp, lp,
-                        total_share: eps.iter().sum(), gas: run_gas, s25, front: two.front, frozen_at, fan_work: two.fan_work })
+                        total_share: eps.iter().sum(), gas: run_gas, s25, components: c, front: two.front, frozen_at, fan_work: two.fan_work })
 }
 
 fn no_pressure(e: Abort) -> Abort {
@@ -259,6 +276,9 @@ fn jets(two: &TwoShafts, x: &Expansion, at_41: bool, exit_air: f64, fan: &Fan, f
 impl TwoShaftDesign {
     pub fn station(&self, label: &str) -> &FlowState { self.result.core.station(label) }
     pub fn performance(&self) -> &Performance { &self.result.core.performance }
+
+    /// Where the taps sit, for the same design on another gas (`None`: no taps were asked for).
+    pub fn taps(&self) -> Option<Taps> { self.compressor.as_ref().map(|c| Taps::of(c, &self.rows)) }
 
     /// The two compressors' stage counts, LP then HP: rung 85's sizing, each on its own duty (what the Engine view draws).
     pub fn compressor_stages(&self) -> Result<(usize, usize), Abort> {

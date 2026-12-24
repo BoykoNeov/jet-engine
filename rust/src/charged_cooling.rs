@@ -199,7 +199,7 @@ impl CompressorStages {
     }
 
     /// The same, on a compressor whose stage count is already chosen (D36: by the design's own gas).
-    fn with_count(gas: &Gas, s2: &FlowState, s3: &FlowState, k: usize) -> Result<Self, Abort> {
+    pub(crate) fn with_count(gas: &Gas, s2: &FlowState, s3: &FlowState, k: usize) -> Result<Self, Abort> {
         let (h2, h3) = (gas.h_c(s2.tt), gas.h_c(s3.tt));
         let rise = |t: f64| (gas.pr_c(t) / gas.pr_c(s2.tt)).ln();
         let e_c = (s3.pt / s2.pt).ln() / rise(s3.tt);
@@ -608,9 +608,15 @@ pub fn try_charged_design(
 #[derive(Clone, Debug, PartialEq)]
 pub struct Taps { pub count: usize, pub at: Vec<Option<usize>> }
 
+impl Taps {
+    pub(crate) fn of(c: &CompressorStages, rows: &[RowReading]) -> Taps {
+        Taps { count: c.len(), at: rows.iter().map(|r| r.tap.map(|t| t - 1)).collect() }
+    }
+}
+
 impl ChargedDesign {
     pub fn taps(&self) -> Option<Taps> {
-        self.compressor.as_ref().map(|c| Taps { count: c.len(), at: self.rows.iter().map(|r| r.tap.map(|t| t - 1)).collect() })
+        self.compressor.as_ref().map(|c| Taps::of(c, &self.rows))
     }
 }
 

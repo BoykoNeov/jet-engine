@@ -1038,7 +1038,11 @@ pub fn call(request: &str) -> String {
                     Err(DoesNotRun(m)) => refusal(&m),
                     Ok(()) => match op {
                         // RUNG 111: a fan ratio above 1 or a bypass stream flies two shafts on two charts.
-                        "fly" if crate::sandbox_two_shaft::two_shafts(&s) => match crate::sandbox_two_shaft::fly_json(&s) {
+                        "fly" if crate::sandbox_two_shaft::two_shafts(&s) => match if s.cooling.is_some() {
+                            sandbox_cooled_fly::fly_two_json(&s)
+                        } else {
+                            crate::sandbox_two_shaft::fly_json(&s)
+                        } {
                             Ok(j) => j,
                             Err(DoesNotRun(m)) => refusal(&m),
                         },
@@ -1046,9 +1050,9 @@ pub fn call(request: &str) -> String {
                             Ok(j) => j,
                             Err(DoesNotRun(m)) => refusal(&m),
                         },
+                        "running_point" if s.cooling.is_some() => sandbox_cooled_fly::running_point_json(&s),
                         "running_point" if crate::sandbox_two_shaft::two_shafts(&s) =>
                             crate::sandbox_two_shaft::running_point_json(&s),
-                        "running_point" if s.cooling.is_some() => sandbox_cooled_fly::running_point_json(&s),
                         "running_point" => running_point_json(&s),
                         // Rung 112 (D46): the cooled engine on the equilibrium gas draws its point only, unless asked.
                         "running_grid" if sandbox_cooled_fly::no_line(&s).is_some() =>
@@ -1147,11 +1151,11 @@ pub struct FlySettings {
     /// off their defaults (every earlier reply keeps its bytes).
     pub fan_map: MapShape,
     pub phi_surge_fan: f64,
-    /// RUNG 112 — the turbine's cooling air charged (`sandbox_cooled_fly`, one shaft): `None` off (the shipped plant,
+    /// RUNG 112 — the turbine's cooling air charged (`sandbox_cooled_fly`, one shaft or two): `None` off (the shipped plant,
     /// untouched), or on, re-set at every point or fixed at the design. Written to a reply only off its default.
     pub cooling: Option<Shares>,
-    /// With the cooling air on the EQUILIBRIUM gas: draw the whole running line (17 points of seconds each) instead of
-    /// the chosen point only (the default; the user's decision D46). Every other gas always draws it.
+    /// With the cooling air on the EQUILIBRIUM gas, one shaft: draw the whole running line (17 points of seconds each) instead of
+    /// the chosen point only (the default; the user's decision D46). Every other gas, and two shafts, always draw it.
     pub cool_line_full: bool,
 }
 

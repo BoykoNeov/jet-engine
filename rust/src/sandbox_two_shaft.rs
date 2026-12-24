@@ -11,7 +11,7 @@
 
 use crate::engine::EngineResult;
 use crate::flown_turbofan::{split_rung109, FlownStall, FlownTurbofan, StallMargin, EDGE_TAG, NOT_SETTLED};
-use crate::gas::Abort;
+use crate::gas::{Abort, Gas};
 use crate::hp_vane::HpVane;
 use crate::jobj;
 use crate::sandbox::{finite, or_null, outcome_json, ts_curves, ts_fan_points, ts_points, DoesNotRun, FanOutcome,
@@ -161,12 +161,18 @@ pub fn fly_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
 
 /// The reply for one solved two-shaft point (the dry engine's, or the afterburner's — `sandbox_two_slam`), FULL precision.
 pub fn point_json(s: &FlySettings, t: &TwoShaftFly, st: &FlownStall) -> Result<Json, DoesNotRun> {
-    let p = &st.point;
-    let fl = s.flight();
     // A fresh gas with THIS point's station-4 mixture frozen, as the burner froze it (the afterburner's scratch-gas
     // route): a clone of the equilibrium gas is a fresh one with no mixture frozen (roadmap A11's lesson), and the solve's
     // own gas is not reachable from here.
-    let gas = &crate::sandbox_two_slam::ts_gas(s, p)?;
+    let gas = crate::sandbox_two_slam::ts_gas(s, &st.point)?;
+    point_json_on(s, &t.ft, &t.design, st, &gas)
+}
+
+/// [`point_json`] on any engine frozen as rung 111's, its point's gas already known (rung 112's cooled one).
+pub(crate) fn point_json_on(s: &FlySettings, ft: &FlownTurbofan, d: &TurbofanResult, st: &FlownStall, gas: &Gas)
+    -> Result<Json, DoesNotRun> {
+    let p = &st.point;
+    let fl = s.flight();
     let tr = as_turbofan(p);
     let ts = ts_points(gas, &tr.core, &fl);
     let curves = ts_curves(gas, &tr.core, &ts);
@@ -182,8 +188,7 @@ pub fn point_json(s: &FlySettings, t: &TwoShaftFly, st: &FlownStall) -> Result<J
                               pi_f: p.pi_f, ..s.design };
     let op = Outcome { settings, result: tr.core.clone(), ts, curves, ab: None, fan };
     let mut j = outcome_json(&op)?;
-    let m = t.ft.map_core().expect("two shafts");
-    let d = &t.design;
+    let m = ft.map_core().expect("two shafts");
     let d_thrust = d.thrust_per_core() * s.design.mdot;
     let fan_choked = p.fan_choked(s.p0).map(|c| Json::Int(c as i64)).unwrap_or(Json::Null);
     let extra = jobj! {
@@ -227,6 +232,11 @@ pub fn running_point_json(s: &FlySettings) -> Json {
             t.ft.stall_of(p.point)
         }
     };
+    running_json(s, &st)
+}
+
+/// A running-line point's reply.
+pub(crate) fn running_json(s: &FlySettings, st: &FlownStall) -> Json {
     let p = &st.point;
     let sm = |m: StallMargin| match m { StallMargin::Margin(x) => Json::Float(x), _ => Json::Null };
     jobj! {

@@ -3,7 +3,8 @@
 **Status: PARTS 1 AND 2 BUILT. Part 1, 2026-12-23: the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2,
 P3, P6 and P10 scored: § 8. Part 2, 2026-12-24: the one-shaft *Fly it* and slam (`rust/src/flown_cooling.rs`), P4 and P8
 scored, BOTH MISSED IN PART: § 9. On the page's *Fly it*, one shaft, OFF by default so far: § 10. Part 3, 2026-12-24: the
-two-shaft design point (`rust/src/charged_two_shaft.rs`), P7 scored 18 of 18: § 11.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+two-shaft design point (`rust/src/charged_two_shaft.rs`), P7 scored 18 of 18: § 11. Part 4, 2026-12-24: that engine and the
+turbofan in *Fly it* (`rust/src/flown_two_cooling.rs`), steady points only, on the page: § 13.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
@@ -1388,3 +1389,50 @@ platform's**, as § 8 said; none of them fails here.
 - **From now on every push runs this gate** (`.github/workflows/windows-gate.yml`, about 67 minutes), so a rung built on Linux
   no longer owes a Windows run. It still owes the page: a Linux build gives other bytes, so the gate fails until `build.ps1` is
   run on Windows with the pinned Rust and the page committed.
+
+## 13. BUILT, part 4 — the cooled two-shaft engine and the turbofan in *Fly it* (2026-12-24)
+
+**Code:** `rust/src/flown_two_cooling.rs` (the solve; its header holds the equations), `rust/src/sandbox_cooled_fly.rs` (the page).
+**Tests:** `rust/tests/rung112_two_flown.rs` (8, one second), two more in `rust/tests/sandbox_cooled_fly.rs`, nine requests on
+the browser check, two checks in `browser.mjs`. **No prediction of § 4.2 scores here**: they fly one shaft, or the rigs.
+
+**What is new in the physics.** § 3.5's three throats, each on the gas that has reached it: vane 1 the burner's gas (D39), the LP
+turbine that and the HP rows' air (D44), the nozzle everything. Each shaft pays for its own compressor from its own wheels, less
+its own blades' spin-up. The throats are the COOLED design's (D38). The charts are rung 111's.
+
+**Measured**, opening design on the equilibrium gas at its own flight, against the same engine cooled for free:
+
+| throttle | re-set air: air, thrust, TSFC | fixed air: air, thrust, TSFC, hottest row |
+|---|---|---|
+| 1100 K | 0.44 %, +8.3 %, −3.6 % | 6.72 %, −5.7 %, −1.2 %, inside its limit |
+| 1500 K (design) | 6.72 %, −4.5 %, −2.4 % | the same |
+| 1700 K | 12.0 %, −16.9 %, −2.4 % | 6.72 %, −4.1 %, −2.7 %, 157 K over |
+
+- **Below design the re-set engine makes MORE thrust than the free one.** Its throats were sized with the air passing through;
+  give the air back and both shafts run faster (HP 0.888 against 0.838 at 1100 K).
+- **A turbofan with fixed air burns more per newton at low throttle** (bypass 6, 1100 K: thrust −10.2 %, TSFC +3.6 %).
+- **HP vane law with cooling: it runs** (D39 said it would). It moves the thrust by 0.006 to 0.27 % on four points.
+- **The opening design's valve has a gap** near 1740 K at cruise, where no steady state exists (D37), refused in words.
+- **Fixed air can end the running line.** Bypass 6, design 1800 K, 2 stages, no pre-swirl help, standing: 1050 K runs, 1000 K
+  cannot keep itself running.
+
+**An older branch had built the same part** (`claude/nifty-fermat-dm24ew`, forked before part 2). Its solver was ported onto this
+line's march, not merged, and then used as a check. The two share the shape of the solve, so this is NOT an independent route.
+976 points (4 gases, bypass 0 and 6, 2 and 3 stages, both air settings, two flights, 750–2000 K;
+`scratch-archive/rung112/two_flown_compare.rs`): 945 run in both, the same 31 are refused in both. Thrust agrees to 2e-9
+on the three table gases.
+- **On the perfect gas they differ by up to 3.7e-4, and the reason is a convention.** The taps are placed by the design's own gas
+  (D36). This line carries a tap to the fly gas as a compressor STAGE, that branch as a share of the pressure rise; the two part
+  when the design gas and the fly gas differ. With the taps off, 310 perfect-gas points agree to about 1e-12.
+
+**The checks that do not lean on that branch:** the design comes back (every gas, bypass 0, 2 and 6, both air settings; 1e-8 fixed,
+3e-5 re-set, the share tolerance); throats and both shafts, tapped air included, redone from the outputs to 1e-8; Newton against a
+nested search; a design that needs no air is today's engine bit for bit; nothing jumps where the first row starts to need air.
+
+**On the page.** Two shafts now fly with the air charged, with rung 111's two charts and both stall margins. **D46 is not applied
+on two shafts:** its reason was the wait, and here an equilibrium point took 0.5 s and the whole line about 2 s in a browser (one shaft:
+3.6 s and 47 s). So the line draws itself and the choice stays hidden. A share just above zero is compared absolutely in
+`check.mjs` (1e-11 of the engine's air): relative, 1.6e-13 of the air read as 1.2e-9.
+
+**Not built:** the cooled slam on two shafts (that branch has one, bypass 0 only), its page view on any shaft count, an
+afterburner with cooling, the Design and Engine views, D14's switch ON. The two-shaft HP vane law with a fan stays refused.
