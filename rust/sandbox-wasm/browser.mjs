@@ -90,6 +90,17 @@ try {
     for (let t = 0; t < ms; t += 100) { if (await ev(expr)) return true; await sleep(100); }
     return false;
   };
+  // Start a run, wait IN THE PAGE until it is going, then move a knob. The page waits 200-250 ms for a knob to settle, and a
+  // fast or busy machine can finish a short run within that (GitHub runs 51681826154, 51683602800): here the wait is 1 ms,
+  // so what is tested is the stop, not who is faster. Answers whether the run was going when the knob moved.
+  const startThenMove = (start, ready, id, value, ms = 20000) => ev(`(async () => {
+    ${start}; const t0 = performance.now();
+    while (!(${ready})) { if (performance.now() - t0 > ${ms}) return false; await new Promise(r => setTimeout(r, 1)); }
+    const later = window.setTimeout, el = document.getElementById('${id}'); el.value = '${value}';
+    window.setTimeout = (f, d, ...a) => later(f, Math.min(d || 0, 1), ...a);
+    try { el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }
+    finally { window.setTimeout = later; }
+    return true; })()`);
   const shot = async (name, width = 1280, dark = false) => {
     if (!process.env.SANDBOX_SHOTS) return;
     const { writeFileSync } = await import('node:fs');
@@ -300,11 +311,9 @@ try {
   check('a_slam_from_below_idle_names_the_starting_throttle', /does not run\. At the starting throttle \(400 K\)/.test(idleSlam), idleSlam.slice(0, 200));
   // A knob moved during a slow run stops it (its worker is killed), and the new run finishes.
   const k0 = await ev('window.sandbox.kills');
-  await ev(`window.sandbox.slam({from: 1100, settle: 10, mode: 'both'}); null`);
-  await waitFor(`window.sandbox.slamState === 'running'`, 5000);
-  await ev(`(() => { const a = document.getElementById('slam-ramp'); a.value = '0.3'; a.dispatchEvent(new Event('input')); })()`);
+  const slamGoing = await startThenMove(`window.sandbox.slam({from: 1100, settle: 10, mode: 'both'})`, `window.sandbox.slamState === 'running'`, 'slam-ramp', '0.3');
   const fin = await waitFor(`window.sandbox.slamState === 'done' && window.sandbox.slamRuns().fuel && window.sandbox.slamRuns().fuel.slam && window.sandbox.slamRuns().fuel.slam.ramp === 0.3`, 60000);
-  check('a_knob_move_stops_a_running_slam_and_the_new_one_finishes', fin && (await ev('window.sandbox.kills')) > k0, `finished ${fin}, kills ${k0} -> ${await ev('window.sandbox.kills')}`);
+  check('a_knob_move_stops_a_running_slam_and_the_new_one_finishes', slamGoing && fin && (await ev('window.sandbox.kills')) > k0, `going ${slamGoing}, finished ${fin}, kills ${k0} -> ${await ev('window.sandbox.kills')}`);
   await ev(`window.sandbox.slam({from: 1100, ramp: 0.5, settle: 3, mode: 'both'})`);
   if (process.env.SANDBOX_SHOTS) {
     await shot('slam-light'); await shot('slam-dark', 1280, true); await shot('slam-phone', 390);
@@ -449,16 +458,12 @@ try {
   const inc = await ev(`window.sandbox.controls({floor_ref: 'incidence'}).then(r => r.run)`);
   check('the_incidence_floor_lets_the_run_complete', inc && !inc.stop && inc.s.length === inc.expected_points, JSON.stringify(inc && inc.stop));
   // A knob moved during a run stops it (its worker is killed), and the new run finishes.
-  // The run must outlast the page's 200 ms settle delay: a governed one takes 0.9 s, the plain one 0.3 s, which a busy
-  // machine finished first (GitHub run 51681826154). So the governed one, and the knob moves as soon as it has started.
   const ck0 = await ev('window.sandbox.kills');
-  await ev(`window.sandbox.controls({lever: 'none', floor_ref: 'phi', floor_on: 1, redline_on: 1, accel_on: 1, settle: 8, govern: 1, hold: 'thrust'});
-    const a = document.getElementById('ctl-ramp'); a.value = '0.3'; a.dispatchEvent(new Event('input')); window.sandbox.ctlState`)
-    .then(st => check('the_run_to_be_stopped_had_started', st === 'running', st));
+  const ctlGoing = await startThenMove(`window.sandbox.controls({lever: 'none', floor_ref: 'phi', floor_on: 1, redline_on: 1, accel_on: 1, settle: 8})`,
+    `window.sandbox.ctlState === 'running'`, 'ctl-ramp', '0.3');
   const cfin = await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.controls && window.sandbox.last.controls.ramp === 0.3`, 60000);
-  check('a_knob_move_stops_a_running_controls_run_and_the_new_one_finishes', cfin && (await ev('window.sandbox.kills')) > ck0,
-        `finished ${cfin}, kills ${ck0} -> ${await ev('window.sandbox.kills')}`);
-  await ev(`window.sandbox.controls({govern: 0, hold: 'tt4'}).then(r => r.state)`);
+  check('a_knob_move_stops_a_running_controls_run_and_the_new_one_finishes', ctlGoing && cfin && (await ev('window.sandbox.kills')) > ck0,
+        `going ${ctlGoing}, finished ${cfin}, kills ${ck0} -> ${await ev('window.sandbox.kills')}`);
   // Rung 86: BOTH levers beside a fuel limiter, refused as open physics until then. A flow-coefficient
   // floor at 0.759 starves the stators-alone run; with the bleed beside them it runs to the end.
   const both = await ev(`window.sandbox.controls({lever: 'both', floor_on: 1, floor_ref: 'phi', floor_phi: 0.759,
@@ -982,9 +987,8 @@ try {
   const waiting = await ev(`[document.getElementById('bn-sweep-row').hidden, window.sandbox.sweepState]`);
   check('a_per_pocket_point_runs_and_its_sweep_waits_for_the_button', pk && pk.state && pk.state.ei_no_pocket_quench > 0 && waiting[0] === false, JSON.stringify(waiting));
   const bk0 = await ev('window.sandbox.kills');
-  await ev(`document.getElementById('bn-sweep').click()`);
-  const going = await waitFor(`window.sandbox.sweepState === 'running' && /point [1-9]/.test(document.getElementById('bn-sweep-progress').textContent)`, 20000);
-  await ev(`(() => { const a = document.getElementById('bn-tau'); a.value = '2'; a.dispatchEvent(new Event('input')); a.dispatchEvent(new Event('change')); })()`);
+  const going = await startThenMove(`document.getElementById('bn-sweep').click()`,
+    `window.sandbox.sweepState === 'running' && /point [1-9]/.test(document.getElementById('bn-sweep-progress').textContent)`, 'bn-tau', '2');
   const bnew = await waitFor(`window.sandbox.bnState === 'done' && window.sandbox.bnLast && window.sandbox.bnLast.burner.tau === 0.002 && window.sandbox.bnLast.burner.closure === 'pocket'`, 180000);
   check('a_knob_move_stops_a_slow_sweep_and_the_new_point_finishes', going && bnew && (await ev('window.sandbox.kills')) > bk0, `going ${going}, new ${bnew}, kills ${bk0} -> ${await ev('window.sandbox.kills')}`);
   // Pin & compare: pin the instant burner, make the front zone richer, and the pinned column and deltas appear.
@@ -1027,9 +1031,8 @@ try {
   // A knob move while the sweep streams stops it (the worker is killed) and the new sweep finishes.
   await ev(`window.sandbox.cooling({year: 1985}).then(r => r.state)`);
   const kk0 = await ev('window.sandbox.kills');
-  await ev(`(() => { window.sandbox.cooling({tech: 'transpiration'}); return null; })()`);
-  const kgoing = await waitFor(`window.sandbox.clState === 'running' && /of 19/.test(document.getElementById('cool-progress').textContent)`, 20000);
-  await ev(`(() => { const e = document.getElementById('cl-year'); e.value = '1990'; e.dispatchEvent(new Event('input', {bubbles: true})); })()`);
+  const kgoing = await startThenMove(`window.sandbox.cooling({tech: 'transpiration'})`,
+    `window.sandbox.clState === 'running' && /of 19/.test(document.getElementById('cool-progress').textContent)`, 'cl-year', '1990');
   const knew = await waitFor(`window.sandbox.clState === 'done' && window.sandbox.last.knob && window.sandbox.last.knob.limit_vane > 1250 && window.sandbox.last.points.length === 19`, 180000);
   check('a_knob_move_stops_the_cooling_sweep_and_the_new_one_finishes', kgoing && knew && (await ev('window.sandbox.kills')) > kk0,
         `going ${kgoing}, new ${knew}, kills ${kk0} -> ${await ev('window.sandbox.kills')}`);
