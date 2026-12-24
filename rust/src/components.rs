@@ -673,23 +673,19 @@ pub fn try_sonic_throat_bisect(
 ) -> Result<f64, Abort> {
     let resid = |t: f64| -> f64 { (h_tt - gas.h_t(t, far)) - 0.5 * gas.gamma_t_at(t, far) * r * t };
 
-    let (mut lo, mut hi) = (0.5 * tt9, tt9); // T*/Tt ~ 0.85–0.87; safely bracketed
-    let mut flo = resid(lo); // > 0 (big drop), resid(hi) < 0 (no drop)
+    let (lo, hi) = (0.5 * tt9, tt9); // T*/Tt ~ 0.85–0.87; safely bracketed
+    let flo = resid(lo); // > 0 (big drop), resid(hi) < 0 (no drop)
     check(flo > 0.0 && resid(hi) <= 0.0, || "sonic-throat bracket does not straddle M=1".into())?;
-    for _ in 0..200 {
-        let mid = 0.5 * (lo + hi);
-        let fm = resid(mid);
-        if flo * fm <= 0.0 {
-            hi = mid;
-        } else {
-            lo = mid;
-            flo = fm;
-        }
-        if hi - lo <= 1e-13 * tt9 {
-            break;
-        }
-    }
-    Ok(0.5 * (lo + hi))
+    // The root first, by secant from a Newton step at 0.865·Tt, then the halving replayed around it (`crate::replay`:
+    // the same bits). Beside the gas tables' 1000 K join, where cp steps, it is halved in full.
+    let f = |t: f64| -> Result<f64, Abort> { Ok(resid(t)) };
+    let x0 = 0.865 * tt9;
+    let f0 = resid(x0);
+    let x1 = x0 + f0 / (gas.cp_t_at(x0, far) + 0.5 * gas.gamma_t_at(x0, far) * r);
+    let window = crate::replay::secant(f, x0, f0, x1, lo, hi, 1e-12 * tt9)
+        .filter(|x| (x - crate::gas::T_BREAK).abs() > 0.1)
+        .map(|x| (x - 2e-12 * tt9, x + 2e-12 * tt9));
+    Ok(crate::replay::halve(f, lo, hi, flo, 1e-13 * tt9, 200, window)?.0)
 }
 
 /// RUNG 30. The M=1 (choking) exit state of a convergent nozzle: `(T*, p*, V*)`.
@@ -782,11 +778,41 @@ pub fn choked_mfp(gas: &Gas, tt: f64, far: f64) -> f64 {
 
 /// The FALLIBLE twin of [`choked_mfp`] — [`try_sonic_throat`]'s [`Abort`] passed through.
 pub fn try_choked_mfp(gas: &Gas, tt: f64, far: f64) -> Result<f64, Abort> {
+    Ok(try_choked_mfp_throat(gas, tt, far)?.0)
+}
+
+/// [`try_choked_mfp`] and the throat temperature `T*` it was read at.
+pub(crate) fn try_choked_mfp_throat(gas: &Gas, tt: f64, far: f64) -> Result<(f64, f64), Abort> {
     // pt cancels in the ratio p*/pt, so any positive pt gives the same MFP*; use 1.0.
     let (tstar, pstar, vstar) = try_sonic_throat(gas, tt, 1.0, far)?;
     let r = gas.r_t_at(far);
     let rho_over_pt = pstar / (r * tstar); // = (p*/pt)/(R·T*), the pt-independent group
-    Ok(rho_over_pt * vstar * powp(tt, 0.5))
+    Ok((rho_over_pt * vstar * powp(tt, 0.5), tstar))
+}
+
+/// The halving both turbine choke matches run (rungs 31 and 38), replayed around a root found first: the same bits, the
+/// same count of halvings, a third of the evaluations (`crate::replay`). `resid(pi_t)` gives the residual
+/// `pi_t/sqrt(tau_t) - rhs`, `sqrt(tau_t)` and the downstream throat's `T*`; the right side hardly moves with `pi_t`, so
+/// `rhs·sqrt(tau_t)` is a good second trial. Where `T*` sits beside the gas tables' 1000 K join it is halved in full.
+pub(crate) fn replay_choke_match(
+    resid: &impl Fn(f64) -> Result<(f64, f64, f64), Abort>, gas: &Gas, lo: f64, hi: f64, flo: f64, tol: f64, max: usize,
+) -> Result<(f64, u64), Abort> {
+    let tstar = std::cell::Cell::new(f64::NAN);
+    let f = |x: f64| -> Result<f64, Abort> {
+        let (r, _, t) = resid(x)?;
+        tstar.set(t);
+        Ok(r)
+    };
+    // The window's half-width, at least ten times the residual's own roughness: on a table gas the temperature inversions
+    // stop within 1e-11 of `T`, which was measured to reach the root at ~1e-11 (a window of 1e-12 moved last digits); the
+    // perfect gas inverts in closed form.
+    let half = if gas.hot_is_cpg() { 1e-12 } else { 1e-10 };
+    let x0 = 0.6;
+    let window = resid(x0).ok()
+        .and_then(|(f0, root_tau, _)| crate::replay::secant(f, x0, f0, x0 - f0 * root_tau, lo, hi, 0.25 * half))
+        .filter(|_| gas.hot_is_cpg() || (tstar.get() - crate::gas::T_BREAK).abs() > 0.1)
+        .map(|x| (x - half, x + half));
+    crate::replay::halve(f, lo, hi, flo, tol, max, window)
 }
 
 impl Nozzle {

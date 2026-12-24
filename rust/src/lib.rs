@@ -162,6 +162,7 @@ pub mod flown_turbofan;
 pub mod fuel_transient;
 pub mod full_split;
 pub mod gas;
+pub(crate) mod replay;
 pub mod governor;
 pub mod governor_lag;
 pub mod governor_release;

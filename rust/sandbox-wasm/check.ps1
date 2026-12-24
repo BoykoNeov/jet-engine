@@ -66,7 +66,7 @@ try {
 
     # 2. + 3. the committed page's build, against the native model and in a real browser
     $native = Join-Path $work 'native.txt'
-    Invoke-Low $rust "cargo run --release -q --manifest-path Cargo.toml -- sandbox-native > `"$native`""
+    Invoke-Low $rust "cargo run --profile gate -q --manifest-path Cargo.toml -- sandbox-native > `"$native`""
     Run-Node 'check.mjs' @((Join-Path $here 'check.mjs'), $page, $native)
     Run-Node 'browser.mjs' @((Join-Path $here 'browser.mjs'), $page, $native)
 } catch {

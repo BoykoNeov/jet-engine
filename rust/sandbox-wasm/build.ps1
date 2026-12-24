@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   1. cargo build --release --target wasm32-unknown-unknown  (this folder's crate -> rust\target\...\sandbox_wasm.wasm)
-  2. cargo run --release -- sandbox <that .wasm> [OUT]      (the main CLI does the splice)
+  2. cargo run --profile gate -- sandbox <that .wasm> [OUT]      (the main CLI does the splice)
 
   Run it after any change that can reach the cycle (src\ of the main crate) or the template, and
   commit the rebuilt page: the gate (rust\test-all.ps1, via check.ps1) fails while the committed
@@ -38,6 +38,7 @@ function Invoke-Low([string]$dir, [string]$cmdline) {
 
 Invoke-Low $here 'cargo build --release --target wasm32-unknown-unknown --manifest-path Cargo.toml'
 $wasm = Join-Path $rust 'target\wasm32-unknown-unknown\release\sandbox_wasm.wasm'
-$splice = "cargo run --release -q --manifest-path Cargo.toml -- sandbox `"$wasm`""
+# any build of the CLI splices the same page; the gate has this one ready (rust\Cargo.toml, [profile.gate])
+$splice = "cargo run --profile gate -q --manifest-path Cargo.toml -- sandbox `"$wasm`""
 if ($Out) { $splice += " `"$Out`"" }
 Invoke-Low $rust $splice

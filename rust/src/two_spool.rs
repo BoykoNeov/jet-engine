@@ -79,6 +79,23 @@ use crate::map::{ComponentMap, MapMatcher, MapOffDesignResult};
 use std::cell::Cell;
 use crate::matcher::{OffDesignMatcher, OffDesignResult};
 
+/// The last perfect-gas choke matches, by the exact bits of everything they read ([`TwoSpoolCore::try_solve_choked_turbine`]):
+/// the answer and how many `tau_of` readings it stands for, so the cost counters read as if it had been solved.
+mod choke_memo {
+    use std::cell::Cell;
+    const N: usize = 128;
+    type Key = [u64; 9];
+    type Entry = Option<(Key, (f64, f64, f64), u64)>;
+    thread_local! { static MEMO: [Cell<Entry>; N] = const { [const { Cell::new(None) }; N] }; }
+    fn slot(k: &Key) -> usize {
+        (k.iter().fold(0u64, |h, x| (h.rotate_left(5) ^ x).wrapping_mul(0x9E37_79B9_7F4A_7C15)) >> 57) as usize
+    }
+    pub(super) fn get(k: &Key) -> Option<((f64, f64, f64), u64)> {
+        MEMO.with(|m| m[slot(k)].get()).filter(|(key, ..)| key == k).map(|(_, v, n)| (v, n))
+    }
+    pub(super) fn put(k: Key, v: (f64, f64, f64), n: u64) { MEMO.with(|m| m[slot(&k)].set(Some((k, v, n)))) }
+}
+
 /// Counters that live INSIDE the shipped loops, for the counts § 5.7 gates.
 ///
 /// Same justification as [`crate::map::psi_calls`] and [`OffDesignMatcher::tau_calls`]: the
@@ -1394,32 +1411,51 @@ impl TwoSpoolCore {
     pub fn try_solve_choked_turbine(
         &self, gas: &Gas, tt_in: f64, f: f64, a_in: f64, a_out: f64, pi_loss: f64, eta: f64,
     ) -> Result<(f64, f64, f64), Abort> {
-        let mfp_in = try_choked_mfp(gas, tt_in, f)?;
-        let resid = |pi_t: f64| -> Result<f64, Abort> {
-            let (tau_t, tt_out) = self.try_tau_of(gas, tt_in, f, pi_t, eta)?;
-            let mfp_out = try_choked_mfp(gas, tt_out, f)?;
-            let rhs = a_in * mfp_in / (a_out * pi_loss * mfp_out);
-            Ok(pi_t / powp(tau_t, 0.5) - rhs)
-        };
+        // The perfect gas is its three constants, so there the whole solve is a function of nine numbers: a repeat (rung
+        // 104's shortcut solves the pin it has just solved; a march asks again at the same instant) is answered from the
+        // last solves. Exact bits only, so nothing can move (2026-12-24, a speed-up).
+        let key = gas.hot_is_cpg().then(|| [
+            tt_in, f, a_in, a_out, pi_loss, eta, gas.spec.gamma_t, gas.spec.cp_t, gas.spec.r_t].map(f64::to_bits));
+        if let Some((v, reads)) = key.and_then(|k| choke_memo::get(&k)) {
+            self.tau_calls.set(self.tau_calls.get() + reads);
+            return Ok(v);
+        }
+        let before = self.tau_calls.get();
+        let v = self.solve_choked_turbine_afresh(gas, tt_in, f, a_in, a_out, pi_loss, eta)?;
+        if let Some(k) = key {
+            choke_memo::put(k, v, self.tau_calls.get() - before);
+        }
+        Ok(v)
+    }
 
-        let (mut lo, mut hi) = (0.02, 0.999);
-        let (mut flo, fhi) = (resid(lo)?, resid(hi)?);
+    #[allow(clippy::too_many_arguments)]
+    fn solve_choked_turbine_afresh(
+        &self, gas: &Gas, tt_in: f64, f: f64, a_in: f64, a_out: f64, pi_loss: f64, eta: f64,
+    ) -> Result<(f64, f64, f64), Abort> {
+        let mfp_in = try_choked_mfp(gas, tt_in, f)?;
+        // `try_tau_of`'s body with the inlet's two readings taken once (they do not depend on the trial).
+        let (pr_in, h_in) = (gas.pr_t(tt_in, f), gas.h_t(tt_in, f));
+        let resid = |pi_t: f64| -> Result<(f64, f64, f64), Abort> {
+            let tt_outs = gas.try_t_from_pr_t(pr_in * pi_t, f)?;
+            let dh_ideal = h_in - gas.h_t(tt_outs, f);
+            let tt_out = gas.t_from_h_t(h_in - eta * dh_ideal, f);
+            let root_tau = powp(tt_out / tt_in, 0.5);
+            let (mfp_out, tstar) = crate::components::try_choked_mfp_throat(gas, tt_out, f)?;
+            let rhs = a_in * mfp_in / (a_out * pi_loss * mfp_out);
+            Ok((pi_t / root_tau - rhs, root_tau, tstar))
+        };
+        // `tau_calls` keeps counting what the halving READS (rung 38's gated 47), evaluated or known.
+        let count = |n: u64| self.tau_calls.set(self.tau_calls.get() + n);
+
+        let (lo, hi) = (0.02, 0.999);
+        count(1);
+        let flo = resid(lo)?.0;
+        count(1);
+        let fhi = resid(hi)?.0;
         assert!(flo < 0.0 && 0.0 < fhi,
                 "rung-38 turbine choke-match bracket does not straddle the root");
-        for _ in 0..Self::MAX {
-            let mid = 0.5 * (lo + hi);
-            let fm = resid(mid)?;
-            if flo * fm <= 0.0 {
-                hi = mid;
-            } else {
-                lo = mid;
-                flo = fm;
-            }
-            if hi - lo <= Self::TOL {
-                break;
-            }
-        }
-        let pi_t = 0.5 * (lo + hi);
+        let (pi_t, n) = crate::components::replay_choke_match(&resid, gas, lo, hi, flo, Self::TOL, Self::MAX)?;
+        count(n);
         let (tau_t, tt_out) = self.try_tau_of(gas, tt_in, f, pi_t, eta)?;
         Ok((pi_t, tau_t, tt_out))
     }

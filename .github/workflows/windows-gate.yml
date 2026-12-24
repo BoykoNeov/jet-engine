@@ -1,6 +1,8 @@
 # The gate (rust\test-all.ps1) on GitHub's Windows machines, split into shards that run side by side.
 # Rust is PINNED: the committed sandbox page must equal a fresh build byte for byte, so a new compiler
 # means rebuilding the page (rust\sandbox-wasm\build.ps1) and changing RUST_VERSION in the same commit.
+# The page this machine built is kept with the logs (fresh.html, in the shard that ran sandbox-browser): after a
+# change made without a Windows machine, commit it as docs/sandbox/turbojet-sandbox.html.
 name: Windows gate
 
 on:
@@ -18,8 +20,9 @@ env:
   RUST_VERSION: 1.100.0
 
 jobs:
-  # The one list of shards. Fails if any test program matches no pattern, or more than one:
-  # a new test file can then never be left out of the gate without anyone noticing.
+  # Deals the programs out: longest first, each to the shard with the least work so far, by the committed
+  # times (rust/test-times.tsv; a program not in it counts as a minute). The list is read off rust/tests,
+  # so a new test file is always in exactly one shard.
   plan:
     runs-on: windows-latest
     timeout-minutes: 10
@@ -30,26 +33,23 @@ jobs:
       - id: plan
         shell: powershell
         run: |
-          $shards = [ordered]@{
-            'rungs-1-4'  = 'rung[1-4]*'
-            'rungs-5-9'  = 'rung[5-9]*'
-            'sandbox'    = 'sandbox*'
-            'slices-a-f' = 'slice_a[a-f]*'
-            'slices-g-j' = 'slice_a[g-z]*'
-            'slices-l-z' = 'slice_[b-z]*'
-            'others'     = '[a-q]* r[a-tv-z]* rung_* s[b-km-z]* [t-z]*'
-          }
+          $count = 8
+          $secs = @{}
+          Get-Content rust\test-times.tsv | ForEach-Object { $k, $v = $_ -split "`t"; $secs[$k] = [double]$v }
           $names = @(Get-ChildItem rust\tests -Filter *.rs | ForEach-Object BaseName)
-          $names += 'turbojet (unit tests, lib)', 'turbojet (unit tests, bin)', 'doc-tests', 'sandbox-browser'
-          $patterns = @($shards.Values | ForEach-Object { $_ -split ' ' })
-          $bad = 0
-          foreach ($n in $names) {
-            $hits = @($patterns | Where-Object { $n -like $_ })
-            if ($hits.Count -ne 1) { $bad++; Write-Host "::error::'$n' matches $($hits.Count) shard patterns: $hits" }
+          $names += 'lib', 'bin', 'doc-tests', 'sandbox-browser'
+          $work = @($names | ForEach-Object {
+            [pscustomobject]@{ Name = $_; Secs = $(if ($secs.ContainsKey($_)) { $secs[$_] } else { 60.0 }) } } |
+            Sort-Object @{ e = 'Secs'; Descending = $true }, Name)
+          $shards = @(1..$count | ForEach-Object { [pscustomobject]@{ Id = $_; Secs = 0.0; Names = @() } })
+          foreach ($w in $work) {
+            $s = $shards | Sort-Object Secs, Id | Select-Object -First 1
+            $s.Secs += $w.Secs; $s.Names += $w.Name
           }
-          if ($bad) { exit 1 }
-          Write-Host "$($names.Count) programs, each in exactly one shard"
-          $list = @($shards.Keys | ForEach-Object { @{ name = $_; only = $shards[$_] } })
+          $dealt = @($shards | ForEach-Object { $_.Names })
+          if ($dealt.Count -ne $names.Count) { Write-Host "::error::dealt $($dealt.Count) of $($names.Count) programs"; exit 1 }
+          $shards | ForEach-Object { Write-Host ("shard {0}: {1:N0} s in {2} programs, first {3}" -f $_.Id, $_.Secs, $_.Names.Count, $_.Names[0]) }
+          $list = @($shards | ForEach-Object { @{ name = "shard-$($_.Id)"; only = ($_.Names -join ' ') } })
           $json = ConvertTo-Json -Compress -InputObject @{ include = $list }
           [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "matrix=$json`n")
 
@@ -80,13 +80,8 @@ jobs:
           # browser.mjs keeps its Chrome profile under W:\temp\claude
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\w\temp\claude" | Out-Null
           subst W: "$env:RUNNER_TEMP\w"
-          $failed = @()
-          foreach ($only in $env:ONLY -split ' ') {
-            Write-Host "=== $only"
-            powershell -NoProfile -ExecutionPolicy Bypass -File rust\test-all.ps1 -Jobs 4 -Only $only
-            if ($LASTEXITCODE) { $failed += $only }
-          }
-          if ($failed) { Write-Host "::error::failed: $failed"; exit 1 }
+          powershell -NoProfile -ExecutionPolicy Bypass -File rust\test-all.ps1 -Jobs 4 -Only $env:ONLY
+          exit $LASTEXITCODE
       - name: Keep the logs
         if: always()
         uses: actions/upload-artifact@v7
@@ -95,4 +90,5 @@ jobs:
           path: |
             rust/target/test-all/*.out
             rust/target/test-all/*.err
+            rust/target/test-all/sandbox/fresh.html
           retention-days: 14

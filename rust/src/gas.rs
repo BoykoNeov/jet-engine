@@ -340,10 +340,34 @@ pub fn mixture(fractions: &[(&str, f64)]) -> ([f64; 5], [f64; 5], f64) {
 // right side of that trade -- but it is a real cost, and if a later phase becomes speed-bound
 // it is confined to these three functions.
 
+/// `(T^3, T^4, T^5)`, each by its own [`powp`], remembered: the polynomials below ask for the same three at the same
+/// temperature again and again (enthalpy then gamma, eight species in a row, the 1000 K join). A memo of a pure function,
+/// keyed on the exact bits of `T`: every value is the one `powp` returns (2026-12-24, a speed-up, no bit moves).
+fn powers(t: f64) -> (f64, f64, f64) {
+    const N: usize = 64;
+    // A free slot holds T = 0 and its own powers, so it answers rightly too.
+    thread_local! {
+        static MEMO: [std::cell::Cell<(u64, f64, f64, f64)>; N] =
+            const { [const { std::cell::Cell::new((0, 0.0, 0.0, 0.0)) }; N] };
+    }
+    let key = t.to_bits();
+    let slot = (key.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 58) as usize;
+    MEMO.with(|m| {
+        let (k, t3, t4, t5) = m[slot].get();
+        if k == key {
+            return (t3, t4, t5);
+        }
+        let (t3, t4, t5) = (powp(t, 3.0), powp(t, 4.0), powp(t, 5.0));
+        m[slot].set((key, t3, t4, t5));
+        (t3, t4, t5)
+    })
+}
+
 /// `cp(T)/R = A1 + A2 T + A3 T^2 + A4 T^3 + A5 T^4`.
 pub fn poly(a: &[f64; 5], t: f64) -> f64 {
     let t2 = t * t;
-    a[0] + a[1] * t + a[2] * t2 + a[3] * powp(t, 3.0) + a[4] * powp(t, 4.0)
+    let (t3, t4, _) = powers(t);
+    a[0] + a[1] * t + a[2] * t2 + a[3] * t3 + a[4] * t4
 }
 
 /// `∫_0^T (cp/R) dT'` -- the enthalpy antiderivative through the origin.
@@ -353,15 +377,17 @@ pub fn poly(a: &[f64; 5], t: f64) -> f64 {
 /// gas. Datum-0 makes a flat-cp thermally-perfect section reduce to EXACTLY cp*T.
 pub fn antideriv_h(a: &[f64; 5], t: f64) -> f64 {
     let t2 = t * t;
-    a[0] * t + a[1] * t2 / 2.0 + a[2] * powp(t, 3.0) / 3.0
-        + a[3] * powp(t, 4.0) / 4.0 + a[4] * powp(t, 5.0) / 5.0
+    let (t3, t4, t5) = powers(t);
+    a[0] * t + a[1] * t2 / 2.0 + a[2] * t3 / 3.0
+        + a[3] * t4 / 4.0 + a[4] * t5 / 5.0
 }
 
 /// `∫ (cp/R)/T' dT' = phi(T)/R`. Datum arbitrary -- it cancels in every pr ratio.
 pub fn antideriv_phi(a: &[f64; 5], t: f64) -> f64 {
     let t2 = t * t;
+    let (t3, t4, _) = powers(t);
     a[0] * t.ln() + a[1] * t + a[2] * t2 / 2.0
-        + a[3] * powp(t, 3.0) / 3.0 + a[4] * powp(t, 4.0) / 4.0
+        + a[3] * t3 / 3.0 + a[4] * t4 / 4.0
 }
 
 /// Invert a monotone-increasing `f` to `f(T) = target`: safeguarded Newton.
@@ -400,15 +426,32 @@ where
     F: Fn(f64) -> f64,
     G: Fn(f64) -> f64,
 {
+    let ends = Ends { lo: f(lo0), hi: f(hi0), mid: f(0.5 * (lo0 + hi0)), dmid: fprime(0.5 * (lo0 + hi0)) };
+    try_solve_from(f, fprime, target, lo0, hi0, tol, ends)
+}
+
+/// What every inversion of one curve reads first, whatever its target: the curve at the bracket's two ends, and the curve
+/// and its slope at the middle, where the Newton steps start.
+#[derive(Clone, Copy, Debug, Default)]
+struct Ends { lo: f64, hi: f64, mid: f64, dmid: f64 }
+
+/// [`try_solve`] with those four readings given (a [`TpgSection`] takes them once, at construction).
+fn try_solve_from<F, G>(
+    f: F, fprime: G, target: f64, lo0: f64, hi0: f64, tol: f64, ends: Ends,
+) -> Result<f64, Abort>
+where
+    F: Fn(f64) -> f64,
+    G: Fn(f64) -> f64,
+{
     let (mut lo, mut hi) = (lo0, hi0);
-    if !(f(lo) - target <= 0.0 && 0.0 <= f(hi) - target) {
+    if !(ends.lo - target <= 0.0 && 0.0 <= ends.hi - target) {
         return Err(Abort("inverse: root not bracketed".to_string()));
     }
     let mut x = 0.5 * (lo + hi);
-    for _ in 0..100 {
-        let fx = f(x) - target;
+    for i in 0..100 {
+        let fx = if i == 0 { ends.mid } else { f(x) } - target;
         if fx > 0.0 { hi = x; } else { lo = x; }
-        let dfx = fprime(x);
+        let dfx = if i == 0 { ends.dmid } else { fprime(x) };
         let mut xn = if dfx > 0.0 { x - fx / dfx } else { 0.5 * (lo + hi) };
         if !(lo < xn && xn < hi) {
             xn = 0.5 * (lo + hi); // bisection fallback
@@ -472,12 +515,30 @@ pub struct TpgSection {
     pub a_low: [f64; 5],
     pub a_high: [f64; 5],
     pub r: f64,
+    /// Read once at construction, never again (2026-12-24, a speed-up, no bit moves): each antiderivative at the 1000 K
+    /// join, low then high fit, and what its inversion reads first.
+    h_join: [f64; 2],
+    phi_join: [f64; 2],
+    h_ends: Ends,
+    phi_ends: Ends,
 }
 
 impl TpgSection {
     pub fn new(a_low: [f64; 5], a_high: [f64; 5], r: f64) -> Self {
-        TpgSection { a_low, a_high, r }
+        let mut s = TpgSection {
+            a_low, a_high, r,
+            h_join: [antideriv_h(&a_low, T_BREAK), antideriv_h(&a_high, T_BREAK)],
+            phi_join: [antideriv_phi(&a_low, T_BREAK), antideriv_phi(&a_high, T_BREAK)],
+            h_ends: Ends::default(), phi_ends: Ends::default(),
+        };
+        let mid = 0.5 * (SOLVE_LO + SOLVE_HI);
+        s.h_ends = Ends { lo: s.h(SOLVE_LO), hi: s.h(SOLVE_HI), mid: s.h(mid), dmid: s.cp(mid) };
+        s.phi_ends = Ends { lo: s.phi(SOLVE_LO), hi: s.phi(SOLVE_HI), mid: s.phi(mid), dmid: s.dphi(mid) };
+        s
     }
+
+    /// `dphi/dT = (cp/R)/T`.
+    fn dphi(&self, t: f64) -> f64 { poly(self.a(t), t) / t }
 
     fn a(&self, t: f64) -> &[f64; 5] {
         if t <= T_BREAK { &self.a_low } else { &self.a_high }
@@ -492,8 +553,7 @@ impl TpgSection {
         if t <= T_BREAK {
             return self.r * antideriv_h(&self.a_low, t);
         }
-        let h_break = antideriv_h(&self.a_low, T_BREAK);
-        self.r * (h_break + antideriv_h(&self.a_high, t) - antideriv_h(&self.a_high, T_BREAK))
+        self.r * (self.h_join[0] + antideriv_h(&self.a_high, t) - self.h_join[1])
     }
 
     /// `phi(T)/R`, continuous across the join (datum arbitrary).
@@ -501,8 +561,7 @@ impl TpgSection {
         if t <= T_BREAK {
             return antideriv_phi(&self.a_low, t);
         }
-        let p_break = antideriv_phi(&self.a_low, T_BREAK);
-        p_break + antideriv_phi(&self.a_high, t) - antideriv_phi(&self.a_high, T_BREAK)
+        self.phi_join[0] + antideriv_phi(&self.a_high, t) - self.phi_join[1]
     }
 
     pub fn pr(&self, t: f64) -> f64 { self.phi(t).exp() }
@@ -533,8 +592,8 @@ impl TpgSection {
     /// is control flow.
     pub fn try_t_from_h(&self, h_target: f64) -> Result<f64, Abort> {
         // dh/dT = cp(T)
-        let t = try_solve(|x| self.h(x), |x| self.cp(x), h_target, SOLVE_LO, SOLVE_HI,
-                          SOLVE_TOL)?;
+        let t = try_solve_from(|x| self.h(x), |x| self.cp(x), h_target, SOLVE_LO, SOLVE_HI,
+                               SOLVE_TOL, self.h_ends)?;
         // Round-trip inverse -- a STANDING conservation assert (rung-3 gate 2).
         assert!((self.h(t) - h_target).abs() <= 1e-6 * h_target.abs() + 1e-3,
                 "T_from_h round-trip");
@@ -552,9 +611,8 @@ impl TpgSection {
     /// the BRACKET is control flow — see [`try_solve`]'s note.
     pub fn try_t_from_pr(&self, pr_target: f64) -> Result<f64, Abort> {
         let target = pr_target.ln(); // solve Phi(T) = ln(pr)
-        // dPhi/dT = (cp/R)/T
-        let t = try_solve(|x| self.phi(x), |x| poly(self.a(x), x) / x,
-                          target, SOLVE_LO, SOLVE_HI, SOLVE_TOL)?;
+        let t = try_solve_from(|x| self.phi(x), |x| self.dphi(x), target, SOLVE_LO, SOLVE_HI,
+                               SOLVE_TOL, self.phi_ends)?;
         assert!((self.phi(t) - target).abs() <= 1e-9, "T_from_pr round-trip");
         Ok(t)
     }
@@ -776,6 +834,61 @@ pub fn gauss_solve(a: &[Vec<f64>], b: &[f64]) -> Vec<f64> {
     (0..n).map(|i| m[i][n] / m[i][i]).collect()
 }
 
+/// [`gauss_solve`] at the equilibrium Newton's one size, on the stack: the same operations in the same order (gated
+/// against it below), without its ~20 allocations a step.
+fn gauss_solve_8(a: &[[f64; 8]; 8], b: &[f64; 8]) -> [f64; 8] {
+    let mut m = [[0.0f64; 9]; 8];
+    for i in 0..8 {
+        m[i][..8].copy_from_slice(&a[i]);
+        m[i][8] = b[i];
+    }
+    for c in 0..8 {
+        let mut piv_row = c;
+        let mut best = m[c][c].abs();
+        for r in (c + 1)..8 {
+            if m[r][c].abs() > best {
+                best = m[r][c].abs();
+                piv_row = r;
+            }
+        }
+        m.swap(c, piv_row);
+        let prow = m[c];
+        for r in 0..8 {
+            if r != c && m[r][c] != 0.0 {
+                let fac = m[r][c] / prow[c];
+                for k in c..9 {
+                    m[r][k] -= fac * prow[k];
+                }
+            }
+        }
+    }
+    std::array::from_fn(|i| m[i][8] / m[i][i])
+}
+
+#[cfg(test)]
+mod gauss_tests {
+    #[test]
+    fn the_stack_solve_is_the_general_one_bit_for_bit() {
+        let mut s = 0x1234_5678_9ABC_DEFu64;
+        let mut next = || {
+            s ^= s << 13;
+            s ^= s >> 7;
+            s ^= s << 17;
+            // zeros and exact ties included, as the element rows have
+            if s % 3 == 0 { 0.0 } else if s % 3 == 1 { ((s >> 20) % 3) as f64 } else { (s >> 11) as f64 / 2f64.powi(53) - 0.5 }
+        };
+        for _ in 0..5000 {
+            let a: [[f64; 8]; 8] = std::array::from_fn(|_| std::array::from_fn(|_| next()));
+            let b: [f64; 8] = std::array::from_fn(|_| next());
+            let general = super::gauss_solve(&a.iter().map(|r| r.to_vec()).collect::<Vec<_>>(), &b);
+            let stack = super::gauss_solve_8(&a, &b);
+            for i in 0..8 {
+                assert!(general[i].to_bits() == stack[i].to_bits() || (general[i].is_nan() && stack[i].is_nan()));
+            }
+        }
+    }
+}
+
 /// A condition Python signals with `AssertionError` **and that some caller catches**.
 ///
 /// Python has one mechanism for two different jobs. `assert` is the working contract's
@@ -920,7 +1033,7 @@ pub fn try_equil_solve(
         }
 
         // Jacobian dF/dy (y_j = ln n_j, so dn_j/dy_j = n_j).
-        let mut jac: Vec<Vec<f64>> = vec![vec![0.0; 8]; 8];
+        let mut jac = [[0.0f64; 8]; 8];
         for j in 0..8 {
             for k in 0..3 {
                 jac[k][j] = ELEM[j][k] * nv[j]; // element rows
@@ -934,8 +1047,7 @@ pub fn try_equil_solve(
             }
         }
 
-        let neg: Vec<f64> = f.iter().map(|v| -v).collect();
-        let dy = gauss_solve(&jac, &neg);
+        let dy = gauss_solve_8(&jac, &f.map(|v| -v));
         let mut step = f64::NEG_INFINITY;
         for d in &dy {
             step = step.max(d.abs());

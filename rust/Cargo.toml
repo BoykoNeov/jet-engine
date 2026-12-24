@@ -28,6 +28,15 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 
+# THE TESTS' BUILD (2026-12-24, docs/plans/todo-test-runtime.md § 8): the release code without cross-program (thin LTO)
+# optimisation, which cost ~10x the linking time in each of ~250 test programs and made none of them faster. Separate, so
+# [profile.release] -- and with it the committed page's bytes -- stays as it is. Rust never reorders floating-point
+# arithmetic, so neither setting can move a number.
+[profile.gate]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+
 # The working contract says conservation checks are ASSERTIONS that run on every execution
 # (SPEC.md), so `assert!` must survive optimisation -- never `debug_assert!`, and never
 # `-C debug-assertions=off` reasoning that they are test-only. They are the model.

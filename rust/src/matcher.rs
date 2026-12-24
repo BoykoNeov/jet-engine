@@ -993,14 +993,22 @@ pub fn try_r31_solve_turbine(
     R31_CALLS.with(|c| c.set(c.get() + 1));
     let mfp4 = try_choked_mfp(gas, tt4, f)?;
 
-    let resid = |pi_t: f64| -> Result<f64, Abort> {
-        let (tau_t, tt5) = m.tau_t_of_pi_t(gas, tt4, f, pi_t, eta_t);
-        let mfp9 = try_choked_mfp(gas, tt5, f)?;   // at the turbine-exit total Tt9 = Tt5
+    // `tau_t_of_pi_t`'s body with the inlet's two readings taken once (they do not depend on the trial).
+    let (pr4, h4, eta) = (gas.pr_t(tt4, f), gas.h_t(tt4, f), eta_t.unwrap_or(m.eta_t));
+    let resid = |pi_t: f64| -> Result<(f64, f64, f64), Abort> {
+        let tt5s = gas.t_from_pr_t(pr4 * pi_t, f);
+        let dh_ideal = h4 - gas.h_t(tt5s, f);
+        let tt5 = gas.t_from_h_t(h4 - eta * dh_ideal, f);
+        let root_tau = powp(tt5 / tt4, 0.5);
+        // at the turbine-exit total Tt9 = Tt5
+        let (mfp9, tstar) = crate::components::try_choked_mfp_throat(gas, tt5, f)?;
         let rhs = m.a4 * mfp4 / (m.a8 * m.pi_n * mfp9);
-        Ok(pi_t / powp(tau_t, 0.5) - rhs)
+        Ok((pi_t / root_tau - rhs, root_tau, tstar))
     };
+    // `tau_calls` keeps counting what the halving READS (the gated 47), evaluated or known.
+    let count = |n: u64| m.tau_calls.set(m.tau_calls.get() + n);
 
-    let (mut lo, mut hi) = (0.02f64, 0.999f64);
+    let (mut lo, hi) = (0.02f64, 0.999f64);
     // THE LOW WALL IS MARCHED IN WHERE THE GAS TABLES CANNOT HOLD IT (2026-10-10). On a cold cell
     // the 0.02 expansion asks `t_from_pr_t` for an isentropic `Tt5s` below the tables' 150 K
     // floor — from ~455 K `Tt4` down on the reacting gas — and the PANIC aborted `match_point`
@@ -1009,26 +1017,17 @@ pub fn try_r31_solve_turbine(
     // steps in by 0.01 until `Tt5s` is in the tables. Where the 0.02 wall is in the tables the
     // loop never iterates, `tau_t_of_pi_t` is not called, and the bisection — its 47 evaluations
     // included — is the same arithmetic, bit for bit.
-    let pr4 = gas.pr_t(tt4, f);
     while gas.try_t_from_pr_t(pr4 * lo, f).is_err() && lo + 0.01 < hi {
         lo += 0.01;
     }
-    let (mut flo, fhi) = (resid(lo)?, resid(hi)?);
+    count(1);
+    let flo = resid(lo)?.0;
+    count(1);
+    let fhi = resid(hi)?.0;
     assert!(flo < 0.0 && 0.0 < fhi, "turbine choke-match bracket does not straddle the root");
-    for _ in 0..OffDesignMatcher::MAX {
-        let mid = 0.5 * (lo + hi);
-        let fm = resid(mid)?;
-        if flo * fm <= 0.0 {
-            hi = mid;
-        } else {
-            lo = mid;
-            flo = fm;
-        }
-        if hi - lo <= OffDesignMatcher::TOL {
-            break;
-        }
-    }
-    let pi_t = 0.5 * (lo + hi);
+    let (pi_t, n) = crate::components::replay_choke_match(
+        &resid, gas, lo, hi, flo, OffDesignMatcher::TOL, OffDesignMatcher::MAX)?;
+    count(n);
     let (tau_t, tt5) = m.tau_t_of_pi_t(gas, tt4, f, pi_t, eta_t);
     Ok((pi_t, tau_t, tt5))
 }
