@@ -1280,6 +1280,9 @@ point is about a tenth of a second and its slam a few seconds; the equilibrium g
 the better part of a minute. **To be put to the user before more is built on it.**
 
 **The gate.** Linux container, every test program by hand: 179 of 249 pass, `rung112`, `rung112_flown` and every `sandbox*`
-program among them. The other 70 hold 169 failing tests, the counts § 8 records for this platform before part 2. **NOT
-YET CONFIRMED to be the same tests:** the name-by-name comparison with commit `e9921af` was still running at this commit.
+program among them. The other 70 hold 169 failing tests, the counts § 8 records for this platform before part 2. **They are
+the same 169 tests** on commit `e9921af`, the one before part 2, and they fail with the same messages: apart from timing
+lines, 69 of the 70 logs match line for line. The other, `slice_w_oracle`, matches when its tests run one at a time. Run
+together, its two oracles race on the panic hook the file swaps (`slice_w_oracle.rs:404`), and an expected refusal can be
+printed in place of the real message. No test's verdict changes.
 **Owed on Windows:** as § 8 (`rust\sandbox-wasm\build.ps1`, `rust\test-all.ps1`, commit the rebuilt page).
