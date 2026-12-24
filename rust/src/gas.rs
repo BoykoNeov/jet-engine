@@ -521,6 +521,29 @@ pub struct TpgSection {
     phi_join: [f64; 2],
     h_ends: Ends,
     phi_ends: Ends,
+    /// A 64-bit hash of the eleven numbers above that define the section: what [`remembered`] tells two sections apart by.
+    id: u64,
+}
+
+/// One quantity's last answers, by the bits of its argument and the section's `id`.
+pub(crate) type Remembered = [std::cell::Cell<(u64, u64, f64)>; 1024];
+pub(crate) const NOTHING_YET: Remembered = [const { std::cell::Cell::new((0, 0, 0.0)) }; 1024];
+
+/// `f()`, or its answer if `(x, id)` was asked among the last ones: the searches nest, so more than half of the inversions
+/// and sonic throats in rung 111's tests were exact repeats (2026-12-24, a speed-up; pure functions, so no bit moves). A
+/// refusal is not kept. `id` is never 0, so an empty slot answers nothing.
+pub(crate) fn remembered(
+    table: &'static std::thread::LocalKey<Remembered>, x: f64, id: u64, f: impl FnOnce() -> Result<f64, Abort>,
+) -> Result<f64, Abort> {
+    let x = x.to_bits();
+    let slot = ((x ^ id).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> 54) as usize;
+    let (k, i, v) = table.with(|t| t[slot].get());
+    if k == x && i == id {
+        return Ok(v);
+    }
+    let v = f()?;
+    table.with(|t| t[slot].set((x, id, v)));
+    Ok(v)
 }
 
 impl TpgSection {
@@ -530,6 +553,10 @@ impl TpgSection {
             h_join: [antideriv_h(&a_low, T_BREAK), antideriv_h(&a_high, T_BREAK)],
             phi_join: [antideriv_phi(&a_low, T_BREAK), antideriv_phi(&a_high, T_BREAK)],
             h_ends: Ends::default(), phi_ends: Ends::default(),
+            id: a_low.iter().chain(&a_high).chain([&r]).fold(0u64, |h, x| {
+                let h = (h ^ x.to_bits()).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                h ^ (h >> 29)
+            }) | 1,
         };
         let mid = 0.5 * (SOLVE_LO + SOLVE_HI);
         s.h_ends = Ends { lo: s.h(SOLVE_LO), hi: s.h(SOLVE_HI), mid: s.h(mid), dmid: s.cp(mid) };
@@ -564,7 +591,10 @@ impl TpgSection {
         self.phi_join[0] + antideriv_phi(&self.a_high, t) - self.phi_join[1]
     }
 
-    pub fn pr(&self, t: f64) -> f64 { self.phi(t).exp() }
+    pub fn pr(&self, t: f64) -> f64 {
+        thread_local! { static LAST: Remembered = const { NOTHING_YET }; }
+        remembered(&LAST, t, self.id, || Ok(self.phi(t).exp())).unwrap_or(f64::NAN)
+    }
 
     pub fn t_from_h(&self, h_target: f64) -> f64 {
         self.try_t_from_h(h_target).unwrap_or_else(|e| panic!("{}", e.0))
@@ -591,6 +621,11 @@ impl TpgSection {
     /// rule: it is the working contract's conservation check, not control flow. Only the BRACKET
     /// is control flow.
     pub fn try_t_from_h(&self, h_target: f64) -> Result<f64, Abort> {
+        thread_local! { static LAST: Remembered = const { NOTHING_YET }; }
+        remembered(&LAST, h_target, self.id, || self.t_from_h_afresh(h_target))
+    }
+
+    fn t_from_h_afresh(&self, h_target: f64) -> Result<f64, Abort> {
         // dh/dT = cp(T)
         let t = try_solve_from(|x| self.h(x), |x| self.cp(x), h_target, SOLVE_LO, SOLVE_HI,
                                SOLVE_TOL, self.h_ends)?;
@@ -610,6 +645,11 @@ impl TpgSection {
     /// grid, and it is the working contract's conservation check rather than control flow. Only
     /// the BRACKET is control flow — see [`try_solve`]'s note.
     pub fn try_t_from_pr(&self, pr_target: f64) -> Result<f64, Abort> {
+        thread_local! { static LAST: Remembered = const { NOTHING_YET }; }
+        remembered(&LAST, pr_target, self.id, || self.t_from_pr_afresh(pr_target))
+    }
+
+    fn t_from_pr_afresh(&self, pr_target: f64) -> Result<f64, Abort> {
         let target = pr_target.ln(); // solve Phi(T) = ln(pr)
         let t = try_solve_from(|x| self.phi(x), |x| self.dphi(x), target, SOLVE_LO, SOLVE_HI,
                                SOLVE_TOL, self.phi_ends)?;
@@ -1259,6 +1299,16 @@ pub enum Section {
 impl Section {
     pub fn is_cpg(&self) -> bool { matches!(self, Section::Cpg(_)) }
 
+    /// The table section's [`remembered`] id at `far`; `None` on a perfect gas.
+    fn id(&self, far: f64) -> Option<u64> {
+        match self {
+            Section::Cpg(_) => None,
+            Section::Tpg(s) => Some(s.id),
+            Section::Reacting(s) => Some(s.section_for(far).id),
+            Section::Equilibrium(s) => Some(s.section_for(far).id),
+        }
+    }
+
     pub fn cp(&self, t: f64, far: f64) -> f64 {
         match self {
             Section::Cpg(s) => s.cp(t),
@@ -1607,6 +1657,9 @@ impl Gas {
     /// and the test would otherwise say "CPG" and silently take the constant-gamma path.
     /// Here the section itself is the answer: only `Section::Cpg` is calorically perfect.
     pub fn hot_is_cpg(&self) -> bool { self.hot.is_cpg() }
+
+    /// The hot table section's id at `far` ([`remembered`]).
+    pub(crate) fn hot_id(&self, far: f64) -> Option<u64> { self.hot.id(far) }
 
     // --- the property interface (components call THESE, never cp / g directly) -----------
 

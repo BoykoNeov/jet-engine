@@ -33,7 +33,7 @@ jobs:
       - id: plan
         shell: powershell
         run: |
-          $count = 8
+          $count = 10
           $secs = @{}
           Get-Content rust\test-times.tsv | ForEach-Object { $k, $v = $_ -split "`t"; $secs[$k] = [double]$v }
           $names = @(Get-ChildItem rust\tests -Filter *.rs | ForEach-Object BaseName)

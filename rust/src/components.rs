@@ -742,7 +742,12 @@ pub fn try_sonic_throat(gas: &Gas, tt9: f64, pt9: f64, far: f64) -> Result<(f64,
               || "CPG sonic-throat root outside the physical bracket".into())?;
         t
     } else {
-        try_sonic_throat_bisect(gas, tt9, far, h_tt, r)?
+        // `h_tt` and `r` are the section's own at `tt9`, so the throat is a function of `tt9` and the section.
+        thread_local! { static LAST: crate::gas::Remembered = const { crate::gas::NOTHING_YET }; }
+        match gas.hot_id(far) {
+            Some(id) => crate::gas::remembered(&LAST, tt9, id, || try_sonic_throat_bisect(gas, tt9, far, h_tt, r))?,
+            None => try_sonic_throat_bisect(gas, tt9, far, h_tt, r)?,
+        }
     };
     let pstar = pt9 * gas.pr_t(tstar, far) / gas.pr_t(tt9, far);
     let vstar = powp(2.0 * (h_tt - gas.h_t(tstar, far)), 0.5);
