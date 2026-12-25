@@ -104,7 +104,10 @@ $programs += [pscustomobject]@{ Name = 'doc-tests'; Exe = 'cargo';
 # the web sandbox's browser checks: its own wasm build, Node and a headless Chrome, so not a cargo
 # test program -- rust\sandbox-wasm\check.ps1 (docs/plans/sandbox-plan.md section 6, user decision 9.5)
 $programs += [pscustomobject]@{ Name = 'sandbox-browser'; Exe = 'powershell';
-    Args = @('-NoProfile', '-File', "`"$root\sandbox-wasm\check.ps1`"") }
+    Args = @('-NoProfile', '-File', "`"$root\sandbox-wasm\check.ps1`"", '-Part', 'browser') }
+# ... run on the page the code builds; whether the COMMITTED page is that page is a program of its own
+$programs += [pscustomobject]@{ Name = 'sandbox-page-current'; Exe = 'powershell';
+    Args = @('-NoProfile', '-File', "`"$root\sandbox-wasm\check.ps1`"", '-Part', 'current') }
 $programs = @($programs | Where-Object { Test-Wanted $_.Name })
 if ($programs.Count -eq 0) { Write-Host "no test program matches '$Only'"; exit 1 }
 
@@ -158,7 +161,7 @@ while ($queue.Count -gt 0 -or $running.Count -gt 0) {
         $safe = $t.Name -replace '[^A-Za-z0-9_.-]', '_'
         $out = "$logs\$safe.out"; $err = "$logs\$safe.err"
         # the browser check builds its own (no features) and reads its paths under the usual target dirs
-        if ($featDir) { if ($t.Name -eq 'sandbox-browser') { Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue } else { $env:CARGO_TARGET_DIR = $featDir } }
+        if ($featDir) { if ($t.Name -in 'sandbox-browser', 'sandbox-page-current') { Remove-Item Env:CARGO_TARGET_DIR -ErrorAction SilentlyContinue } else { $env:CARGO_TARGET_DIR = $featDir } }
         $p = Start-Low $t.Exe $t.Args $out $err
         $running[$p.Id] = [pscustomobject]@{ P = $p; T = $t; Out = $out; Err = $err; Start = $clock.Elapsed.TotalSeconds }
     }

@@ -1,12 +1,13 @@
 //! The sandbox page's JOINTS (`docs/sandbox/`), as `tests/visuals.rs` checks the other two pages.
 //!
 //! These hold the page's TEXT to the model's code. They cannot see whether the embedded browser
-//! build is CURRENT, nor run the page — `rust/sandbox-wasm/check.ps1` does both, in the gate
+//! build is CURRENT (`tests/sandbox_committed_page.rs` holds its template half), nor run the page —
+//! `rust/sandbox-wasm/check.ps1` does both, in the gate
 //! (`rust/test-all.ps1`): it rebuilds the build and compares it with the committed page, checks the
 //! build against the native model on a grid, and drives the page in a headless Chrome.
 
 use turbojet::blade_speed::SHAPES;
-use turbojet::sandbox::{base64, call, splice_page, unbase64, GasModel, MapShape, NozzleMode,
+use turbojet::sandbox::{base64, call, unbase64, GasModel, MapShape, NozzleMode,
                         WASM_PLACEHOLDER};
 use turbojet::sandbox_blades::{lever_key, BladeGas, BladeSettings};
 use turbojet::visuals::Json;
@@ -44,17 +45,6 @@ fn base64_matches_the_rfc_vectors_and_round_trips() {
     }
     let all: Vec<u8> = (0..=255u8).chain((0..=255u8).rev()).collect();
     assert_eq!(unbase64(&base64(&all)), all);
-}
-
-#[test]
-fn the_built_page_is_the_splice_of_its_template() {
-    let page = read(PAGE);
-    let coded = spans(&page, "const WASM_B64 = \"", "\";");
-    assert_eq!(coded.len(), 1, "the page must embed exactly one browser build");
-    assert!(coded[0].len() > 100_000, "the embedded build is implausibly small: {} chars", coded[0].len());
-    assert!(splice_page(&read(TEMPLATE), &unbase64(coded[0])) == page,
-               "docs/sandbox/turbojet-sandbox.html is not its template + its build: a hand edit, or a template \
-                change without `rust/sandbox-wasm/build.ps1`");
 }
 
 /// Roadmap A10: the shipped build must not carry the folder it was built in. Rust's panic locations

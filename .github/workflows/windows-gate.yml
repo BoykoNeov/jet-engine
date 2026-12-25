@@ -1,8 +1,9 @@
 # The gate (rust\test-all.ps1) on GitHub's Windows machines, split into shards that run side by side.
 # Rust is PINNED: the committed sandbox page must equal a fresh build byte for byte, so a new compiler
 # means rebuilding the page (rust\sandbox-wasm\build.ps1) and changing RUST_VERSION in the same commit.
-# The page this machine built is kept with the logs (fresh.html, in the shard that ran sandbox-browser): after a
-# change made without a Windows machine, commit it as docs/sandbox/turbojet-sandbox.html.
+# The browser checks run on the page the machine just built. Whether the COMMITTED page is that page is a job of its
+# own, `committed-page`: red alone, it means only that the page is stale. Its logs keep the page it built (fresh.html):
+# after a change made without a Windows machine, commit that as docs/sandbox/turbojet-sandbox.html.
 name: Windows gate
 
 on:
@@ -37,7 +38,10 @@ jobs:
           $secs = @{}
           Get-Content rust\test-times.tsv | ForEach-Object { $k, $v = $_ -split "`t"; $secs[$k] = [double]$v }
           $names = @(Get-ChildItem rust\tests -Filter *.rs | ForEach-Object BaseName)
-          $names += 'lib', 'bin', 'doc-tests', 'sandbox-browser'
+          $names += 'lib', 'bin', 'doc-tests', 'sandbox-browser', 'sandbox-page-current'
+          $pageOnly = 'sandbox-page-current', 'sandbox_committed_page'   # the job `committed-page`, not a shard
+          foreach ($n in $pageOnly) { if ($names -notcontains $n) { Write-Host "::error::no program $n"; exit 1 } }
+          $names = @($names | Where-Object { $_ -notin $pageOnly })
           $work = @($names | ForEach-Object {
             [pscustomobject]@{ Name = $_; Secs = $(if ($secs.ContainsKey($_)) { $secs[$_] } else { 60.0 }) } } |
             Sort-Object @{ e = 'Secs'; Descending = $true }, Name)
@@ -50,6 +54,7 @@ jobs:
           if ($dealt.Count -ne $names.Count) { Write-Host "::error::dealt $($dealt.Count) of $($names.Count) programs"; exit 1 }
           $shards | ForEach-Object { Write-Host ("shard {0}: {1:N0} s in {2} programs, first {3}" -f $_.Id, $_.Secs, $_.Names.Count, $_.Names[0]) }
           $list = @($shards | ForEach-Object { @{ name = "shard-$($_.Id)"; only = ($_.Names -join ' ') } })
+          $list += @{ name = 'committed-page'; only = ($pageOnly -join ' ') }
           $json = ConvertTo-Json -Compress -InputObject @{ include = $list }
           [IO.File]::AppendAllText($env:GITHUB_OUTPUT, "matrix=$json`n")
 

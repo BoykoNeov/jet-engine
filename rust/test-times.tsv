@@ -153,6 +153,7 @@ rung99	7.8
 rung_map	0.2
 sandbox	0.2
 sandbox-browser	526.7
+sandbox-page-current	60.0
 sandbox_altitude	1.1
 sandbox_blades	0.9
 sandbox_burner	8.2
@@ -168,6 +169,7 @@ sandbox_governor	0.9
 sandbox_hold	1.9
 sandbox_inferred	0.2
 sandbox_mach	3.1
+sandbox_committed_page	1.0
 sandbox_page	4.1
 sandbox_transient	5.7
 sandbox_two_shaft	0.7

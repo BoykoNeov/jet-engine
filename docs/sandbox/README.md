@@ -420,7 +420,7 @@ red until the page is rebuilt and committed — the numbers have not changed.
   browser-check designs move every computed number; ideal is every loss knob at 1; each refusal in words.
   `tests/sandbox_page.rs` holds the view's script free of the old page's drawn constants and its "Drawn, not
   computed" list complete.
-- `tests/sandbox_page.rs` — the joints: the page is its template + its build; every element the
+- `tests/sandbox_page.rs` — the joints (that the committed page is its template + its build is `tests/sandbox_committed_page.rs`); every element the
   script looks up exists; every knob (design and fly) is a setting and back; the dropdowns offer the
   model's choices; every export and op the page uses exists.
 - `tests/sandbox_experiments.rs` — `EXPERIMENTS.md` held to the model (roadmap A2): its tables are read from the
@@ -428,7 +428,8 @@ red until the page is rebuilt and committed — the numbers have not changed.
   the guide; each is asked through `sandbox::call` with the page's own readings and must agree within one unit of
   the last digit the guide shows (half a unit, the rounding itself, was brittle: one number sat on its edge). A census fails on any number in the guide that is neither checked nor exempt with a reason.
 - `rust/sandbox-wasm/check.ps1`, **in the gate** (`rust/test-all.ps1`) — rebuilds the page and
-  compares it with the committed one; runs the page's build against the native model over a grid
+  compares it with the committed one (`sandbox-page-current`, GitHub's job `committed-page`: red alone, the page is only
+  stale — commit the `fresh.html` in its logs); and, as `sandbox-browser`, on the page just BUILT, runs its build against the native model over a grid
   (`check.mjs`, design and fly requests); and drives the real page in a headless Chrome
   (`browser.mjs`: Worker, panels, linked knobs, pin & compare, and fly it — the design point, the
   running line, below idle, the flight knobs moving the flight, the slow gas running on release; and size

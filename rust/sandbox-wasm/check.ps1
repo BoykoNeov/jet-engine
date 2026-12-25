@@ -4,19 +4,24 @@
   cargo test programs, below-normal like them). docs/plans/sandbox-plan.md § 6.
 
 .DESCRIPTION
-  1. Rebuild the browser build and splice a FRESH page into target\test-all\sandbox\; it must equal
-     the committed docs\sandbox\turbojet-sandbox.html byte for byte -- a model or template change
-     without `build.ps1` (and a commit) fails here, the way tests\visuals.rs regenerates data.json.
-  2. check.mjs: the committed page's build against the native model on the check grid, under
-     measured bars.
-  3. browser.mjs: the committed page in a headless Chrome -- loader, Worker, panels, linked knobs.
+  Two parts, two programs of the gate, so a page not rebuilt yet cannot hide a real failure:
+  -Part current   (sandbox-page-current) Rebuild the browser build and splice a FRESH page into
+     target\test-all\sandbox\fresh.html; it must equal the committed docs\sandbox\turbojet-sandbox.html
+     byte for byte -- a model or template change without `build.ps1` (and a commit) fails here, the
+     way tests\visuals.rs regenerates data.json.
+  -Part browser   (sandbox-browser) The page the current code builds (tested.html), never the committed one:
+     check.mjs, its build against the native model on the check grid, under measured bars; then
+     browser.mjs, the page in a headless Chrome -- loader, Worker, panels, linked knobs.
+  No -Part: both.
 
   Needs Node (>= 22: global WebSocket) and Chrome. Prints ONE cargo-style "test result:" line, which
   test-all.ps1 counts; the two scripts' own result lines are relabelled so they are not counted twice.
 
 .EXAMPLE
   powershell -File rust\sandbox-wasm\check.ps1
+  powershell -File rust\sandbox-wasm\check.ps1 -Part current
 #>
+param([ValidateSet('both', 'current', 'browser')][string]$Part = 'both')
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $rust = Split-Path $here -Parent
@@ -53,25 +58,35 @@ function Run-Node([string]$name, [string[]]$argv) {
 }
 
 try {
-    # 1. the committed page is what the current code builds -- through build.ps1 itself, so the
-    #    check builds with exactly the flags the shipped page was built with
-    $fresh = Join-Path $work 'fresh.html'
+    # The page the current code builds -- through build.ps1 itself, so the check builds with exactly the
+    # flags the shipped page was built with. One file per part: the gate runs the two side by side.
+    $fresh = Join-Path $work $(if ($Part -eq 'browser') { 'tested.html' } else { 'fresh.html' })
     & (Join-Path $here 'build.ps1') -Out $fresh
+} catch {
+    Report 'sandbox_page_built' $false $_.Exception.Message
+    Write-Host "test result: FAILED. $passed passed; $failed failed; 0 ignored"
+    exit 1
+}
+
+if ($Part -ne 'browser') { try {
     # .NET's hash, not Get-FileHash: a Windows PowerShell started from a PowerShell 7 session inherits its module path
     # and then cannot load the cmdlet (met 2026-12-03, the gate launched from the agent's shell).
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $hash = { param($f) [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($f))) }
     $same = (& $hash $fresh) -eq (& $hash $page)
     Report 'the_committed_page_is_current' $same 'docs\sandbox\turbojet-sandbox.html is stale: run rust\sandbox-wasm\build.ps1 and commit the page'
+} catch {
+    Report 'sandbox_page_compared' $false $_.Exception.Message
+} }
 
-    # 2. + 3. the committed page's build, against the native model and in a real browser
+if ($Part -ne 'current') { try {
     $native = Join-Path $work 'native.txt'
     Invoke-Low $rust "cargo run --profile gate -q --manifest-path Cargo.toml -- sandbox-native > `"$native`""
-    Run-Node 'check.mjs' @((Join-Path $here 'check.mjs'), $page, $native)
-    Run-Node 'browser.mjs' @((Join-Path $here 'browser.mjs'), $page, $native)
+    Run-Node 'check.mjs' @((Join-Path $here 'check.mjs'), $fresh, $native)
+    Run-Node 'browser.mjs' @((Join-Path $here 'browser.mjs'), $fresh, $native)
 } catch {
     Report 'sandbox_check_ran' $false $_.Exception.Message
-}
+} }
 
 Write-Host "test result: $(if ($failed) { 'FAILED' } else { 'ok' }). $passed passed; $failed failed; 0 ignored"
 if ($failed) { exit 1 }
