@@ -1507,7 +1507,11 @@ the cooled engine's own two steady fuel flows, and the fuel walls are read on th
 
 - **Re-set air holds the metal through the whole overshoot and also lowers it**, by 58 K on one shaft and 40 K on two.
 - **It moves the engine further from stall.** The cooled engine's cold end takes almost no air through throats sized for it, so it
-  starts faster (§ 13). The price is 0.12 to 0.14 τ on the way to full thrust.
+  starts faster (§ 13).
+- **Its effect on the time depends on the throttle.** With fuel metered it takes 0.12 to 0.14 τ longer to 95 % of the thrust step: the
+  overshoot that hurries the shaft is smaller. With `Tt4` commanded it is quicker, 2.36 against 2.70 τ on one shaft and 2.20
+  against 2.50 τ on two. Each time is of the engine's OWN step, and the re-set one is smaller (it starts higher and ends lower than
+  today's), so these compare timing, not thrust.
 - **Fixed air is today's slam in shape** (same peak, same timing, same stall distance) with the metal 175 K over its limit at the
   peak. With `Tt4` commanded there is no overshoot and neither setting passes the limit.
 - **A caution that belongs to the reading:** the metal is worked out as if it answered at once. Its own warm-up time is rung
