@@ -137,6 +137,8 @@ pub enum StopKind {
     LowSpeed,
     /// Temperature commanded, on a fast cut: the burner would need zero or almost zero fuel.
     FlameOut,
+    /// RUNG 112: one of the cooled engine's own refusals, each a sentence (`sandbox_cooled_slam`).
+    Cooling,
     /// Any other check of the model.
     Other,
 }
@@ -145,7 +147,7 @@ impl StopKind {
     pub fn key(self) -> &'static str {
         match self {
             StopKind::Lean => "lean", StopKind::Rich => "rich", StopKind::LowSpeed => "low_speed",
-            StopKind::FlameOut => "flame_out", StopKind::Other => "other",
+            StopKind::FlameOut => "flame_out", StopKind::Cooling => "cooling", StopKind::Other => "other",
         }
     }
 
@@ -171,6 +173,7 @@ impl StopKind {
                  compressors, which are still spinning fast: to hold it the burner would have to burn next to no fuel \
                  at all. A real engine would flame out here. Cut the throttle more slowly or not so far, or meter the \
                  fuel instead (what a real engine does).",
+            StopKind::Cooling => crate::sandbox_transient::COOLING_STOP,
             StopKind::Other => "The model stopped on one of its internal checks at this point of the run.",
         }
     }
@@ -287,16 +290,22 @@ impl TwoSlamSolver {
 /// the failing call over the last recorded point's air (the start's, at the first step), against the run's own walls,
 /// as `sandbox_controls::classify` reads its plain march (plan § 39–40).
 pub fn classify(sv: &TwoSlamSolver, f: &Failure, last: Option<&TwoAt>) -> StopKind {
-    let m = &f.message;
+    classify_mixture(sv.settings.mode, &f.message, (sv.schedule)(f.s) / last.unwrap_or(&sv.start).mdot_air,
+                     sv.core.inner.inner.base.lean_wall.get())
+}
+
+/// [`classify`] on the mixture `x` the burner was asked for (read on metered fuel only) and the run's lean wall.
+pub(crate) fn classify_mixture(mode: ThrottleMode, m: &str, x: f64, lean_wall: Option<f64>) -> StopKind {
+    if m.starts_with("rung-112: ") {
+        return StopKind::Cooling;
+    }
     if m.contains("the burner would need zero or almost zero fuel") {
         return StopKind::FlameOut;
     }
-    if sv.settings.mode != ThrottleMode::Fuel || !m.contains("fuel closure does not bracket") {
+    if mode != ThrottleMode::Fuel || !m.contains("fuel closure does not bracket") {
         return StopKind::Other;
     }
-    let air = last.unwrap_or(&sv.start).mdot_air;
-    let x = (sv.schedule)(f.s) / air;
-    let lean_wall = sv.core.inner.inner.base.lean_wall.get().unwrap_or(FuelTransientCore::F_FLOOR);
+    let lean_wall = lean_wall.unwrap_or(FuelTransientCore::F_FLOOR);
     let split = crate::sandbox_controls::lean_rich_split();
     if x < split && x < 2.0 * lean_wall {
         StopKind::Lean
@@ -308,12 +317,14 @@ pub fn classify(sv: &TwoSlamSolver, f: &Failure, last: Option<&TwoAt>) -> StopKi
 }
 
 /// Fuel metered: an endpoint whose own mixture is beyond rung 43's closure search cannot be reached by any ramp.
-pub fn fuel_reach_check(sv: &TwoSlamSolver) -> Result<(), DoesNotRun> {
-    if sv.settings.mode != ThrottleMode::Fuel {
+pub fn fuel_reach_check(sv: &TwoSlamSolver) -> Result<(), DoesNotRun> { fuel_reach(sv.settings.mode, sv.start, sv.end) }
+
+pub(crate) fn fuel_reach(mode: ThrottleMode, start: TwoAt, end: TwoAt) -> Result<(), DoesNotRun> {
+    if mode != ThrottleMode::Fuel {
         return Ok(());
     }
     let cap = FuelTransientCore::F_CAP;
-    for (which, e) in [("starting", sv.start), ("final", sv.end)] {
+    for (which, e) in [("starting", start), ("final", end)] {
         if e.far > cap {
             return Err(DoesNotRun(format!(
                 "Metering the fuel cannot reach the {which} throttle ({:.0} K): holding it steady takes {:.4} kg of fuel \

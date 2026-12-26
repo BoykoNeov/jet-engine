@@ -145,10 +145,6 @@ pub fn slam_precheck(s: &SlamSettings) -> Result<(), DoesNotRun> {
         return no("The throttle slam flies the engine without an afterburner. Set the afterburner to \"not fitted\" \
                    to slam the throttle; an afterburner lit during a slam is on the Controls view.");
     }
-    if s.fly.cooling.is_some() {
-        return no("The throttle slam with the turbine's cooling air charged is not on the page yet. Turn the cooling air \
-                   off to slam the throttle.");
-    }
     // Rung 111: a design with a fan pressure ratio above 1 flies two shafts — at bypass 0 the slam is the two-shaft
     // march (`sandbox_two_slam`); on a turbofan it waits for rung 114.
     if crate::sandbox_two_shaft::two_shafts(&s.fly) && s.fly.design.alpha > 0.0 {
@@ -198,7 +194,7 @@ pub struct Steady {
 }
 
 impl Steady {
-    fn of(eq: &Instant) -> Self {
+    pub(crate) fn of(eq: &Instant) -> Self {
         Steady { tt4: eq.tt4, nu: eq.nu, pi_c: eq.pi_c, m_corr: eq.m, phi: eq.flowcoef, thrust: eq.thrust,
                  fuel: eq.f * eq.mdot_air, far: eq.f, choked: eq.branch == Branch::Choked }
     }
@@ -227,7 +223,7 @@ pub struct SlamOutcome {
 }
 
 /// The temperature schedule — rung 34's `ramp_excursion` ramp, spelled the same way.
-fn ramp(lo: f64, hi: f64, r: f64) -> impl Fn(f64) -> f64 {
+pub(crate) fn ramp(lo: f64, hi: f64, r: f64) -> impl Fn(f64) -> f64 {
     move |s: f64| if s <= 0.0 { lo } else if s >= r { hi } else { lo + (hi - lo) * (s / r) }
 }
 
@@ -339,8 +335,13 @@ pub enum StopKind {
     Overstep,
     /// Any other burner fuel solve that did not converge.
     Burner,
+    /// RUNG 112: one of the cooled engine's own refusals, each a sentence (`sandbox_cooled_slam`).
+    Cooling,
     Other,
 }
+
+/// What the page says above a cooled engine's own reason, one shaft or two.
+pub(crate) const COOLING_STOP: &str = "The cooled engine cannot be worked out past this point. The reason is below.";
 
 impl StopKind {
     /// What the page says when a run stops this way — above the model's own message, which it always
@@ -357,6 +358,7 @@ impl StopKind {
                 "The shaft's speed was changing so fast here that one of the model's fixed time steps carried it                  past zero. The time step (0.02 τ) is too coarse for this engine at this flight, so the last points                  before the stop are not to be trusted either. This is a limit of the model's stepping, not of the                  engine.",
             StopKind::Burner =>
                 "The burner's fuel balance did not converge at this point of the run.",
+            StopKind::Cooling => COOLING_STOP,
             StopKind::Other =>
                 "The model stopped on one of its internal checks at this point of the run.",
         }
@@ -369,6 +371,7 @@ impl StopKind {
             StopKind::FlameOut => "flame_out",
             StopKind::Overstep => "overstep",
             StopKind::Burner => "burner",
+            StopKind::Cooling => "cooling",
             StopKind::Other => "other",
         }
     }
@@ -386,10 +389,14 @@ pub struct Stop {
 /// A fourth kind lived here until 2026-10-10: a commanded power cut stopped when the airflow search's
 /// FIRST trial (its lowest flow) asked the burner to cool the air. Rung 34's march now walks that wall
 /// in (`SpoolTransient::try_close_compressor_marched`), so the cut runs through (plan § 12.9).
-pub fn classify(_sv: &SlamSolver, f: &Failure) -> StopKind {
+pub fn classify(_sv: &SlamSolver, f: &Failure) -> StopKind { classify_failure(f) }
+
+pub(crate) fn classify_failure(f: &Failure) -> StopKind {
     let m = &f.message;
     if f.nu <= 0.0 {
         StopKind::Overstep
+    } else if m.starts_with("rung-112: ") {
+        StopKind::Cooling
     } else if m.contains("fuel compressor closure does not bracket") {
         StopKind::FuelCap
     } else if m.contains("subsonic turbine failed to bracket AWAY") {
@@ -431,11 +438,13 @@ pub const FUEL_CAP: f64 = 0.05;
 /// Fuel metered: a steady endpoint whose own fuel-air ratio is above [`FUEL_CAP`] cannot be reached
 /// by ANY ramp — refused in words, because the overshoot's words ("make the move slower") would be wrong
 /// there (plan § 12.9: the crash map's fuel-cap stops include starts that never record a point).
-pub fn fuel_reach_check(sv: &SlamSolver) -> Result<(), DoesNotRun> {
-    if sv.settings.mode != ThrottleMode::Fuel {
+pub fn fuel_reach_check(sv: &SlamSolver) -> Result<(), DoesNotRun> { fuel_reach(sv.settings.mode, sv.start, sv.end) }
+
+pub(crate) fn fuel_reach(mode: ThrottleMode, start: Steady, end: Steady) -> Result<(), DoesNotRun> {
+    if mode != ThrottleMode::Fuel {
         return Ok(());
     }
-    for (which, e) in [("starting", sv.start), ("final", sv.end)] {
+    for (which, e) in [("starting", start), ("final", end)] {
         if e.far > FUEL_CAP {
             return Err(DoesNotRun(format!(
                 "Metering the fuel cannot reach the {which} throttle ({:.0} K): holding it steady takes {:.4} kg of fuel                  per kg of air, above the 0.05 the model's fuel-metered solver searches. Command the temperature                  instead, or pick a cooler throttle.", e.tt4, e.far)));
@@ -496,6 +505,9 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
             let empty = Json::Obj(Vec::new());
             match SlamSettings::from_json(req.get("slam").unwrap_or(&empty)) {
                 Err(e) => refusal(&e),
+                // Rung 112: the cooling air charged, one shaft or two.
+                Ok(s) if s.fly.cooling.is_some() =>
+                    crate::sandbox_cooled_slam::slam(&s).unwrap_or_else(|DoesNotRun(m)| refusal(&m)),
                 // Rung 111: two shafts at bypass 0 slam on the two-shaft march, one shaft on rung 34's.
                 Ok(s) if crate::sandbox_two_shaft::two_shafts(&s.fly) => crate::sandbox_two_slam::slam(&s)
                     .map(|o| crate::sandbox_two_slam::slam_json(&o)).unwrap_or_else(|DoesNotRun(m)| refusal(&m)),

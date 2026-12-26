@@ -943,6 +943,9 @@ pub struct TwoSpoolCore {
     /// on. On: the fan's bar (`FAN_TOL`, `FAN_MAX`, the rounding-floor stop) with or without a fan, and the loop jumps
     /// to where its passes are heading once three plain steps shrink by one ratio ([`TwoSpoolCore::JUMP_FROM`]).
     pub fast_joint: std::cell::Cell<bool>,
+    /// RUNG 112: vane 1's effective area over the share of the face air that reaches the burner, handed to the transient
+    /// closures by `crate::flown_two_cooling` (which has already read the vane's law). `None` everywhere else: `A4`.
+    pub(crate) a4_held: std::cell::Cell<Option<f64>>,
 }
 
 /// RUNG 105: a closure trial's warm start, set for the length of the trial and cleared on every exit, panics included.
@@ -1278,6 +1281,7 @@ impl TwoSpoolCore {
             hp_last: std::cell::Cell::new(f64::NAN),
             fan,
             fast_joint: std::cell::Cell::new(false),
+            a4_held: std::cell::Cell::new(None),
         }
     }
 
@@ -2021,6 +2025,9 @@ impl TwoSpoolMapCore {
         &self, wg: &Gas, tt4: f64, f: f64, pt4: f64, m4: f64, nu_lp: f64, nu_hp: f64, p0: f64,
     ) -> Result<f64, Abort> {
         let b = &self.base;
+        if let Some(a4) = b.a4_held.get() {
+            return Ok(a4);
+        }
         if b.hp_vane() == crate::hp_vane::HpVane::Pin {
             return Ok(b.a4);
         }

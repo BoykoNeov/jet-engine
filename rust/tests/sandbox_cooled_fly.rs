@@ -175,7 +175,6 @@ fn what_is_not_built_is_refused_in_words() {
     let no = |s: &FlySettings| match ask("fly", s).get("reason") { Some(Json::Str(m)) => m.clone(), o => panic!("{o:?}") };
     for s in [on(Shares::ReSet), two(0.0, Shares::ReSet)] {
         assert!(no(&FlySettings { ab: Some(AbMode::Lit), ..s }).contains("afterburner"));
-        assert!(matches!(slam(&SlamSettings { fly: s, ..SlamSettings::defaults() }), Err(DoesNotRun(m)) if m.contains("cooling air")));
     }
     // The two-shaft engine's own refusals keep their words; below idle names no rung.
     let vanes = FlySettings { hp_vane: turbojet::hp_vane::HpVane::law(), ..two(6.0, Shares::ReSet) };

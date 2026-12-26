@@ -5,7 +5,8 @@ P3, P6 and P10 scored: § 8. Part 2, 2026-12-24: the one-shaft *Fly it* and slam
 scored, BOTH MISSED IN PART: § 9. On the page's *Fly it*, one shaft, OFF by default so far: § 10. Part 3, 2026-12-24: the
 two-shaft design point (`rust/src/charged_two_shaft.rs`), P7 scored 18 of 18: § 11. Part 4, 2026-12-24: that engine and the
 turbofan in *Fly it* (`rust/src/flown_two_cooling.rs`), steady points only, on the page: § 13. Part 5, 2026-12-24: the page's
-*Design* and *Engine* views (`rust/src/sandbox_cooled_design.rs`, `sandbox_cutaway.rs`): § 14.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+*Design* and *Engine* views (`rust/src/sandbox_cooled_design.rs`, `sandbox_cutaway.rs`): § 14. Part 6, 2026-12-26: the throttle
+slam, two shafts in the model and both engines on the page (`rust/src/sandbox_cooled_slam.rs`): § 15.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
@@ -1435,7 +1436,7 @@ on two shafts:** its reason was the wait, and here an equilibrium point took 0.5
 3.6 s and 47 s). So the line draws itself and the choice stays hidden. A share just above zero is compared absolutely in
 `check.mjs` (1e-11 of the engine's air): relative, 1.6e-13 of the air read as 1.2e-9.
 
-**Not built:** the cooled slam on two shafts (that branch has one, bypass 0 only), its page view on any shaft count, an
+**Not built then:** the cooled slam (since: § 15), an
 afterburner with cooling, the Design and Engine views, D14's switch ON. The two-shaft HP vane law with a fan stays refused.
 
 **Tests run.** GitHub's Windows gate on the build commit (`0bef2cd`, run 51672102819): every program passes but `sandbox_page` and
@@ -1479,5 +1480,58 @@ compressor), now a refusal in words. A design needing no air is the
 uncooled one number for number. The mixed-in air closes stations 41 and 5 from the reply alone. The chart's best beats a 60-point
 grid. The browser check holds every drawn row, stream, share and shaft speed to the native reply.
 
-**Not built:** the cooled slam on the page, an afterburner with cooling in *Fly it*, D17 (the Burner's nozzle reading; its fuel and
+**Not built then:** the cooled slam on the page (since: § 15), an afterburner with cooling in *Fly it*, D17 (the Burner's nozzle reading; its fuel and
 NOx flows are the uncooled engine's too, both said on that view), D16, D28, D40, D41, and D14's switch ON, one page constant (`COOLING_OPENS`) that waits for the user.
+
+## 15. BUILT, part 6 — the throttle slam, on two shafts and on the page (2026-12-26)
+
+**Code:** `FlownTwoCooling::{try_instant, slam}` in `rust/src/flown_two_cooling.rs` (bypass 0; the one-shaft march is § 9's);
+`rust/src/sandbox_cooled_slam.rs` (the page, both engines). **Tests:** `rust/tests/rung112_two_slam.rs` (6),
+`rust/tests/sandbox_cooled_slam.rs` (3), one unit test, 13 requests on the browser check, 3 checks in `browser.mjs`.
+
+**The instant.** Both speeds are given, so nothing balances: rung 40's flow closure (rung 43's on metered fuel) with the air
+taken out of the compressor's exit, § 13's three throats, and each shaft's surplus power turning its rotor. The exit-air valve is
+a state (D35, D37): it carries from step to step. **The fuel is the burner's share**: `f · (1 − Σε) · ṁ`. The fuel schedule runs between
+the cooled engine's own two steady fuel flows, and the fuel walls are read on the burner's mixture.
+
+**Measured**, the page's opening slam (1100 → 1500 K in 0.5 τ, cruise, thermally perfect gas), fuel metered:
+
+| engine | cooling air | hottest gas | most air | hottest metal over its limit | 95 % of the thrust step | lowest flow coefficient |
+|---|---|---|---|---|---|---|
+| one shaft | free (today) | 1756 K | — | — | 1.38 τ | 0.814 |
+| | re-set | 1698 K | 13.2 % (8.4 % at the end) | 0 | 1.52 τ | 0.878 |
+| | fixed | 1756 K | 8.4 % | 177 K | 1.38 τ | 0.814 |
+| two shafts | free (today) | 1738 K | — | — | 1.32 τ | 0.828 (LP) |
+| | re-set | 1698 K | 11.3 % (6.7 % at the end) | 0 | 1.44 τ | 0.891 (LP) |
+| | fixed | 1738 K | 6.7 % | 175 K | 1.32 τ | 0.827 (LP) |
+
+- **Re-set air holds the metal through the whole overshoot and also lowers it**, by 58 K on one shaft and 40 K on two.
+- **It moves the engine further from stall.** The cooled engine's cold end takes almost no air through throats sized for it, so it
+  starts faster (§ 13). The price is 0.12 to 0.14 τ on the way to full thrust.
+- **Fixed air is today's slam in shape** (same peak, same timing, same stall distance) with the metal 175 K over its limit at the
+  peak. With `Tt4` commanded there is no overshoot and neither setting passes the limit.
+- **A caution that belongs to the reading:** the metal is worked out as if it answered at once. Its own warm-up time is rung
+  37's clock, not in this engine, so a short overheating reads worse than it is. The page says so.
+- **The page's cost, P11 (b)'s slam** (this container, WebAssembly in Node, 176 points, table gases): one shaft 0.3 to 0.5 s against
+  0.06 to 0.14 s uncooled; two shafts 0.9 to 1.9 s against 0.6 to 1.1 s.
+
+**The older branch's two-shaft slam as a port check** (`claude/nifty-fermat-dm24ew`; the same shape of solve, so NOT an independent
+route): 96 slams, 9 696 points (4 gases, both air settings, cruise and standing, three moves, both throttle modes). The table gases agree to 2.2e-10; the perfect
+gas to 2.8e-5, § 13's tap convention again.
+
+**The checks that do not lean on it:** a design that needs no air slams as today's engine (bit for bit on one shaft; on two the
+steady ends come from a different solver and agree to 1e-8); both steady ends are *Fly it*'s own points and their fuel is that
+view's TSFC times thrust; the march settles on the end; half the step moves
+the peak by 1.5e-4 K and the thrust by 1e-6.
+
+**Stops, from 2 160 perfect-gas slams** (3 designs, 3 flights, 5 moves, 4 ramps, both modes, both engines, cooled two thirds): no
+panic on the cooled engine and no raw message without a kind. Four cooled two-shaft cuts first read "other": rung 40's closure
+words a flame-out as a bracket that failed. They are named a flame-out where the temperature commanded is within 2 % of the
+compressor's exit. The cooling itself never ended a run there or in 576 hotter slams (the fuel wall comes first), so its own kind
+of stop is a safety net with a unit test. The same census found **an old fault, not touched here: 16 UNCOOLED one-shaft slams end in a
+panic** (rung 34's equilibrium does not bracket) instead of a refusal in words.
+
+**Off is off:** all 558 earlier native replies, 42 slams among them, are byte-identical to the build of the commit before.
+
+**Not built:** an afterburner with cooling in *Fly it*, D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
+turbofan's slam (rung 114). Then the score of what is left of § 4, the spec, and CLAUDE.md's row.

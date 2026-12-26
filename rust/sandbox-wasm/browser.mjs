@@ -53,6 +53,8 @@ function close(a, b, path = '') {
     const isS = isSettled || /\.s$|\.ts_(burner|reject|afterburner)\.\d+\.0$/.test(path);
     // Rung 99: the thrust gap's parts are small differences (the formula's rest is 0 in algebra): absolute, as check.mjs.
     const isGap = /\.gap_(ram|nozzle)\.\d+$/.test(path);
+    // Rung 112's slam: the metal minus its limit, at the metal's own scale, as check.mjs.
+    if (/\.cooling\.(start\.|end\.)?over(\.\d+)?$/.test(path)) return Math.abs(a - b) <= 1e-6 ? null : `${path}: ${a} vs ${b}`;
     const d = isS || isGap ? Math.abs(a - b) : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-300);
     return a === b || d <= (isGap ? 1e-10 : isSettled ? 1e-11 : isS ? 1e-6 : 1e-9) ? null : `${path}: ${a} vs ${b}`;
   }
@@ -1443,7 +1445,36 @@ try {
   const cool2Card = await ev(`[document.getElementById('fly-cool-card').hidden, document.getElementById('fly-cool-table').tBodies[0].rows.length, document.getElementById('fly-cool-two').hidden, document.getElementById('fly-cooling').disabled]`);
   check('the_cooled_two_shaft_engine_flies_and_shows_every_row', cool2State === 'ran' && !cool2Gap && JSON.stringify(cool2Card) === '[false,6,false,false]',
         JSON.stringify([cool2State, cool2Gap, cool2Card]));
-  await ev(`window.sandbox.fly({gas: 'equilibrium'})`, 60000);
+  // 17h. RUNG 112 part 6: the slam on the cooled engine -- both modes match native on two shafts and on one; re-set air holds
+  // the metal, the two cooling quantities draw, and they go away with the switch.
+  const natSlam = (piF1, m) => { const l = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(x => x.startsWith('{"op":"slam"')).map(x => x.split('\t')).map(([q, r]) => [JSON.parse(q).slam, r])
+    .find(([q]) => q.fly && q.fly.cooling === 'reset' && q.fly.gas === 'thermally_perfect' && q.from === 1100 && q.to === 1500 && q.mode === m && (q.fly.design.pi_f === 1) === piF1);
+    return l ? JSON.parse(l[1]) : null; };
+  const coolSlam = async piF1 => {
+    await ev(`window.sandbox.fly({gas: 'thermally_perfect', cooling: 'reset', Tt4: 1500})`, 60000);
+    await ev(`window.sandbox.slam({from: 1100, ramp: 0.5, settle: 1, mode: 'both'})`, 120000);
+    const runs = await ev('window.sandbox.slamRuns()');
+    return [close(runs.temperature, natSlam(piF1, 'temperature')), close(runs.fuel, natSlam(piF1, 'fuel')),
+            Math.max(...runs.fuel.Tt4) > 1550, Math.max(...runs.fuel.cooling.over) < 0.1, runs.fuel.cooling.air.length === runs.fuel.s.length];
+  };
+  const slam2 = await coolSlam(false);
+  await ev(`document.getElementById('q-over').click()`);
+  const slamCard = await ev(`[document.getElementById('q-air').hidden, document.getElementById('slam-cool-note').hidden, document.getElementById('slam-chart').innerHTML.includes("metal's limit"),
+    document.getElementById('slam-chart').innerHTML.includes('NaN') || /0\\.0\\d</.test(document.getElementById('slam-chart').innerHTML), /Most cooling air taken/.test(document.getElementById('slam-table').textContent), /at its limit/.test(document.getElementById('slam-table').textContent)]`);
+  check('the_cooled_two_shaft_slam_matches_native_and_shows_its_air_and_metal', JSON.stringify(slam2) === '[null,null,true,true,true]' && JSON.stringify(slamCard) === '[false,false,true,false,true,true]',
+        JSON.stringify([slam2, slamCard]));
+  if (process.env.SANDBOX_SHOTS) { await shot('slam-cooled'); await shot('slam-cooled-phone', 390); }
+  await ev(`window.sandbox.fly({cooling: 'off'})`, 60000);
+  check('the_cooling_quantities_leave_with_the_switch', await ev(`document.getElementById('q-air').hidden && document.getElementById('q-over').hidden && document.getElementById('slam-cool-note').hidden
+    && document.getElementById('q-Tt4').getAttribute('aria-pressed') === 'true'`), 'still shown');
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({pi_f: 1})`);
+  await ev(`window.sandbox.fly({})`, 60000);
+  const slam1 = await coolSlam(true);
+  check('the_cooled_one_shaft_slam_matches_native', JSON.stringify(slam1) === '[null,null,true,true,true]', JSON.stringify(slam1));
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({pi_f: ${piF0}})`);
+  await ev(`window.sandbox.fly({cooling: 'reset', gas: 'equilibrium'})`, 60000);
   const line2 = await waitFor(`/K runs/.test(${prog})`, 90000);
   check('the_cooled_two_shaft_line_draws_itself_on_the_equilibrium_gas', line2 && await ev(`document.getElementById('fly-cool-line-row').hidden`), await ev(prog));
   await ev(`window.sandbox.design()`);

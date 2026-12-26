@@ -550,7 +550,11 @@ point only and says so. *Running line on this gas* draws the whole line instead 
 worker, so the throttle stays usable meanwhile. Every other gas always draws the line, and so do two shafts, where a
 point took 0.5 s.
 
-Refused in words so far: an afterburner, and the throttle slam.
+**The throttle slam** (part 6, 2026-12-26, `sandbox_cooled_slam.rs`, anchor § 15) runs on the cooled engine too, one shaft and two,
+both ways of moving the throttle. The chart gains *Cooling air* and *Metal vs its limit*, the table three rows, and the
+reply a `cooling` object (`air`, `over`, `switched` columns, and both steady ends).
+
+Refused in words so far: an afterburner; the slam of a turbofan and on the equilibrium gas, as without the cooling air.
 
 ### …and on *Design* and *Engine* (part 5, 2026-12-24)
 

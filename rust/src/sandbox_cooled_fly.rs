@@ -65,7 +65,7 @@ pub(crate) fn words(e: Abort) -> DoesNotRun {
 }
 
 /// Two shafts: the same, and rung 111's words for that engine's own refusals.
-fn two_words(e: Abort) -> DoesNotRun {
+pub(crate) fn two_words(e: Abort) -> DoesNotRun {
     if e.0.starts_with("rung-112: ") { words(e) } else { crate::sandbox_two_shaft::words(e, "") }
 }
 

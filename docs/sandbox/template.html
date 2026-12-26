@@ -1430,7 +1430,9 @@ footer h2.sec { margin: 8px 0 4px; }
         <button type="button" id="q-thrust" aria-pressed="false">Thrust</button>
         <button type="button" id="q-fuel" aria-pressed="false">Fuel flow</button>
         <button type="button" id="q-pi_c" aria-pressed="false">Pressure ratio</button>
-        <button type="button" id="q-phi" aria-pressed="false">Flow vs stall line</button></div>
+        <button type="button" id="q-phi" aria-pressed="false">Flow vs stall line</button>
+        <button type="button" id="q-air" aria-pressed="false" hidden>Cooling air</button>
+        <button type="button" id="q-over" aria-pressed="false" hidden>Metal vs its limit</button></div>
       <div class="toggle" role="group" aria-label="Which shaft and compressor the chart shows" id="slam-which" hidden style="max-width: 360px">
         <button type="button" id="slam-fan" aria-pressed="true">Low-pressure shaft</button>
         <button type="button" id="slam-hp" aria-pressed="false">High-pressure shaft</button></div>
@@ -1446,6 +1448,12 @@ footer h2.sec { margin: 8px 0 4px; }
         The map below shows each run's path; on a slam it swings toward the stall line. On one shaft the stall margin tile reads the
         steady point only while the nozzle is choked (rung 36); here the flow coefficient itself is shown at every
         moment, beside the stall line you set, and the stretches where the nozzle is unchoked are drawn thin and dashed.</p>
+      <p class="note" id="slam-cool-note" hidden><b>With the cooling air charged</b>, air <b>re-set</b> follows the gas at every moment, so the
+        metal stays at its limit while the temperature overshoots; <b>fixed</b> air keeps the design's share and the metal can pass
+        its limit. The metal answers at once here: its own warm-up time is not modelled, so a short overheating reads worse than
+        it is. A row fed from partway along the compressor switches to compressor-exit air when its tap runs short of pressure
+        (under 2 % to spare) and switches back only above 2.5 %, so a run through that switch can settle a little beside the
+        steady line.</p>
     </div>
     <div class="card" id="fly-cool-card" hidden>
       <h2 class="sec">Turbine cooling air</h2>
@@ -1589,7 +1597,9 @@ footer h2.sec { margin: 8px 0 4px; }
   offered here: the model cannot meter fuel on it. On two shafts (rungs 40 and 43, as the <b>Controls</b> view runs
   them, on the engine you fly) both shaft speeds change in time. They are given the same response time (the model
   has no rotor inertias to tell them apart), so time is counted in the high-pressure shaft's τ. The chart and the map
-  show the shaft and compressor you pick; the stall line is that compressor's own.</p>
+  show the shaft and compressor you pick; the stall line is that compressor's own. With the turbine's cooling air charged
+  (rung 112) the slam runs on the cooled engine, one shaft or two; the fuel then moves between the cooled engine's own two
+  steady fuel flows, and the chart can show the air taken and the hottest metal against its limit.</p>
   <p data-views="blades"><b>Blades.</b> Rung 85 on its own two-spool engine (a separate engine from <b>Design</b>'s, which has one
   compressor). Each compressor's front row is sized from two limits, how fast the air may meet the blade tips (an
   efficiency target) and the blade material's strength at the root, and the stage count, blade speeds and the
@@ -2018,6 +2028,8 @@ function showSettings() {
       $(id + "-r").value = SL[k];
     }
     for (const m of ["both", "temperature", "fuel"]) $("slam-" + m).setAttribute("aria-pressed", String(SL.mode === m));
+    if (!cooledF() && SLAM_Q[slamQ].cool) slamQ = "Tt4";
+    for (const id of ["q-air", "q-over", "slam-cool-note"]) $(id).hidden = !cooledF();
     for (const q of Object.keys(SLAM_Q)) $("q-" + q).setAttribute("aria-pressed", String(slamQ === q));
   }
   const fly = mode === "fly", blades = mode === "blades", controls = mode === "controls", burner = mode === "burner",
@@ -2691,27 +2703,32 @@ const SLAM_Q = {
   fuel: { label: "fuel flow, kg/s", f: v => v, col: "fuel", st: "fuel" },
   pi_c: { label: "compressor pressure ratio", f: v => v, col: "pi_c", st: "pi_c" },
   phi: { label: "flow coefficient (design = 1)", f: v => v, col: "phi", st: "phi" },
+  // Rung 112, with the cooling air charged only: the reply's `cooling` object.
+  air: { label: "cooling air, % of the compressor's", f: v => v * 100, cool: "air" },
+  over: { label: "hottest row's metal over its limit, K", f: v => v, cool: "over" },
 };
 const ran = r => r && r.ok === 1;
 // Rung 111 step 4: a two-shaft run carries its shaft columns under `two`, one per shaft — the chosen one's (the map's
 // choice), and the stall line is that compressor's own.
 const SLAM_TWO = { nu: ["nu_lp", "nu_hp"], pi_c: ["pi_lpc", "pi_hpc"], phi: ["phi_lp", "phi_hp"] };
 const slamKey2 = q => SLAM_TWO[q] && SLAM_TWO[q][mapWhich === "fan" ? 0 : 1];
-const slamCol = (r, q) => (r.two && slamKey2(q) ? r.two[slamKey2(q)] : r[SLAM_Q[q].col]);
+const slamCol = (r, q) => (SLAM_Q[q].cool ? (r.cooling || {})[SLAM_Q[q].cool] || r.s.map(() => NaN) : r.two && slamKey2(q) ? r.two[slamKey2(q)] : r[SLAM_Q[q].col]);
+const slamEnd = (r, which, q) => (SLAM_Q[q].cool ? (r.cooling ? r.cooling[which][SLAM_Q[q].cool] : NaN) : slamAt(r[which], q));
 const slamAt = (pt, q) => (pt.two && slamKey2(q) ? pt.two[slamKey2(q)] : pt[SLAM_Q[q].st]);
 const slamSurge = r => (r.two ? r.two[mapWhich === "fan" ? "phi_surge_fan" : "phi_surge_hp"] : r.phi_surge);
 const shaftWord = () => (mapWhich === "fan" ? "low-pressure" : "high-pressure");
 function drawSlam() {
   const svg = $("slam-chart"), q = SLAM_Q[slamQ];
   const runs = [["temperature", "tcmd"], ["fuel", "tfuel"]].filter(([m]) => ran(slamRuns[m]));
-  const pins = slamPinned ? ["temperature", "fuel"].filter(m => ran(slamPinned[m])) : [];
+  const pins = slamPinned ? ["temperature", "fuel"].filter(m => ran(slamPinned[m]) && (!q.cool || slamPinned[m].cooling)) : [];
   $("slam-pin-legend").hidden = !pins.length;
   const any = runs.length ? slamRuns[runs[0][0]] : null;
   const series = r => { const c = slamCol(r, slamQ); return r.s.map((x, i) => [x, q.f(c[i])]); };
   const xs = [0, SL ? SL.ramp + SL.settle : 1], ys = [];
   for (const [m] of runs) for (const p of series(slamRuns[m])) ys.push(p[1]);
   for (const m of pins) for (const p of series(slamPinned[m])) { ys.push(p[1]); xs.push(p[0]); }
-  if (any) { ys.push(q.f(slamAt(any.start, slamQ)), q.f(slamAt(any.end, slamQ))); if (slamQ === "phi") ys.push(slamSurge(any)); }
+  // Metal held at its limit sits within mK of it: at least ±20 K, never a zoom on the solver's own rounding.
+  if (any) { ys.push(q.f(slamEnd(any, "start", slamQ)), q.f(slamEnd(any, "end", slamQ))); if (slamQ === "over") ys.push(-20, 20); if (slamQ === "phi") ys.push(slamSurge(any)); }
   if (!ys.length) { svg.innerHTML = ""; slamTable(); return; }
   const x0 = 0, x1 = Math.max(...xs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys); const py = (y1 - y0) * 0.1 || Math.abs(y1) * 0.05 || 1; y0 -= py; y1 += py;
@@ -2721,9 +2738,10 @@ function drawSlam() {
   const { X, Y, g: g0 } = frame(x0, x1, y0, y1, { L: 62, R: 16, T: 14, B: 54, W: 640, H: 340 }, xlab, ylab);
   let g = `<rect class="ramp" x="${X(0)}" y="14" width="${Math.max(1, X(SL.ramp) - X(0))}" height="${340 - 54 - 14}"/>` + g0;
   if (any) {
-    for (const v of [slamAt(any.start, slamQ), slamAt(any.end, slamQ)]) g += `<line class="steady" x1="62" x2="624" y1="${Y(q.f(v))}" y2="${Y(q.f(v))}"/>`;
+    for (const v of [slamEnd(any, "start", slamQ), slamEnd(any, "end", slamQ)]) g += `<line class="steady" x1="62" x2="624" y1="${Y(q.f(v))}" y2="${Y(q.f(v))}"/>`;
     const su = slamSurge(any);
     if (slamQ === "phi") g += `<line class="stall" x1="62" x2="624" y1="${Y(su)}" y2="${Y(su)}"/><text class="redl" x="620" y="${Y(su) - 4}" text-anchor="end">stall line you set</text>`;
+    if (slamQ === "over") g += `<line class="stall" x1="62" x2="624" y1="${Y(0)}" y2="${Y(0)}"/><text class="redl" x="620" y="${Y(0) - 4}" text-anchor="end">the metal's limit</text>`;
   }
   for (const m of pins) g += `<path class="tpin" d="${pathOf(series(slamPinned[m]), X, Y)}"/>`;
   for (const [m, cls] of runs) {
@@ -2737,6 +2755,8 @@ function drawSlam() {
   slamTable();
 }
 
+const coolOver = v => (Math.abs(v) < 0.5 ? "at its limit" : (v > 0 ? "+" : "−") + Math.abs(v).toFixed(0));
+const switchedWords = v => (v.every(x => x === 0) ? "never" : v.every(x => x === 1) ? "throughout" : "for part of the run");
 function slamTable() {
   const notes = $("slam-stops"); notes.innerHTML = "";
   // Plain words first, the model's own message beneath (as the "does not run" panel does).
@@ -2785,6 +2805,10 @@ function slamTable() {
     ["Thrust at the end (kN)", r => r.thrust[r.thrust.length - 1] / 1e3, 4],
     ["Points computed", r => `${r.s.length} of ${r.expected_points}`],
   ];
+  if (["temperature", "fuel"].some(m => ran(slamRuns[m]) && slamRuns[m].cooling)) rows.splice(rows.length - 1, 0,
+    ["Most cooling air taken (% of the compressor's)", r => (r.cooling ? Math.max(...r.cooling.air) * 100 : NaN), 3],
+    ["Hottest metal: above (+) or below (−) its limit (K)", r => (r.cooling ? coolOver(Math.max(...r.cooling.over)) : NaN)],
+    ["A tapped row on compressor-exit air", r => (r.cooling ? switchedWords(r.cooling.switched) : NaN)]);
   const tb = $("slam-table").tBodies[0]; tb.innerHTML = "";
   for (const [name, f, sig] of rows) {
     const tr = tb.insertRow(); tr.insertCell().textContent = name;

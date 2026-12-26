@@ -78,8 +78,14 @@ const GAP_REL = 1e-12;
 // RUNG 112: a turbine row's air is a SHARE of the compressor's (natural scale 1) and falls to zero where its metal meets
 // its limit, so a row just past that point has a share near 1e-4 and its RELATIVE gap grows without bound: 1.18e-9 on
 // 1.36e-4 (check request #511, 2026-12-24) is 1.6e-13 of the engine's air. So a share also passes within 1e-11 of that air.
-const SHARE = /\.cooling\.rows\.\d+\.share$/;
+// (The slam's `cooling.air` is the rows' sum, the same scale: it falls to zero through a throttle cut.)
+const SHARE = /\.cooling\.(rows\.\d+\.share|(start\.|end\.)?air(\.\d+)?)$/;
 const SHARE_ABS = 1e-11;
+// RUNG 112's slam: `cooling.over` is the hottest row's metal MINUS its limit, two temperatures of ~1000 K, and re-set air
+// holds it at 0 to a few mK, so its relative gap is meaningless. It takes its kind's relative bar at the metal's own scale:
+// 1e-6 K on the table gases, 1e-10 K on the perfect gas.
+const OVER = /\.cooling\.(start\.|end\.)?over(\.\d+)?$/;
+const OVER_SCALE = 1000;
 const BARS = {
   perfect: { rel: 1e-13, s_abs: 1e-10 },
   table: { rel: 1e-9, s_abs: 1e-6 },
@@ -108,6 +114,12 @@ function compare(a, b, path, fails, kind) {
   if (typeof a === 'number' && typeof b === 'number') {
     numbers++;
     if (Object.is(a, b)) { identical++; return; }
+    if (OVER.test(path)) {
+      const d = Math.abs(a - b), key = kind + ' metal over (K)', bar = BARS[kind].rel * OVER_SCALE;
+      if (!worst[key] || d > worst[key].d) worst[key] = { d, where: path };
+      if (!(d <= bar)) fails.push(`${path}: browser ${a} vs native ${b} (abs ${d.toExponential(2)} K > ${bar})`);
+      return;
+    }
     const isGap = GAP.test(path);
     const isS = isGap || ENTROPY.test(path);
     const d = isS ? Math.abs(a - b) : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b));

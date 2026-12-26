@@ -127,9 +127,13 @@ pub struct SlamPoint { pub s: f64, pub at: CooledInstant }
 
 pub struct Slam {
     pub points: Vec<SlamPoint>,
-    /// Why the march ended early, in the model's words.
-    pub stop: Option<Abort>,
+    pub stop: Option<SlamStop<f64>>,
 }
+
+/// Why a march ended early, in the model's words, and the evaluation that failed: `nu` is the shaft speed (one shaft) or
+/// the pair `[HP, LP]`.
+#[derive(Clone, Debug)]
+pub struct SlamStop<N> { pub s: f64, pub nu: N, pub why: Abort }
 
 /// Where a point's fixed point starts from: a neighbour's shares and stage work. Only an optimisation — every converged
 /// point is the same to the share tolerance from any start (a gate) — and one a point falls back from when it turns out
@@ -617,7 +621,7 @@ impl FlownCooling {
             Ok(c.inst)
         };
         let mut step = step;
-        self.st.march(nu0, s_end, ds, |nu, s| step(nu, s).inspect_err(|e| *stop.borrow_mut() = Some(e.clone())));
+        self.st.march(nu0, s_end, ds, |nu, s| step(nu, s).inspect_err(|e| *stop.borrow_mut() = Some(SlamStop { s, nu, why: e.clone() })));
         Slam { points: points.into_inner(), stop: stop.into_inner() }
     }
 }
