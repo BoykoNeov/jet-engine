@@ -556,6 +556,16 @@ reply a `cooling` object (`air`, `over`, `switched` columns, and both steady end
 
 Refused in words so far: an afterburner; the slam of a turbofan and on the equilibrium gas, as without the cooling air.
 
+### …and on *Controls* (part 7, 2026-12-27)
+
+**Knobs:** *Charge the engine for its turbine's cooling air* (off by default; re-set at every moment, or fixed at the design's), the HP turbine's stage loading
+and the pre-swirl of the blades' air. The material and cooling technology are the turbine metal's knobs, which are then always shown. The
+engine is sized with its air. Your own vane and blade shares are greyed while it is charged. With re-set air the metal cap on the burner is
+switched off: the metal never passes its limit. The chart gains *Cooling air*, the table a row. Works beside every limiter, lever, load and governor;
+a slam whose metal needs more than 25 % of the air for one row stops and says so. Settings `cooling`, `cool_loading`, `cool_pre_swirl`,
+written only off their defaults; `rust/src/charged_rig.rs`, `rust/tests/sandbox_controls_charged.rs`, anchor § 16. *Size the blades* and
+*Cool the turbine* are not charged yet.
+
 ### …and on *Design* and *Engine* (part 5, 2026-12-24)
 
 **Knobs:** a *Turbine cooling air* switch (off; the page constant `COOLING_OPENS`), the turbine's stages, their loading, and the

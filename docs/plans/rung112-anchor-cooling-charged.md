@@ -1544,5 +1544,53 @@ on a gas-table check that cannot return a refusal: 5 on one shaft (an end near 4
 
 **Off is off:** all 558 earlier native replies, 42 slams among them, are byte-identical to the build of the commit before.
 
-**Not built:** an afterburner with cooling in *Fly it*, D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
+**Not built then** (*Controls* since: § 16): an afterburner with cooling in *Fly it*, D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
 turbofan's slam (rung 114). Then the score of what is left of § 4, the spec, and CLAUDE.md's row.
+
+## 16. Part 7 — the *Controls* engine charged (D16's first half, D41; 2026-12-27)
+
+**Code:** `rust/src/charged_rig.rs` (the rig's cooled design run and the instant's own shares), carried by `TwoSpoolEngine.charged`
+through rung 91's two closures (`turbine_cooling.rs`), and the *Controls* view (`sandbox_controls.rs`, the page). **Tests:**
+`rust/tests/rung112_rig.rs` (5), `rust/tests/sandbox_controls_charged.rs` (5), 14 requests appended to the page's check list, 2
+checks in `browser.mjs`.
+
+**What it is.** The *Controls* / *Size the blades* engine's four throats are sized on its cooled 1500 K design (D38). Its HP turbine is
+one stage: a vane row and a blade row, both fed from the HP compressor's exit. **Re-set**, each trial point of the instant's solve finds
+the two shares that hold each row's metal at its limit; **fixed** holds the design's shares. The blades' air is spun up by the shaft (loading and
+pre-swirl are knobs). Where the metal needs no air the uncooled closure answers. Your own two share knobs are ignored while it is charged (D41).
+
+**Scored, bars frozen in § 4, four map shapes (flow/press, press/flow, tilted, flat-lp):**
+
+| claim | bar | measured | verdict |
+|---|---|---|---|
+| P9: peak total share, opening fuel slam, re-set | 7.4–7.6 % moved by −0.2 … +1.0 points, under the caps | 7.57, 7.65, 7.64, 7.47 % | **holds** |
+| P11 (a): the re-set slam's time over the fixed one's, native | ≤ 8× | 5.7, 5.1, 5.2, 4.9× | **holds** |
+
+P11 (a) is one run of this container (43–50 ms against 9 ms); the test's own bar is looser (20×) so that a busy machine does not fail it.
+
+**Measured, the opening slam** (1000 → 1400 K in 0.5 τ, no limiter):
+
+| cooling air | hottest gas | most air, vane + blade | hottest metal over its limit | lowest LP / HP flow coefficient | 95 % of the thrust step | final steady thrust |
+|---|---|---|---|---|---|---|
+| none | 1695 K | — | — | 0.736 / 0.861 | 1.40 τ | 615.1 N |
+| charged, re-set | 1678 K | 7.6 % (4.0 % at the end) | 0 | 0.785 / 0.895 | 1.42 τ | 610.2 N |
+| charged, fixed | 1695 K | 5.7 % | 88 K | 0.736 / 0.862 | 1.40 τ | 587.8 N |
+| rung 91's knobs at that design's 3.55 + 2.12 %, engine not resized | 1708 K | 5.7 % | 86 K | 0.700 / 0.851 | 1.44 τ | 546.3 N |
+
+- **The last two rows are the same air.** On an engine sized for it (fixed), the stall distance is the uncooled engine's; on hardware sized
+  without it (rung 91), both compressors move toward stall and more thrust is lost. Rung 91's "dear in surge margin" is about air
+  ADDED to a finished engine, not about cooling as such.
+- **Re-set repeats § 15's result on this engine:** the metal held, a cooler peak, further from stall. Thrusts are per kg/s of design airflow.
+
+**Trap 1 holds:** the metal cap with re-set air is refused before the model is asked anything (counted: no equilibrium solve). With the air fixed the
+cap works. **The air can stop a run:** poorly cooled 1950 metal, 1000 → 1750 K, needs more than 25 % for the vanes partway; the stop has its own
+words. **Off is off:** 570 of the 571 earlier native replies are byte-identical; the other is the list of default settings, which gained the three new keys.
+
+**Smoke:** 28 settings (every limiter, lever, load, governor and table) × both ways of holding the air run, and stop only where the uncooled run stops too. 720
+random settings: no panic, no point that cannot be re-read, no metal over its limit under re-set. (One run stopped for an unknown cause, as did its uncooled twin.)
+A design needing over half the compressor's air was first worded by that cap; the row's own 25 % cap now speaks first.
+
+**Browser build** (Linux, Node and headless Chrome): all 585 replies within the page's existing bars; the re-set slam took 110 ms in the worker.
+
+**Not built:** *Size the blades* (the rest of D16), *Cool the turbine* (D28, D40), an afterburner with cooling in *Fly it*, D17, and D14's
+switch ON, which waits for them.
