@@ -1587,7 +1587,8 @@ cap works. **The air can stop a run:** poorly cooled 1950 metal, 1000 → 1750 K
 words. **Off is off:** 570 of the 571 earlier native replies are byte-identical; the other is the list of default settings, which gained the three new keys.
 
 **Smoke:** 28 settings (every limiter, lever, load, governor and table) × both ways of holding the air run, and stop only where the uncooled run stops too. 720
-random settings: no panic, no point that cannot be re-read, no metal over its limit under re-set. (One run stopped for an unknown cause, as did its uncooled twin.)
+random settings: no panic, no point that cannot be re-read, no metal over its limit under re-set. (One run stopped for an unknown cause, as did its uncooled twin.) Among those
+random settings 5 stopped too rich where the uncooled twin ran on, some with the air held: the air taken leaves the burner less to burn in.
 A design needing over half the compressor's air was first worded by that cap; the row's own 25 % cap now speaks first.
 
 **Browser build** (Linux, Node and headless Chrome): all 585 replies within the page's existing bars; the re-set slam took 110 ms in the worker.
