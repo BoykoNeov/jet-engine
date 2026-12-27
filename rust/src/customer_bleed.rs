@@ -343,6 +343,7 @@ fn customer_body(
     }
     bump(&STEADY_ACTIVE);
     core.base.refuse_cooling("rung 90's customer-bleed match");
+    core.base.refuse_charged("rung 90's customer-bleed match");
     core.base.refuse_offtake("rung 90's customer-bleed match");
 
     assert!(core.stack_lp.is_none() && core.stack_hp.is_none(),

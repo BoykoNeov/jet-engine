@@ -424,6 +424,9 @@ pub struct TwoSpoolEngine {
     /// unloaded); it lives on the design engine so every sibling keeps it; every solver that
     /// cannot model it REFUSES an active one.
     pub offtake: Option<crate::shaft_offtake::ShaftOfftake>,
+    /// RUNG 112: the engine CHARGED for its cooling air ([`crate::charged_rig`]) — the rule, and the cooled design run every
+    /// core built from this engine cuts its throats to (D38). [`run`](Self::run) never reads it.
+    pub charged: Option<crate::charged_rig::ChargedRig>,
     /// RUNG 102 (Part C): the AFTERBURNER fitted behind the LP turbine. [`run`](Self::run) never reads it (the core is
     /// designed dry); rung 38's core opens its nozzle throat by `1/π_fh` and puts the flame holders in the nozzle's
     /// loss when it is fitted, and lights it at the fit's moment of a march.
@@ -441,7 +444,7 @@ impl TwoSpoolEngine {
     pub fn new(gas: Gas, components: Vec<(&'static str, Component)>, eta_m: f64) -> Self {
         let fs_engine = Engine::new(gas.clone(), Vec::new(), eta_m);
         TwoSpoolEngine { gas, components, eta_m, fs_engine, customer: None, cooling: None,
-                         offtake: None, afterburner: None,
+                         offtake: None, charged: None, afterburner: None,
                          turbine_law: crate::turbine_law::TurbineLaw::default(),
                          hp_vane: crate::hp_vane::HpVane::default(), fan: None }
     }
@@ -862,6 +865,9 @@ pub struct TwoSpoolCore {
     /// [`TwoSpoolEngine::cooling`]. Read by rung 91's bodies alone; every other body refuses an
     /// ACTIVE one ([`refuse_cooling`](Self::refuse_cooling)).
     pub cooling: Option<crate::turbine_cooling::TurbineCooling>,
+    /// RUNG 112: the charge — spin-up and, re-set, the metal's rule. With the shares held they are in `cooling`; re-set,
+    /// `cooling` is empty and each closure carries its own.
+    pub charged: Option<crate::charged_rig::RigCooling>,
     /// RUNG 92's shaft-power offtake, copied off the design engine — see
     /// [`TwoSpoolEngine::offtake`]. Read by rung 92's bodies alone; every other body refuses an
     /// ACTIVE one ([`refuse_offtake`](Self::refuse_offtake)).
@@ -1012,12 +1018,29 @@ impl TwoSpoolCore {
     /// RUNG 91: does this core carry turbine cooling that takes any air? `None` and both shares 0
     /// are INACTIVE — and an inactive one dispatches to the earlier code.
     pub fn cooling_active(&self) -> bool {
-        self.cooling.is_some_and(|c| c.is_active())
+        self.cooling.is_some_and(|c| c.is_active()) || self.re_set().is_some()
+    }
+
+    /// RUNG 112: the charge, where every point works out its own shares.
+    pub fn re_set(&self) -> Option<crate::charged_rig::RigCooling> { self.charged.filter(|c| c.re_set()) }
+
+    /// RUNG 112: what a kilogram of blade air takes from the HP shaft and gives the gas, J/kg — 0 with no charge.
+    pub fn blade_spin_up(&self, nu_hp: f64) -> f64 { self.charged.map_or(0.0, |c| c.spin_up(nu_hp)) }
+
+    /// RUNG 112's refusal, for the STEADY matchers: they hold given shares and no blade speed. (The *Controls* engine finds
+    /// its steady points on its own transient plant.) The uncooled ones assert it, as their other refusals.
+    pub fn refuse_charged(&self, who: &str) { self.try_refuse_charged(who).unwrap_or_else(|e| panic!("{}", e.0)) }
+
+    pub fn try_refuse_charged(&self, who: &str) -> Result<(), Abort> {
+        match self.charged {
+            None => Ok(()),
+            Some(_) => Err(Abort(format!("rung-112: {who} does not work out the charged cooling air."))),
+        }
     }
 
     /// RUNG 91's refusal, for every body that cannot model turbine cooling (rung 90's included).
     pub fn refuse_cooling(&self, who: &str) {
-        assert!(!self.cooling_active(),
+        assert!(!self.cooling.is_some_and(|c| c.is_active()),
                 "rung-91: {who} cannot model turbine cooling (HPC air that rejoins at the \
                  turbines); build the engine's solver through rung 91 (turbine_cooling.rs) or \
                  rung 62's transient machine");
@@ -1210,19 +1233,35 @@ impl TwoSpoolCore {
         let pi_d_max = pi_d_design / ram_recovery(flight_design.m0);
 
         // Run the design cycle ONCE to capture the reference state + the THREE throat areas.
-        let reference = design_engine.run(&flight_design, mdot_design);
+        // RUNG 112 (D38): a charged engine's hardware is cut to its COOLED design — each throat to the gas that reaches it.
+        let rig = design_engine.charged.clone();
+        let reference = match &rig {
+            None => design_engine.run(&flight_design, mdot_design),
+            Some(r) => {
+                assert!(r.flight.t0 == flight_design.t0 && r.flight.p0 == flight_design.p0 && r.flight.m0 == flight_design.m0
+                        && r.mdot == mdot_design, "rung-112: this engine was sized with its cooling at another design point");
+                r.run.clone()
+            }
+        };
         let (s4, s45, s5) = (*reference.station("4"), *reference.station("45"),
                              *reference.station("5"));
         let f_design = s4.far;
         let gas = design_engine.gas;
-        let mdot4_r = mdot_design * (1.0 + f_design);   // total mass through every throat
+        // The gas through each throat: all of it, or (charged) what has joined by then; and its mixture past the mixers.
+        let (mdot4_r, m45, m5, f45) = match &rig {
+            None => {
+                let m = mdot_design * (1.0 + f_design);
+                (m, m, m, f_design)
+            }
+            Some(_) => (s4.mdot, s45.mdot, s5.mdot, s45.far),
+        };
         let a4 = mdot4_r * powp(s4.tt, 0.5) / (s4.pt * choked_mfp(&gas, s4.tt, f_design));
-        let a45 = mdot4_r * powp(s45.tt, 0.5) / (s45.pt * choked_mfp(&gas, s45.tt, f_design));
+        let a45 = m45 * powp(s45.tt, 0.5) / (s45.pt * choked_mfp(&gas, s45.tt, f45));
         let lp_capacity =
-            crate::turbine_law::LpCapacity::capture(&gas, f_design, s4.pt, s45.tt, s45.pt, s5.pt, eta_lpt, a45);
+            crate::turbine_law::LpCapacity::capture(&gas, f45, s4.pt, s45.tt, s45.pt, s5.pt, eta_lpt, a45);
         let hp_cap = crate::hp_vane::HpCapacity::capture(&gas, f_design, s4.tt, s45.pt / s4.pt, eta_hpt, a4, hp_vane);
         let (tt9_r, pt9_r) = (s5.tt, pi_n * s5.pt);     // Tt9 = Tt5; pt9 = pi_n * pt5
-        let a8 = mdot4_r * powp(tt9_r, 0.5) / (pt9_r * choked_mfp(&gas, tt9_r, f_design));
+        let a8 = m5 * powp(tt9_r, 0.5) / (pt9_r * choked_mfp(&gas, tt9_r, f45));
         // RUNG 110: the fan nozzle, sized from the design run's bypass flow at its actual exit; and the core nozzle,
         // when UNCHOKED at design (a turbofan's often is), sized at its actual exit too (the free LP root's own flux,
         // rung 97) — the choked formula above would size a throat that passes the design flow only when sonic, so the
@@ -1237,7 +1276,7 @@ impl TwoSpoolCore {
         });
         let design_choked = !(reference.p9 <= flight_design.p0 + 1e-6);
         let a8 = if !design_choked {
-            mdot4_r / (reference.p9 / (gas.r_t_at(f_design) * reference.t9) * reference.v9)
+            m5 / (reference.p9 / (gas.r_t_at(f45) * reference.t9) * reference.v9)
         } else {
             a8
         };
@@ -1258,6 +1297,7 @@ impl TwoSpoolCore {
             tau_calls: std::cell::Cell::new(0),
             customer,
             cooling,
+            charged: rig.as_ref().map(|r| r.cooling),
             offtake,
             lp_pinned: std::cell::Cell::new(false),
             afterburner,
@@ -1272,8 +1312,10 @@ impl TwoSpoolCore {
             dispatching: std::cell::Cell::new(false),
             pin_past_choke: std::cell::Cell::new(false),
             turbine_law: std::cell::Cell::new(turbine_law),
-            law_shortcut: std::cell::Cell::new(true),
-            pin_root_is_design: design_choked,
+            // RUNG 112: with coolant between the throats rungs 104/105's shortcuts do not hold, nor for the uncooled gas on
+            // throats cut for a cooled one.
+            law_shortcut: std::cell::Cell::new(rig.is_none()),
+            pin_root_is_design: design_choked && rig.is_none(),
             lp_capacity,
             hp_cap: std::cell::Cell::new(hp_cap),
             hp_flight: std::cell::Cell::new([f64::NAN; 3]),
@@ -1567,6 +1609,7 @@ impl TwoSpoolCore {
         self.refuse_customer("rung 38's two-spool matcher");
         self.refuse_fan("rung 38's two-spool matcher");
         self.refuse_cooling("rung 38's two-spool matcher");
+        self.refuse_charged("rung 38's two-spool matcher");
         self.refuse_offtake("rung 38's two-spool matcher");
         let pi_d = self.pi_d_max * ram_recovery(flight.m0);
         let (state0, _v0) = self.freestream_for(flight);
@@ -2092,7 +2135,9 @@ impl TwoSpoolMapCore {
             None => (f64::NAN, f64::NAN),
         };
         TwoSpoolMapCore {
-            tt2_d: s2.tt, tt25_d: s25.tt, tt4_d: s4.tt, tt45_d: s45.tt, mcorr_fan_d, tau_fan_d,
+            // RUNG 112: the HP rotor's design speed is corrected by the gas it was designed in: past the vane's air.
+            tt2_d: s2.tt, tt25_d: s25.tt,
+            tt4_d: base.charged.map_or(s4.tt, |_| base.reference.station("41").tt), tt45_d: s45.tt, mcorr_fan_d, tau_fan_d,
             mcorr_lp_d: mdot_design * powp(s2.tt, 0.5) / s2.pt,
             mcorr_hp_d: mdot_design * powp(s25.tt, 0.5) / s25.pt,
             tau_lpc_d: s25.tt / s2.tt,
@@ -2490,6 +2535,7 @@ fn r39_body(
 ) -> Result<TwoSpoolMapResult, Abort> {
     core.base.refuse_customer("rung 39's map matcher");
     core.base.refuse_cooling("rung 39's map matcher");
+    core.base.refuse_charged("rung 39's map matcher");
     core.base.refuse_offtake("rung 39's map matcher");
     // RUNG 111: a turbofan flies on its fan's chart (`try_fan_chart`); on a flat one it is rung 110's textbook engine.
     let b = &core.base;

@@ -552,6 +552,25 @@ footer h2.sec { margin: 8px 0 4px; }
         away from it below about 900 K, so on this slam the LP bleed valve has to open wider to hold the same margin, and a
         fixed amount costs it more than the same share (rung 90). This air costs more thrust and fuel than the LP bleed's:
         the HP compressor has already worked on it.</p>
+      <div class="knob"><label for="ctl-cooling">Charge the engine for its turbine's cooling air <small>rung 112</small></label>
+        <select id="ctl-cooling" style="grid-column: 1 / -1">
+          <option value="off">Off: your own two shares below</option>
+          <option value="reset">On, the air re-set at every moment</option>
+          <option value="fixed">On, the air fixed at the design's</option>
+        </select></div>
+      <div id="ctl-charge-box" hidden>
+        <div class="knob"><label for="ctl-cool_loading">HP turbine stage loading <small>work per blade speed squared</small></label><input type="number" id="ctl-cool_loading" step="0.1">
+          <input type="range" id="ctl-cool_loading-r" min="1" max="4" step="0.1" aria-label="HP turbine stage loading slider">
+          <div class="derived">Sets how fast the blades move: a lower loading means faster blades, which feel cooler gas but spend more
+            work spinning up their own cooling air.</div></div>
+        <div class="knob"><label for="ctl-cool_pre_swirl">Pre-swirl of the blades' air <small>0 none, 1 full blade speed</small></label><input type="number" id="ctl-cool_pre_swirl" step="0.05">
+          <input type="range" id="ctl-cool_pre_swirl-r" min="0" max="1" step="0.05" aria-label="Pre-swirl slider">
+          <div class="derived">Air already turning with the rotor costs the shaft less to spin up.</div></div>
+        <p class="note">The engine is sized with its cooling air in it. <b>Re-set</b> gives the vanes and the blades, at every moment, the air that
+          holds their metal at its limit; <b>fixed</b> keeps the design's air, so the slam's hot peak overheats the metal. The
+          material and the cooling technology are the turbine metal's knobs below. Only the HP turbine is cooled here. The metal is read as if it followed the
+          gas at once.</p></div>
+      <p class="note" id="ctl-share-note" hidden>The metal sets these two while the cooling air is charged; turn charging off to set your own.</p>
       <div class="knob"><label for="ctl-cool_vane">Turbine cooling, vane air <small>share of the HP compressor's air</small></label><input type="number" id="ctl-cool_vane" step="0.01">
         <input type="range" id="ctl-cool_vane-r" min="0" max="0.2" step="0.01" aria-label="Vane cooling share slider">
         <div class="derived">Rejoins the gas just before the HP turbine's rotor, so it still does work there.</div></div>
@@ -583,9 +602,11 @@ footer h2.sec { margin: 8px 0 4px; }
         <p class="note" id="ctl-cap-note">With the throttle holding thrust or HP speed, the burner stops where either metal
           reaches its limit, and the end falls short of what it holds; the table says by how much. It needs turbine cooling:
           uncooled, the metal allows only about 990 K.</p>
+        <p class="note" id="ctl-cap-reset" hidden>Re-set cooling air holds the metal at its limit at every moment, so the metal cannot be
+          what stops the burner. Fix the cooling air at the design's to use this.</p>
         <p class="note">Reads the vane and blade metal temperatures at every point of the run, from the turbine inlet
           temperature, the compressor's exit temperature (the cooling air) and the cooling shares above, with the NASA
-          correlation the project uses for the <b>Cooling</b> view (Gauntner 1980). It changes nothing in the
+          correlation the project uses for the <b>Cooling</b> view (Gauntner 1980). With the cooling air not charged it changes nothing in the
           run. Without cooling the metal is over its limit at every throttle here. Watch the peak: the slam's temperature
           overshoot reaches the metal while the cooling air, from a compressor that has not yet sped up, is still cooler
           than it will be. The metal is read as if it followed the gas instantly: a real blade lags, so the peak is an
@@ -1189,6 +1210,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <button type="button" id="ctlq-thrust" aria-pressed="false">Thrust</button>
         <button type="button" id="ctlq-lever" aria-pressed="false">Lever setting</button>
         <button type="button" id="ctlq-metal" aria-pressed="false">Turbine metal</button>
+        <button type="button" id="ctlq-air" aria-pressed="false">Cooling air</button>
         <button type="button" id="ctlq-ab" aria-pressed="false">Afterburner</button></div>
       <svg id="ctl-chart" viewBox="0 0 640 360" role="img" aria-label="The chosen quantity against time during the throttle move, with which fuel control holds the fuel"></svg>
       <div class="legend"><span id="ctl-legend"></span><span id="ctl-pin-legend" hidden><span class="sw pin"></span>pinned run</span>
@@ -1624,7 +1646,9 @@ footer h2.sec { margin: 8px 0 4px; }
   component's efficiency does not fall in thin air, as a real one's does. At low throttles in dense or warm air, or
   flying slowly, the nozzle unchokes: it then passes less gas at a given pressure, and the low-pressure turbine expands
   only as far as still leaves the nozzle enough pressure to push the gas out (rung 97; both turbines' inlet guide vanes
-  stay choked, as modelled throughout). Those stretches are drawn thin and dashed.</p>
+  stay choked, as modelled throughout). Those stretches are drawn thin and dashed. The engine can also be charged for its HP
+  turbine's cooling air (rung 112, off here by default): it is then sized with that air in it, and the metal's limit decides how much it takes, at
+  every moment or once at the design point.</p>
   <p data-views="burner"><b>Burner.</b> The project's rungs 7–24, beside the cycle: they never change a cycle number. They read four numbers off
   the <b>Design</b> engine run on the equilibrium gas (compressor exit temperature, turbine inlet temperature, fuel-air ratio,
   burner pressure) and do their own chemistry: an equilibrium flame in the front zone, the extended Zeldovich reactions for
@@ -1838,6 +1862,7 @@ const CTL_NUM = { "ctl-rho": "rho", "ctl-from": "from", "ctl-to": "to", "ctl-ram
                   "ctl-valve_tau": "valve_tau", "ctl-valve_tau_close": "valve_tau_close",
                   "ctl-customer_share": "customer_share", "ctl-customer_amount": "customer_amount",
                   "ctl-cool_vane": "cool_vane", "ctl-cool_blade": "cool_blade",
+                  "ctl-cool_loading": "cool_loading", "ctl-cool_pre_swirl": "cool_pre_swirl",
                   "ctl-generator_power": "generator_power", "ctl-generator_share": "generator_share",
                   "ctl-metal_year": "metal_year", "ctl-gov_tau": "gov_tau", "ctl-gov_gain": "gov_gain",
                   "ctl-exhaust_tau": "exhaust_tau", "ctl-gov_lag_att": "gov_lag_att",
@@ -1859,6 +1884,8 @@ const speedFor = sp => !sp ? "" : sp.corr === "none" ? "not corrected for flight
   : sp.slices.length === 1 ? `for flight speed: the Mach ${sp.slices[0]} table`
   : `for flight speed: the Mach ${sp.slices[0]} and ${sp.slices[1]} tables blended (${fmt(sp.weight * 100, 3)} % of the way)${sp.extended
       ? ", the line carried past the grid" : ""}`;
+// Rung 112: the Controls engine pays for its turbine's cooling air -- its metal is then always read.
+const cooledC = () => C && (C.cooling || "off") !== "off", metalC = () => C.metal_on === 1 || cooledC();
 const CTL_VIEW = ["ctl-set", "ctl-sw-set", "ctl-lever-set", "ctl-out", "ctl-card"];
 // Cool the turbine (rung 93, turbojet::sandbox_cooling): CL holds the view's knobs. The knob form runs first, then
 // the sweep streams one burner temperature at a time, both on the view's OWN worker, killed when a knob moves.
@@ -2103,7 +2130,14 @@ function showSettings() {
     for (const m of ["off", "share", "amount"]) press("ctl-cust-" + m, C.customer === m);
     $("ctl-cshare-box").hidden = C.customer !== "share"; $("ctl-camount-box").hidden = C.customer !== "amount";
     $("ctl-cust-note").hidden = C.customer === "off";
-    $("ctl-cool-note").hidden = !(C.cool_vane > 0 || C.cool_blade > 0);
+    // Rung 112: charged, the metal sets the shares (yours are ignored, D41); re-set, the metal cannot stop the burner.
+    const paid = cooledC(), reset = C.cooling === "reset";
+    $("ctl-cooling").value = C.cooling || "off"; $("ctl-charge-box").hidden = $("ctl-share-note").hidden = !paid;
+    for (const id of ["ctl-cool_vane", "ctl-cool_blade"]) $(id).disabled = $(id + "-r").disabled = paid;
+    $("ctl-hold_cap").disabled = reset; $("ctl-cap-reset").hidden = !reset;
+    $("ctl-metal_on").disabled = paid; if (paid) $("ctl-metal_on").checked = true;
+    $("ctlq-air").hidden = !paid;
+    $("ctl-cool-note").hidden = paid || !(C.cool_vane > 0 || C.cool_blade > 0);
     for (const m of ["off", "hp", "lp"]) press("ctl-gen-" + m, C.generator === m);
     for (const m of ["power", "share"]) press("ctl-genby-" + m, C.generator_by === m);
     $("ctl-gen-box").hidden = C.generator === "off"; $("ctl-gen-note").hidden = C.generator === "off";
@@ -2121,7 +2155,7 @@ function showSettings() {
     for (const q of Object.keys(CTL_Q)) $("ctlq-" + q).setAttribute("aria-pressed", String(ctlQ === q));
     $("ctlq-lever").hidden = C.lever === "none";
     for (const t of TECH) press("ctl-mtech-" + t, C.metal_tech === t);
-    $("ctl-metal-box").hidden = C.metal_on !== 1; $("ctlq-metal").hidden = C.metal_on !== 1;
+    $("ctl-metal-box").hidden = $("ctlq-metal").hidden = !metalC();
     // Rung 102: the afterburner's knobs, the light-off within the run, its chart only when it lights.
     $("ctl-ab").value = C.ab; $("ctl-ab-box").hidden = C.ab === "none"; $("ctl-ab-lit-box").hidden = C.ab !== "lit";
     $("ctl-light_at-r").max = String(Math.max(0, +(C.ramp + C.settle - CTL_DS).toFixed(2)));
@@ -2914,6 +2948,10 @@ const CTL_Q = {
                                          : [[r.v, "rline", "stator closing (0 = design setting)"]]), steady: r => [] },
   metal: { label: "turbine metal temperature, K", lines: r => [[r.metal_vane, "rline", "vane metal"], [r.metal_blade, "fsched", "blade metal"]],
            steady: r => [r.start.metal_vane, r.end.metal_vane, r.start.metal_blade, r.end.metal_blade].filter(v => v !== null) },
+  // Rung 112: the air the metal takes, with the cooling air charged only.
+  air: { label: "cooling air, % of the HP compressor's air",
+         lines: r => (r.cooling ? [[pct(r.cooling.vane), "rline", "vane air"], [pct(r.cooling.blade), "fsched", "blade air"]] : [[null]]),
+         steady: r => [r.start.cool_vane, r.end.cool_vane, r.start.cool_blade, r.end.cool_blade].map(v => v * 100) },
   // Rung 102: the afterburner's exit temperature once it lights (blank before).
   ab: { label: "afterburner exit temperature, K", lines: r => [[r.Tt7, "rline", "afterburner exit"]], steady: r => [] },
 };
@@ -2922,7 +2960,8 @@ function drawCtl() {
   const svg = $("ctl-chart");
   if (!crun || !C) { svg.innerHTML = ""; ctlTable(); return; }
   if (ctlQ === "lever" && C.lever === "none") ctlQ = "Tt4";
-  if (ctlQ === "metal" && (!C.metal_on || !crun.metal_limit)) ctlQ = "Tt4";
+  if (ctlQ === "metal" && (!metalC() || !crun.metal_limit)) ctlQ = "Tt4";
+  if (ctlQ === "air" && !(cooledC() && crun.cooling)) ctlQ = "Tt4";
   if (ctlQ === "ab" && (C.ab !== "lit" || !crun.Tt7)) ctlQ = "Tt4";
   const q = CTL_Q[ctlQ], r = crun, p = cpinned;
   const lines = q.lines(r);
@@ -3104,8 +3143,15 @@ const CTL_ROWS = [
   ["Air the aircraft takes, start / end (% of the HP compressor's air)", r => r.controls.customer === "off" ? "none"
     : `${fmt(r.start.customer_share * 100, 3)} / ${fmt(r.end.customer_share * 100, 3)}`],
   ["Turbine cooling air, vane / blade (% of the HP compressor's air)",
-    r => r.controls.cool_vane > 0 || r.controls.cool_blade > 0
+    r => r.cooling
+      ? `${fmt(Math.max(...r.cooling.vane) * 100, 3)} / ${fmt(Math.max(...r.cooling.blade) * 100, 3)} at most, ${
+          fmt(r.end.cool_vane * 100, 3)} / ${fmt(r.end.cool_blade * 100, 3)} at the final throttle (charged, ${
+          r.cooling.shares === "reset" ? "re-set" : "fixed at the design's"})`
+      : r.controls.cool_vane > 0 || r.controls.cool_blade > 0
       ? `${fmt(r.controls.cool_vane * 100, 3)} / ${fmt(r.controls.cool_blade * 100, 3)}` : "none"],
+  ["Cooling air at the design point, vane / blade (% of the HP compressor's air)", r => r.cooling
+    ? `${fmt(r.cooling.design_vane * 100, 3)} / ${fmt(r.cooling.design_blade * 100, 3)}, with the blades moving at ${fmt(r.cooling.blade_speed, 3)} m/s`
+    : "not charged"],
   ["Generator load, start / end (% of its turbine's work)", r => r.controls.generator === "off" ? "none"
     : `${fmt((r.controls.generator === "hp" ? r.start.generator_share_hp : r.start.generator_share_lp) * 100, 3)} / ${
         fmt((r.controls.generator === "hp" ? r.end.generator_share_hp : r.end.generator_share_lp) * 100, 3)} (${r.controls.generator.toUpperCase()} shaft)`],
@@ -4311,6 +4357,11 @@ function wire() {
     showSettings(); scheduleCtl();
   });
   hpWire("ctl", () => C, () => scheduleCtl());
+  $("ctl-cooling").addEventListener("change", () => {      // rung 112
+    C.cooling = $("ctl-cooling").value;
+    if (C.cooling === "reset") C.hold_cap = 0;             // re-set air holds the metal: it cannot stop the burner
+    showSettings(); scheduleCtl();
+  });
   for (const [id, k] of [["ctl-shape", "shape"], ["ctl-lever", "lever"], ["ctl-ab", "ab"], ["ctl-turbine", "turbine"]]) {
     $(id).addEventListener("change", () => { C[k] = $(id).value; showSettings(); scheduleCtl(); });
   }

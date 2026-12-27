@@ -329,6 +329,7 @@ fn bleed_body(
 
     core.base.refuse_customer("rung 42's interstage-bleed matcher");
     core.base.refuse_cooling("rung 42's interstage-bleed matcher");
+    core.base.refuse_charged("rung 42's interstage-bleed matcher");
     core.base.refuse_offtake("rung 42's interstage-bleed matcher");
     let b = core.bleed;
     let base = &core.base;

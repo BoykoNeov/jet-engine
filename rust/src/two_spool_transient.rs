@@ -1338,7 +1338,7 @@ impl TwoSpoolTransientCore {
         // RUNG 92: a shaft load gets rung 92's table, which carries both of those too.
         let steady = if design_engine.offtake.is_some() {
             &crate::shaft_offtake::R92
-        } else if design_engine.cooling.is_some() {
+        } else if design_engine.cooling.is_some() || design_engine.charged.is_some() {
             &crate::turbine_cooling::R91
         } else if design_engine.customer.is_some() {
             &crate::customer_bleed::R90

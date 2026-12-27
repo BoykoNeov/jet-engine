@@ -44,6 +44,7 @@
 
 use std::cell::Cell;
 
+use crate::charged_rig::Trial;
 use crate::components::{try_choked_mfp, ram_recovery, Burner, Compressor, Inlet, Nozzle, Turbine};
 use crate::customer_bleed::{hp_eta_loop_customer, lp_eta_loop_customer, CustomerBleed};
 use crate::engine::{FlightCondition, Performance};
@@ -194,24 +195,35 @@ pub struct CooledHpt {
     pub a4: f64,
 }
 
+/// The air at each mixer, K: compressor-exit air at both; RUNG 112: the blade's also carries its spin-up when charged.
+#[derive(Clone, Copy, Debug)]
+pub struct Coolant { pub vane: f64, pub blade: f64 }
+
+impl Coolant {
+    pub fn plain(tt3: f64) -> Self { Coolant { vane: tt3, blade: tt3 } }
+    fn of(t: &TwoSpoolTransientCore, gas: &Gas, tt3: f64, nu_hp: f64) -> Self {
+        Coolant { vane: tt3, blade: crate::charged_rig::blade_air(gas, tt3, t.inner.base.blade_spin_up(nu_hp)) }
+    }
+}
+
 /// Bisect `π_HPT` so the A45 throat passes the burner gas AND both coolants:
 /// `π √(Tt4/Tt45) = A4·MFP(Tt4)/(A45·MFP(Tt45)) · (G+ε)/G`. Per unit HPC air: `burner` the burner's
 /// share, `G = burner(1+f)`. The rotor's efficiency `eta` is given (the map reads it at `Tt41`).
 #[allow(clippy::too_many_arguments)]
 pub fn try_solve_cooled_hpt(
-    base: &TwoSpoolCore, gas: &Gas, tt4: f64, f: f64, burner: f64, e1: f64, e2: f64, tt3: f64,
+    base: &TwoSpoolCore, gas: &Gas, tt4: f64, f: f64, burner: f64, e1: f64, e2: f64, tc: Coolant,
     eta: f64,
 ) -> Result<CooledHpt, Abort> {
     let g = burner * (1.0 + f);
     let fuel = burner * f;
     let f41 = fuel / (burner + e1);
     let f45 = fuel / (burner + e1 + e2);
-    let tt41 = mixed_tt(gas, g, tt4, f, e1, tt3, f41);
+    let tt41 = mixed_tt(gas, g, tt4, f, e1, tc.vane, f41);
     let mfp4 = try_choked_mfp(gas, tt4, f)?;
     let rhs0 = base.a4 * mfp4 * (g + e1 + e2) / (base.a45_pin() * g);
     let at = |pi: f64| -> Result<(f64, f64, f64, f64), Abort> {
         let (tau, tt44) = base.try_tau_of(gas, tt41, f41, pi, eta)?;
-        let tt45 = mixed_tt(gas, g + e1, tt44, f41, e2, tt3, f45);
+        let tt45 = mixed_tt(gas, g + e1, tt44, f41, e2, tc.blade, f45);
         let mfp45 = try_choked_mfp(gas, tt45, f45)?;
         Ok((pi * powp(tt4 / tt45, 0.5) - rhs0 / mfp45, tau, tt44, tt45))
     };
@@ -245,7 +257,7 @@ pub fn try_solve_cooled_hpt(
 /// cooled residual with `A45·MFP(Tt45)` replaced by the law's `W45` at the LP turbine's own `x`.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn try_cooled_pair(
-    base: &TwoSpoolCore, gas: &Gas, tt4: f64, f: f64, burner: f64, e1: f64, e2: f64, tt3: f64, eta: f64,
+    base: &TwoSpoolCore, gas: &Gas, tt4: f64, f: f64, burner: f64, e1: f64, e2: f64, tc: Coolant, eta: f64,
     lp: impl Fn(f64, f64, f64) -> Result<((f64, f64, f64), f64), Abort>,
 ) -> Result<(CooledHpt, (f64, f64, f64)), Abort> {
     // RUNG 105: the HP vane's law needs the joint search (the coolants' share moves with the fuel, so even on the perfect
@@ -253,7 +265,7 @@ pub fn try_cooled_pair(
     let hp_cap = base.hp_cap.get();
     let hp_pin = hp_cap.law == crate::hp_vane::HpVane::Pin;
     if base.turbine_law.get() == crate::turbine_law::TurbineLaw::Pin && hp_pin {
-        let hpt = try_solve_cooled_hpt(base, gas, tt4, f, burner, e1, e2, tt3, eta)?;
+        let hpt = try_solve_cooled_hpt(base, gas, tt4, f, burner, e1, e2, tc, eta)?;
         let (l, _) = lp(hpt.tt45, hpt.f45, hpt.pi_hpt)?;
         return Ok((hpt, l));
     }
@@ -263,7 +275,7 @@ pub fn try_cooled_pair(
     // rung 104's shortcut holds and the HP turbine is at its design efficiency.
     let hp_same = hp_pin || (e1 == 0.0 && e2 == 0.0 && eta == hp_cap.eta);
     if hp_same && base.law_shortcut.get() && gas.hot_is_cpg() && !base.lit_held() {
-        let hpt = try_solve_cooled_hpt(base, gas, tt4, f, burner, e1, e2, tt3, eta)?;
+        let hpt = try_solve_cooled_hpt(base, gas, tt4, f, burner, e1, e2, tc, eta)?;
         if let Ok((l, eta_l)) = lp(hpt.tt45, hpt.f45, hpt.pi_hpt) {
             if base.law_is_pin(gas, eta_l) {
                 let c = base.try_solve_choked_turbine(gas, hpt.tt45, hpt.f45, base.a45_pin(), base.a8, base.pi_n, eta_l)?;
@@ -277,7 +289,7 @@ pub fn try_cooled_pair(
     let fuel = burner * f;
     let f41 = fuel / (burner + e1);
     let f45 = fuel / (burner + e1 + e2);
-    let tt41 = mixed_tt(gas, g, tt4, f, e1, tt3, f41);
+    let tt41 = mixed_tt(gas, g, tt4, f, e1, tc.vane, f41);
     let mfp4 = try_choked_mfp(gas, tt4, f)?;
     // `W45 = k·√(Tt45/Tt4)/π` — the A4 flow plus both coolants through the law's vane; the uncooled pair's form. RUNG 105:
     // the A4 flow is the HP vane's law at the rotor's expansion (the vane air mixes in after the vane's throat).
@@ -289,7 +301,7 @@ pub fn try_cooled_pair(
     };
     let tt45_at = |pi: f64| -> Result<(f64, f64, f64), Abort> {
         let (tau, tt44) = base.try_tau_of(gas, tt41, f41, pi, eta)?;
-        Ok((tau, tt44, mixed_tt(gas, g + e1, tt44, f41, e2, tt3, f45)))
+        Ok((tau, tt44, mixed_tt(gas, g + e1, tt44, f41, e2, tc.blade, f45)))
     };
     let pi_hpt = base.try_joint_hp(gas, k, tt4, |pi| {
         let (_, _, tt45) = tt45_at(pi)?;
@@ -309,7 +321,7 @@ pub fn try_cooled_pair(
 /// [`TwoSpoolCore::try_hp_from_flow`]: crate::two_spool::TwoSpoolCore::try_hp_from_flow
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn try_cooled_pair_flow(
-    base: &TwoSpoolCore, gas: &Gas, tt4: f64, f: f64, burner: f64, e1: f64, e2: f64, tt3: f64, eta: f64, pt4: f64,
+    base: &TwoSpoolCore, gas: &Gas, tt4: f64, f: f64, burner: f64, e1: f64, e2: f64, tc: Coolant, eta: f64, pt4: f64,
     m_lp: f64, lp: impl Fn(f64, f64, f64) -> Result<((f64, f64, f64), f64), Abort>,
 ) -> Result<(CooledHpt, (f64, f64, f64)), Abort> {
     let hp_cap = base.hp_cap.get();
@@ -317,16 +329,16 @@ pub fn try_cooled_pair_flow(
         || (e1 == 0.0 && e2 == 0.0 && eta == hp_cap.eta && base.law_shortcut.get() && gas.hot_is_cpg()
             && !base.lit_held());
     if pin_same {
-        return try_cooled_pair(base, gas, tt4, f, burner, e1, e2, tt3, eta, lp);
+        return try_cooled_pair(base, gas, tt4, f, burner, e1, e2, tc, eta, lp);
     }
     let g = burner * (1.0 + f);
     let fuel = burner * f;
     let f41 = fuel / (burner + e1);
     let f45 = fuel / (burner + e1 + e2);
-    let tt41 = mixed_tt(gas, g, tt4, f, e1, tt3, f41);
+    let tt41 = mixed_tt(gas, g, tt4, f, e1, tc.vane, f41);
     let tt45_at = |pi: f64| -> Result<(f64, f64, f64), Abort> {
         let (tau, tt44) = base.try_tau_of(gas, tt41, f41, pi, eta)?;
-        Ok((tau, tt44, mixed_tt(gas, g + e1, tt44, f41, e2, tt3, f45)))
+        Ok((tau, tt44, mixed_tt(gas, g + e1, tt44, f41, e2, tc.blade, f45)))
     };
     let pi_hpt = base.try_hp_from_flow(gas, pt4, m_lp, |pi| {
         let (_, _, tt45) = tt45_at(pi)?;
@@ -359,6 +371,7 @@ fn cooled_a4_trial(
     let fuel = burner * f;
     let f41 = fuel / (burner + e1);
     let f45 = fuel / (burner + e1 + e2);
+    let air = Coolant::of(t, wg, tt3, nu_hp).blade;
     let tt41 = mixed_tt(wg, g, tt4, f, e1, tt3, f41);
     let eta_hpt = core.map_hp().eta_t_at(base.eta_hpt, nu_hp * powp(core.tt4_d / tt41, 0.5));
     let lp_eta = |tt45: f64| core.map_lp().eta_t_at(base.eta_lpt, nu_lp * powp(core.tt45_d / tt45, 0.5));
@@ -366,7 +379,7 @@ fn cooled_a4_trial(
         let _warm = crate::two_spool::HpWarm::on(base);
         base.try_hp_from_flow(wg, pt4, (g + e1 + e2) * mdot_hpc, |pi| {
             let (_, tt44) = base.try_tau_of(wg, tt41, f41, pi, eta_hpt)?;
-            let tt45 = mixed_tt(wg, g + e1, tt44, f41, e2, tt3, f45);
+            let tt45 = mixed_tt(wg, g + e1, tt44, f41, e2, air, f45);
             let e = lp_eta(tt45);
             Ok((tt45, crate::unchoked_lp::try_lp_turbine(base, wg, tt45, f45, e, pi * pt4, p0).map(|(x, _, _)| (x, e)), f45))
         })?
@@ -447,7 +460,7 @@ pub fn try_cascade_cooled(
     let (mut eta_hpt, mut eta_lpt, mut tt3) = (base.eta_hpt, base.eta_lpt, tt3_seed);
     for _ in 0..TwoSpoolCore::MAX {
         let (hpt, (pi_lpt, tau_lpt, tt5)) = try_cooled_pair(
-            base, wgas, tt4, f, burner, e1, e2, tt3, eta_hpt,
+            base, wgas, tt4, f, burner, e1, e2, Coolant::plain(tt3), eta_hpt,
             |tt45, f45, pi_hpt| Ok((crate::steady_unchoked::try_lp_steady(base, wgas, tt45, f45, eta_lpt, pi_hpt)?,
                                     eta_lpt)))?;
         // RUNG 105: the vane's law reaches (†)/(‡) as the A4 flow per pinned area (`MFP*` itself on the pin).
@@ -581,6 +594,7 @@ fn cooled_body(
         let r = crate::customer_bleed::try_match_customer(core, flight, tt4)?;
         return Ok(CooledResult { base: r.base, booking: None });
     }
+    core.base.try_refuse_charged("rung 91's steady match")?;
     bump(&STEADY_ACTIVE);
     assert!(core.stack_lp.is_none() && core.stack_hp.is_none(),
             "rung-91's steady body lumps both compressors; rung 55's stage stacks are out of scope");
@@ -753,8 +767,10 @@ impl TurbineCoolingMatcher {
 // TRANSIENT — rung 62's four cells (as rung 90 carried them) with the cooling
 // =========================================================================================
 
-fn cooling_of(t: &TwoSpoolTransientCore) -> TurbineCooling {
-    t.inner.base.cooling.expect("rung-91 transient body reached with no turbine cooling")
+/// The shares the engine carries — `None` where RUNG 112's charge re-sets them at every point.
+fn cooling_of(t: &TwoSpoolTransientCore) -> Option<TurbineCooling> {
+    let b = &t.inner.base;
+    if b.re_set().is_some() { None } else { Some(b.cooling.expect("rung-91 transient body reached with no turbine cooling")) }
 }
 
 fn customer_of(t: &TwoSpoolTransientCore) -> Option<CustomerBleed> {
@@ -770,8 +786,8 @@ pub fn r91_try_close(
     bump(&CLOSE_R91);
     let b = t.b_of(nu_lp, Some(tt2));
     t.arm(nu_lp, nu_hp, tt2);
-    let cool = cooling_of(t);
-    let eps = cool.total();
+    let held = cooling_of(t);
+    let re_set = t.inner.base.re_set();
     let cb = customer_of(t);
     let c = &t.inner;
     // RUNG 105: the flight's p0 at the ENTRY, before the scan below can skip a refusing trial and re-word it.
@@ -805,6 +821,13 @@ pub fn r91_try_close(
         let f = c.base.try_solve_f(tt3, pt4, tt4)?;
         let wgas = c.base.try_working_gas(f, tt4, pt4)?;
         let wg = wgas.as_ref().unwrap_or(gas);
+        // RUNG 112: re-set, the air this trial's own temperatures ask for.
+        let cool = match (held, &re_set) {
+            (Some(cool), _) => cool,
+            (None, r) => Trial { gas: wg, limit: r.expect("no shares held").rule.limit, tt3,
+                                 customer: customer_raw(cb, mdot_hpc, mdot_d) }.at(tt4, f)?,
+        };
+        let eps = cool.total();
         // RUNG 105: under the HP vane's law the vane's flow needs the cooled pair, whose burner share follows the flow.
         let a4 = cooled_a4_trial(t, wg, tt4, f, pt4, tt3, nu_lp, nu_hp, cool,
                                  1.0 - customer_raw(cb, mdot_hpc, mdot_d) - eps, mdot_hpc, p0)?;
@@ -866,7 +889,16 @@ pub fn r91_try_close(
     };
     let out = ev(root)?;
     let hpc = (1.0 - b) * out.mdot_face.expect("set above");
-    check_root(out.customer.expect("set above"), eps, hpc)?;
+    let cool = out.cooling.expect("set above");
+    if re_set.is_some() {
+        // RUNG 112: no row takes air here, so this is an uncooled point: the uncooled bodies' own.
+        crate::charged_rig::count(cool.is_active());
+        if !cool.is_active() {
+            return crate::bleed_transient::close_uncooled(t, nu_lp, nu_hp, tt4, tt2, pt2);
+        }
+        crate::charged_rig::check_root(cool, tt4)?;
+    }
+    check_root(out.customer.expect("set above"), cool.total(), hpc)?;
     Ok(out)
 }
 
@@ -879,8 +911,8 @@ pub fn r91_try_close_fuel(
     bump(&CLOSE_FUEL_R91);
     let b = ft.inner.b_of(nu_lp, Some(tt2));
     ft.inner.arm(nu_lp, nu_hp, tt2);
-    let cool = cooling_of(&ft.inner);
-    let eps = cool.total();
+    let held = cooling_of(&ft.inner);
+    let re_set = ft.inner.inner.base.re_set();
     let cb = customer_of(&ft.inner);
     let c = &ft.inner.inner;
     // RUNG 105: the flight's p0 at the ENTRY, before the scan below can skip a refusing trial and re-word it.
@@ -913,6 +945,13 @@ pub fn r91_try_close_fuel(
 
         // THE CUSTOMER AND COOLING AIR LEAVE BEFORE THE BURNER.
         let share = customer_raw(cb, mdot_hpc, mdot_d);
+        // RUNG 112: re-set, the fuel, the burner's air and the metal's needs settle together.
+        let cool = match (held, &re_set) {
+            (Some(cool), _) => cool,
+            (None, r) => Trial { gas, limit: r.expect("no shares held").rule.limit, tt3, customer: share }
+                .on_fuel(mdot_fuel / mdot_hpc, |f| ft.try_tt4_from_f(tt3, f))?,
+        };
+        let eps = cool.total();
         let burner_trial = (1.0 - share - eps) * mdot_hpc;
         if !(burner_trial > 0.0) {
             return Err(Abort(format!(
@@ -940,8 +979,8 @@ pub fn r91_try_close_fuel(
         })
     };
 
-    let g = |m: f64| -> Result<f64, Abort> {
-        let r = m - ev(m)?.base.m_imp;
+    let miss = |m: f64, s: &FuelCloseState| -> Result<f64, Abort> {
+        let r = m - s.base.m_imp;
         if r.is_nan() {
             return Err(Abort(format!(
                 "off-map compressor trial at m_lp={m:.4}: the loading law has gone non-physical \
@@ -949,19 +988,31 @@ pub fn r91_try_close_fuel(
         }
         Ok(r)
     };
+    let g = |m: f64| miss(m, &ev(m)?);
 
+    // RUNG 112: re-set, the shares at a wall are not known before the trial, so the march starts from the walls of the
+    // uncooled burner — the outermost — and skips a trial whose own mixture is past one.
+    let (f_rich, f_lean) = (FuelTransientCore::F_CAP, c.base.lean_wall.get().unwrap_or(FuelTransientCore::F_FLOOR));
+    let g_march = |m: f64| -> Result<f64, Abort> {
+        let s = ev(m)?;
+        if re_set.is_some() && !(f_lean..=f_rich).contains(&s.base.f) {
+            return Err(Abort("rung-112: a trial mixture past the burner's walls.".into()));
+        }
+        miss(m, &s)
+    };
+    let eps = held.map_or(0.0, |c| c.total());
     // The f caps are BURNER-referenced, so the FACE-flow walls they imply carry the customer and
     // the cooling extraction as well as rung 62's 1/(1-b).
     let face_at = |f_wall: f64| hpc_from_burner(cb, eps, mdot_fuel / f_wall, mdot_d) / (1.0 - b);
-    let lo0 = face_at(FuelTransientCore::F_CAP) * powp(tt2, 0.5) / (c.mcorr_lp_d * pt2);
+    let lo0 = face_at(f_rich) * powp(tt2, 0.5) / (c.mcorr_lp_d * pt2);
     // Plan § 40: the Controls view's per-run lean wall, where it sets one.
-    let hi0 = face_at(c.base.lean_wall.get().unwrap_or(FuelTransientCore::F_FLOOR)) * powp(tt2, 0.5) / (c.mcorr_lp_d * pt2);
+    let hi0 = face_at(f_lean) * powp(tt2, 0.5) / (c.mcorr_lp_d * pt2);
     let wall_map = c.map_lp().phi_max(0.1) * n_lp;
     let cap = 2.5f64.min(wall_map).min(hi0);
     let mut m = lo0.max(0.02);
     let (mut lo, mut glo, mut hi, mut ghi) = (None, 0.0f64, None, 0.0f64);
     while m < cap {
-        let gm = match g(m) {
+        let gm = match g_march(m) {
             Ok(v) => v,
             Err(_) => { m += FuelTransientCore::MARCH_IN_STEP; continue; }
         };
@@ -985,7 +1036,15 @@ pub fn r91_try_close_fuel(
                             ILLINOIS_MAXIT)?;
     let out = ev(root)?;
     let hpc = (1.0 - b) * out.base.mdot_face.expect("set above");
-    check_root(out.base.customer.expect("set above"), eps, hpc)?;
+    let cool = out.base.cooling.expect("set above");
+    if re_set.is_some() {
+        crate::charged_rig::count(cool.is_active());
+        if !cool.is_active() {
+            return crate::bleed_transient::close_fuel_uncooled(ft, nu_lp, nu_hp, mdot_fuel, tt2, pt2);
+        }
+        crate::charged_rig::check_root(cool, out.tt4)?;
+    }
+    check_root(out.base.customer.expect("set above"), cool.total(), hpc)?;
     Ok(out)
 }
 
@@ -1023,7 +1082,7 @@ fn turbines(
     // RUNG 105: the gas through the LP turbine — the burner's plus both coolants — is known here (the closure's).
     let m_lp = c.mdot_air * (1.0 + f) + cool.total() * hpc;
     let (hpt, (pi_lpt, tau_lpt, tt5)) = try_cooled_pair_flow(
-        &core.base, wgas, tt4, f, burner, cool.vane, cool.blade, c.tt3, eta_hpt, c.pt4, m_lp,
+        &core.base, wgas, tt4, f, burner, cool.vane, cool.blade, Coolant::of(t, wgas, c.tt3, nu_hp), eta_hpt, c.pt4, m_lp,
         |tt45, f45, pi_hpt| {
             let e = lp_eta(tt45);
             Ok((crate::unchoked_lp::try_lp_turbine(&core.base, wgas, tt45, f45, e, pi_hpt * c.pt4, p0)?, e))
@@ -1049,6 +1108,11 @@ fn shaft_powers(
     let h = &tb.hpt;
     let pt_hp = core.base.eta_m * (g + cool.vane)
         * (wgas.h_t(h.tt41, h.f41) - wgas.h_t(h.tt44, h.f41));
+    // RUNG 112: charged, the rotor also spins up its own blade air.
+    let pt_hp = match core.base.charged {
+        None => pt_hp,
+        Some(ch) => pt_hp - core.base.eta_m * cool.blade * ch.spin_up(nu_hp),
+    };
     let pt_lp = (hpc / face) * core.base.eta_m * (g + cool.total())
         * (wgas.h_t(h.tt45, h.f45) - wgas.h_t(tb.tt5, h.f45));
     let pc_hp = wgas.h_c(c.tt3) - wgas.h_c(c.tt25);

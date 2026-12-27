@@ -268,7 +268,7 @@ fn try_cascade_loaded(
     let (mut eta_hpt, mut eta_lpt, mut tt3) = (base.eta_hpt, base.eta_lpt, tt3_seed);
     for _ in 0..TwoSpoolCore::MAX {
         let (hpt, (pi_lpt, tau_lpt, tt5)) = crate::turbine_cooling::try_cooled_pair(
-            base, wgas, tt4, f, burner, e1, e2, tt3, eta_hpt,
+            base, wgas, tt4, f, burner, e1, e2, crate::turbine_cooling::Coolant::plain(tt3), eta_hpt,
             |tt45, f45, pi_hpt| Ok((crate::steady_unchoked::try_lp_steady(base, wgas, tt45, f45, eta_lpt, pi_hpt)?,
                                     eta_lpt)))?;
         // RUNG 105: the vane's law reaches (†)/(‡) as the A4 flow per pinned area (`MFP*` itself on the pin).
@@ -408,6 +408,7 @@ fn loaded_body(
     assert!(core.stack_lp.is_none() && core.stack_hp.is_none(),
             "rung-92's steady body lumps both compressors; rung 55's stage stacks are out of scope");
     let load = core.base.offtake.expect("active");
+    core.base.try_refuse_charged("rung 92's steady match")?;
     let cool = core.base.cooling.unwrap_or(TurbineCooling { vane: 0.0, blade: 0.0 });
     let (e1, e2) = (cool.vane, cool.blade);
     let eps = cool.total();

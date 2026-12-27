@@ -668,6 +668,13 @@ pub fn r62_close_body(
     if t.inner.base.cooling_active() {
         return crate::turbine_cooling::r91_try_close(t, nu_lp, nu_hp, tt4, tt2, pt2);
     }
+    close_uncooled(t, nu_lp, nu_hp, tt4, tt2, pt2)
+}
+
+/// Rung 62's closure cell below rung 91's: no air to the turbines — RUNG 112 comes here at a point whose metal needs none.
+pub fn close_uncooled(
+    t: &TwoSpoolTransientCore, nu_lp: f64, nu_hp: f64, tt4: f64, tt2: f64, pt2: f64,
+) -> Result<CloseState, Abort> {
     if t.inner.base.customer_active() {
         return crate::customer_bleed::r90_try_close(t, nu_lp, nu_hp, tt4, tt2, pt2);
     }
@@ -804,6 +811,13 @@ pub fn r62_close_fuel_body(
     if ft.inner.inner.base.cooling_active() {
         return crate::turbine_cooling::r91_try_close_fuel(ft, nu_lp, nu_hp, mdot_fuel, tt2, pt2);
     }
+    close_fuel_uncooled(ft, nu_lp, nu_hp, mdot_fuel, tt2, pt2)
+}
+
+/// [`close_uncooled`] on metered fuel.
+pub fn close_fuel_uncooled(
+    ft: &FuelTransientCore, nu_lp: f64, nu_hp: f64, mdot_fuel: f64, tt2: f64, pt2: f64,
+) -> Result<FuelCloseState, Abort> {
     if ft.inner.inner.base.customer_active() {
         return crate::customer_bleed::r90_try_close_fuel(ft, nu_lp, nu_hp, mdot_fuel, tt2, pt2);
     }

@@ -541,6 +541,9 @@ try {
   check('the_customer_bleed_makes_the_lp_valve_bleed_more', cShare && cAmt && cs[0] === 0.05 && cs[1] && !cs[2] && cs[3]
         && shareSum > offSum && amtSum > shareSum, JSON.stringify([cShare, cAmt, cs, offSum, shareSum, amtSum]));
   if (process.env.SANDBOX_SHOTS) { await ev(`document.getElementById('ctlq-lever').click()`); await shot('controls-customer'); }
+  // Rung 112: the opening run with the cooling air re-set, natively (its request differs from the defaults in that key only).
+  const ctlCooled = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(l => l.startsWith('{"op":"controls"') && l.includes('"cooling":"reset"'))
+    .map(l => l.split('\t')).map(([q, r]) => ({ controls: JSON.parse(q).controls, reply: JSON.parse(r) }))[0];
   // Rung 91: turbine cooling through its own knob — typed into the vane box, its note shown, read back on the run,
   // and beside the instant valve the valve bleeding MORE than with no cooling (the scored B3, on this view's engine).
   await ev(`window.sandbox.controls({customer: 'off', cool_vane: 0, cool_blade: 0}).then(r => r.run)`);
@@ -585,6 +588,27 @@ try {
         && mr[4] > mr[5] && mr[6] === JSON.stringify(mOff) && mDrawn[0] >= 1 && mDrawn[1] === 2, JSON.stringify([mOn, mr.slice(0, 6), mDrawn]));
   if (process.env.SANDBOX_SHOTS) await shot('controls-metal');
   await ev(`window.sandbox.controls({metal_on: 0, cool_vane: 0, cool_blade: 0}).then(r => r.run)`);
+  // Rung 112 (D16): the cooling air charged, through its own dropdown -- re-set, the run matches native, the metal sits at its
+  // limit, your two shares are greyed and the metal cap goes; fixed, the air is one number and the metal passes its limit.
+  await ev(`window.sandbox.controls(Object.assign({}, ${JSON.stringify(ctlCooled.controls)}, {cooling: 'off', hold_cap: 1})).then(r => r.run)`);
+  const pickCool = m => ev(`(e => { e.value = '${m}'; e.dispatchEvent(new Event('change')); })(document.getElementById('ctl-cooling'))`);
+  await pickCool('reset');
+  const paidR = await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.cooling && window.sandbox.last.cooling.shares === 'reset'`, 30000);
+  const paidGap = close(await ev('window.sandbox.last'), ctlCooled.reply);
+  await ev(`document.getElementById('ctlq-air').click()`);
+  const paid = await ev(`(() => { const r = window.sandbox.last, $ = i => document.getElementById(i); return [$('ctl-cool_vane').disabled,
+      $('ctl-hold_cap').disabled && !$('ctl-hold_cap').checked, $('ctl-share-note').hidden, Math.max(...r.metal_vane) - r.metal_limit.vane < 1e-6,
+      document.querySelectorAll('#ctl-chart .rline').length > 0 && !$('ctl-chart').innerHTML.includes('NaN'), /charged, re-set/.test($('ctl-table').textContent)]; })()`);
+  if (process.env.SANDBOX_SHOTS) { await shot('controls-charged'); await shot('controls-charged-phone', 390); }
+  check('the_controls_engine_pays_for_its_cooling_air', paidR && !paidGap && JSON.stringify(paid) === '[true,true,false,true,true,true]', JSON.stringify([paidR, paidGap, paid]));
+  await pickCool('fixed');
+  const heldR = await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.cooling && window.sandbox.last.cooling.shares === 'fixed'`, 30000);
+  const heldAir = await ev(`(() => { const r = window.sandbox.last; return [new Set(r.cooling.vane).size, Math.max(...r.metal_vane) > r.metal_limit.vane + 1,
+      document.getElementById('ctl-hold_cap').disabled]; })()`);
+  await pickCool('off');
+  const freed = await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.controls && !window.sandbox.last.cooling`, 30000);
+  check('held_cooling_air_overheats_the_metal_and_the_switch_goes_off', heldR && JSON.stringify(heldAir) === '[1,true,false]' && freed
+        && await ev(`document.getElementById('ctlq-air').hidden && !document.getElementById('ctl-cool_vane').disabled`), JSON.stringify([heldR, heldAir, freed]));
   // Rung 94: with the HP generator on, press "Holds thrust" -- both ends run hotter than their throttles and meet the
   // unloaded engine's thrust; the note shows; the table names the set and actual burner temperatures.
   await ev(`window.sandbox.controls({generator: 'hp', hold: 'tt4'}).then(r => r.run)`);

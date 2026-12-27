@@ -34,6 +34,9 @@ use crate::limited_bleed::{build_limited_bleed, r64_solve_b_at, r87_target, Blee
 use crate::blade_speed::shape_maps;
 use crate::customer_bleed::CustomerBleed;
 use crate::turbine_cooling::TurbineCooling;
+use crate::charged_rig::RigCharge;
+use crate::flown_cooling::Shares;
+use crate::sandbox_cooled_fly::{from_key as cooling_from_key, key as cooling_key};
 use crate::shaft_offtake::{self, Demand, ShaftOfftake, ShaftOfftakeMatcher};
 use crate::metal_temperature::{self as mt, MetalInputs, MetalLimit, MetalReading, Row, TECHNOLOGIES};
 use crate::sandbox_cooling::{LIFE_MAX, LIFE_MIN, TECH_KEYS, YEAR_MAX, YEAR_MIN};
@@ -209,6 +212,12 @@ fn spool_key(s: Spool) -> &'static str {
     match s { Spool::Lp => "lp", Spool::Hp => "hp" }
 }
 
+/// RUNG 112's two knobs' defaults ([`crate::charged_cooling::Charge`]'s) and the loading's range (the Design view's).
+pub const COOL_LOADING: f64 = 2.0;
+pub const COOL_PRE_SWIRL: f64 = 0.5;
+pub const LOADING_MIN: f64 = 1.0;
+pub const LOADING_MAX: f64 = 4.0;
+
 /// Every knob of the Controls view. A switch keeps its numbers while it is off, as the page does.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ControlsSettings {
@@ -358,6 +367,13 @@ pub struct ControlsSettings {
     /// RUNG 105: what sets the HP turbine vane's flow — the old choked vane (the default) or the reaction law. Written to a
     /// reply only off its default.
     pub hp_vane: HpVane,
+    /// RUNG 112: the turbine's cooling air CHARGED (`cooling`: off — the default — `reset` or `fixed`): the metal sets the
+    /// shares (its technology, year and life the metal knobs', read or not), `cool_vane`/`cool_blade` are ignored (D41), and
+    /// the engine is sized on its cooled design. The blade's stage loading and pre-swirl. Written to a reply only off their
+    /// defaults.
+    pub cooling: Option<Shares>,
+    pub cool_loading: f64,
+    pub cool_pre_swirl: f64,
 }
 
 /// Rung 96's switch: where a governed thrust is read from.
@@ -481,13 +497,23 @@ impl ControlsSettings {
             ab: None, tt7: AB_TT7, light_at: AB_LIGHT_AT, a8_ratio: 1.0, a8_match: false,
             turbine: TurbineLaw::default(),
             hp_vane: HpVane::default(),
+            cooling: None, cool_loading: COOL_LOADING, cool_pre_swirl: COOL_PRE_SWIRL,
         }
     }
+
+    /// RUNG 112: the charge as the model takes it (`None` when off). Range-checked by the precheck first.
+    pub fn charge(&self) -> Option<RigCharge> {
+        self.cooling.map(|shares| RigCharge { limit: self.limit(), loading: self.cool_loading, pre_swirl: self.cool_pre_swirl,
+                                              shares })
+    }
+
+    /// The metal is read: on its own switch, and always while the cooling air is charged for it.
+    pub fn reads_metal(&self) -> bool { self.metal_on || self.cooling.is_some() }
 
     /// Rung 91's cooling as the model takes it (`None` when both shares are 0). Range-checked by the
     /// precheck first.
     pub fn turbine_cooling(&self) -> Option<TurbineCooling> {
-        (self.cool_vane != 0.0 || self.cool_blade != 0.0)
+        (self.cooling.is_none() && (self.cool_vane != 0.0 || self.cool_blade != 0.0))
             .then(|| TurbineCooling::new(self.cool_vane, self.cool_blade))
     }
 
@@ -515,16 +541,27 @@ impl ControlsSettings {
 
     /// Rung 93's limits (`None` when the metal readout is off).
     pub fn metal_limit(&self) -> Option<MetalLimit> {
-        self.metal_on.then(|| MetalLimit::new(TECHNOLOGIES[self.metal_tech].1,
-                                              mt::allowable(Row::Vane, self.metal_year, self.metal_life),
-                                              mt::allowable(Row::Blade, self.metal_year, self.metal_life)))
+        self.reads_metal().then(|| self.limit())
+    }
+
+    fn limit(&self) -> MetalLimit {
+        MetalLimit::new(TECHNOLOGIES[self.metal_tech].1, mt::allowable(Row::Vane, self.metal_year, self.metal_life),
+                        mt::allowable(Row::Blade, self.metal_year, self.metal_life))
+    }
+
+    /// The shares at an instant: the knobs', or (RUNG 112) what this instant took.
+    pub fn shares_at(&self, i: &Instant2) -> TurbineCooling {
+        match self.cooling {
+            None => TurbineCooling { vane: self.cool_vane, blade: self.cool_blade },
+            Some(_) => i.close.cooling.unwrap_or(TurbineCooling { vane: 0.0, blade: 0.0 }),
+        }
     }
 
     /// Both metals at an instant — rung 93's reading from the instant's temperatures and this run's
     /// shares (the transient carries no station table: [`MetalInputs::of_shares`]).
     pub fn metal_at(&self, i: &Instant2) -> Option<MetalReading> {
         let lim = self.metal_limit()?;
-        let cool = TurbineCooling { vane: self.cool_vane, blade: self.cool_blade };
+        let cool = self.shares_at(i);
         let inp = MetalInputs::of_shares(&BladeSettings::defaults().gas.gas(), i.tt4, i.close.tt3, i.close.f,
                                          i.close.customer.unwrap_or(0.0), cool);
         Some(mt::read(&inp, &lim))
@@ -669,6 +706,10 @@ impl ControlsSettings {
             // Rung 108's two, likewise (every earlier reply unchanged).
             if self.gov_lag_two { kv.push(("gov_lag_two".into(), b(true))); }
             if self.gov_lag_att != DS { kv.push(("gov_lag_att".into(), Json::Float(self.gov_lag_att))); }
+            // Rung 112's three, likewise.
+            if self.cooling.is_some() { kv.push(("cooling".into(), Json::from(cooling_key(self.cooling)))); }
+            if self.cool_loading != COOL_LOADING { kv.push(("cool_loading".into(), Json::Float(self.cool_loading))); }
+            if self.cool_pre_swirl != COOL_PRE_SWIRL { kv.push(("cool_pre_swirl".into(), Json::Float(self.cool_pre_swirl))); }
         }
         // Rung 104's law, likewise; and rung 105's.
         self.turbine.push_json(&mut j);
@@ -740,9 +781,11 @@ impl ControlsSettings {
                           ("metal_life", &mut s.metal_life), ("gov_tau", &mut s.gov_tau), ("gov_gain", &mut s.gov_gain),
                           ("exhaust_tau", &mut s.exhaust_tau),
                           ("T0", &mut s.t0), ("p0", &mut s.p0), ("M0", &mut s.m0),
-                          ("Tt7", &mut s.tt7), ("light_at", &mut s.light_at), ("a8_ratio", &mut s.a8_ratio)] {
+                          ("Tt7", &mut s.tt7), ("light_at", &mut s.light_at), ("a8_ratio", &mut s.a8_ratio),
+                          ("cool_loading", &mut s.cool_loading), ("cool_pre_swirl", &mut s.cool_pre_swirl)] {
             num(k, into)?;
         }
+        if let Some(t) = text("cooling")? { s.cooling = cooling_from_key(&t)?; }
         if let Some(t) = text("customer")? {
             s.customer = CustomerMode::ALL.into_iter().find(|m| m.key() == t)
                 .ok_or_else(|| format!("unknown customer bleed {t:?} (\"off\", \"share\" or \"amount\")"))?;
@@ -945,7 +988,7 @@ pub fn controls_precheck(s: &ControlsSettings) -> Result<(), DoesNotRun> {
                  ("cool_vane", s.cool_vane), ("cool_blade", s.cool_blade),
                  ("generator_share", s.generator_share), ("generator_power", s.generator_power),
                  ("gov_tau", s.gov_tau), ("gov_gain", s.gov_gain), ("exhaust_tau", s.exhaust_tau), ("T0", s.t0),
-                 ("p0", s.p0), ("M0", s.m0)];
+                 ("p0", s.p0), ("M0", s.m0), ("cool_loading", s.cool_loading), ("cool_pre_swirl", s.cool_pre_swirl)];
     if let Some((k, _)) = named.iter().find(|(_, v)| !v.is_finite()) {
         return Err(DoesNotRun(format!("Setting {k} is not a number.")));
     }
@@ -994,6 +1037,20 @@ pub fn controls_precheck(s: &ControlsSettings) -> Result<(), DoesNotRun> {
     }
     // Rung 94: the metal cap binds a FLOATING burner, so it needs a hold, the metal read, and cooling (uncooled, the
     // 1985 metals allow about 990 K — below every opening throttle, so the cap would clamp both ends).
+    // Rung 112: re-set, the air already holds both metals AT the limit at every instant, so a cap at that limit would be
+    // decided by rounding. Refused before the model is asked anything.
+    if s.hold_cap && s.cooling == Some(Shares::ReSet) {
+        return no("The cooling air holds the turbine's metal at its limit at every moment, so the metal cannot be what stops \
+                   the burner. Hold the cooling air fixed at its design amount to use this cap.");
+    }
+    if s.cooling.is_some() {
+        if !(LOADING_MIN..=LOADING_MAX).contains(&s.cool_loading) {
+            return Err(DoesNotRun(format!("The turbine's stage loading must be between {LOADING_MIN} and {LOADING_MAX}.")));
+        }
+        if !(0.0..=1.0).contains(&s.cool_pre_swirl) {
+            return no("The pre-swirl must be between 0 (none) and 1 (the blades' air arrives at the wheel's own speed).");
+        }
+    }
     if s.hold_cap {
         if s.hold == Hold::BurnerTemp {
             return no("The metal cap stops a burner that floats to hold thrust or speed. With the burner temperature itself \
@@ -1005,16 +1062,16 @@ pub fn controls_precheck(s: &ControlsSettings) -> Result<(), DoesNotRun> {
             return no("The metal cap stops a burner that floats to carry the generator; with the generator off nothing \
                        floats. Switch the generator on, or govern the thrust or speed during the move.");
         }
-        if !s.metal_on {
+        if !s.reads_metal() {
             return no("The metal cap needs the metal read: switch on Read the turbine metal.");
         }
-        if s.cool_vane == 0.0 && s.cool_blade == 0.0 {
+        if s.cooling.is_none() && s.cool_vane == 0.0 && s.cool_blade == 0.0 {
             return no("With no turbine cooling the metal allows only about 990 K (1985 metals), below these throttles, so \
                        the cap would clamp both ends of the run. Cool the turbine first.");
         }
     }
     // Rung 93: the metal readout's year and life, inside Gauntner's trend (the Cool the turbine view's own).
-    if s.metal_on {
+    if s.reads_metal() {
         if !(YEAR_MIN..=YEAR_MAX).contains(&s.metal_year) {
             return Err(DoesNotRun(format!(
                 "The material year must be between {YEAR_MIN:.0} and {YEAR_MAX:.0}: Gauntner's relation is a straight-line \
@@ -1036,10 +1093,11 @@ pub fn controls_precheck(s: &ControlsSettings) -> Result<(), DoesNotRun> {
     // Rung 91: each cooling stream below a quarter of the air, and with a customer SHARE the two
     // together below half (a customer AMOUNT is checked by the model at every point it reaches).
     let quarter = |x: f64| (0.0..TurbineCooling::SHARE_MAX).contains(&x);
-    if !quarter(s.cool_vane) || !quarter(s.cool_blade) {
+    let (vane, blade) = if s.cooling.is_some() { (0.0, 0.0) } else { (s.cool_vane, s.cool_blade) };  // charged: ignored
+    if !quarter(vane) || !quarter(blade) {
         return no("Each turbine-cooling share must be at least 0 and below 0.25 of the HP compressor's air.");
     }
-    if s.customer == CustomerMode::Share && !(s.customer_share + s.cool_vane + s.cool_blade < TurbineCooling::TOTAL_MAX) {
+    if s.customer == CustomerMode::Share && !(s.customer_share + vane + blade < TurbineCooling::TOTAL_MAX) {
         return no("The aircraft's share and the turbine cooling together must take less than half of the HP \
                    compressor's air: half starves the burner.");
     }
@@ -1311,6 +1369,14 @@ pub fn build(s: &ControlsSettings) -> Result<ControlsSolver, DoesNotRun> {
         Some(tc) => design.with_turbine_cooling(tc),
         None => design,
     };
+    // Rung 112: or the engine charged for what its metal needs, its throats cut to that design (at the design flight).
+    let charge = |d: TwoSpoolEngine| match s.charge() {
+        Some(rule) => d.try_with_charged_cooling(rule, &fd, MDOT_DESIGN).map_err(|e| DoesNotRun(format!(
+            "The engine cannot be designed with its cooling air charged: {}. Better cooling, newer metal or a shorter part life \
+             needs less air. (The model says: {})", cooling_words(&e.0), e.0))),
+        None => Ok(d),
+    };
+    let design = charge(design)?;
     // Rung 102: the afterburner is hardware on the design engine too — every sibling built below carries it.
     let design = match s.afterburner_fit() {
         Some(fit) => design.with_afterburner(fit),
@@ -1330,13 +1396,14 @@ pub fn build(s: &ControlsSettings) -> Result<ControlsSolver, DoesNotRun> {
     };
     // The customer bleed's twin of question (ii): the same machine — cooling, afterburner and generator kept — with
     // only the aircraft's air left in the engine. Asked only if the generator's question did not name the load.
-    let unbled = s.customer_bleed().is_some().then(|| {
-        let d = s.blades().design();
+    let unbled = s.customer_bleed().is_some().then(|| -> Result<TwoSpoolEngine, DoesNotRun> {
+        let d = charge(s.blades().design())?;
         let d = match s.turbine_cooling() { Some(tc) => d.with_turbine_cooling(tc), None => d };
         let d = match s.afterburner_fit() { Some(fit) => d.with_afterburner(fit), None => d };
-        match s.shaft_offtake() { Some(so) => d.with_shaft_offtake(so), None => d }
-    });
-    let gen_check = (s.shaft_offtake().is_some() && s.lever == LeverChoice::None).then(|| design.clone());
+        Ok(match s.shaft_offtake() { Some(so) => d.with_shaft_offtake(so), None => d })
+    }).transpose()?;
+    // (The steady matcher does not work out rung 112's shares, so a charged engine is asked question (ii) alone.)
+    let gen_check = (s.shaft_offtake().is_some() && s.lever == LeverChoice::None && s.cooling.is_none()).then(|| design.clone());
     // Every machine this view builds — the flown one and each sibling a refusal or a hold re-solves — holds the view's
     // below-idle rule (plan §§ 38–39): by default it keeps a point below idle, whichever start found it, and warns.
     let make = |d: TwoSpoolEngine| -> ScheduledStatorCore {
@@ -1698,6 +1765,20 @@ fn speed_json(s: &ControlsSettings, t: Option<&Tables>) -> Json {
     j
 }
 
+/// RUNG 112: the metal's own refusals — more air than a row may take, or no air cold enough.
+fn too_much_cooling(message: &str) -> bool {
+    message.contains("rung-112: at ") || message.contains("at or below the cooling air")
+}
+
+fn cooling_words(message: &str) -> &'static str {
+    if message.contains("at or below the cooling air") {
+        "the compressor delivers air as hot as the turbine's metal may get, so no amount of it can cool the turbine"
+    } else {
+        "holding the turbine's metal at its limit would take more than a quarter of the compressor's air for one row, more \
+         than this cooling can do"
+    }
+}
+
 /// Plain words for an endpoint's failed steady solve — the four messages the crash map found
 /// (plan § 12.10), each driven by a test.
 pub fn endpoint_words(message: &str) -> String {
@@ -1716,6 +1797,8 @@ pub fn endpoint_words(message: &str) -> String {
         "the aircraft's air and the turbine cooling together would take more than half of the HP compressor's air \
          here, which starves the burner. A fixed amount of air is a larger share at low power: raise the throttle, \
          ask for less air, or cool the turbines less"
+    } else if too_much_cooling(message) {
+        cooling_words(message)
     } else if message.contains("rung-92:") {
         "the aircraft's generator would take half or more of its turbine's work here, which starves the compressor \
          that turbine drives. A fixed power is a larger share at low power, and the less work the compressor gets \
@@ -2428,6 +2511,8 @@ pub enum StopKind {
     /// Plan § 39: the march's fuel closure found no burner state at all at these shaft speeds — no trial mixture to
     /// read, neither wall — met where a slam starts low (near or below idle), mostly at its first step.
     LowSpeed,
+    /// Rung 112: the gas got so hot that holding the metal takes more air than a turbine row may have.
+    Cooling,
     /// Anything else the model refused at this point of the run.
     Other,
 }
@@ -2445,6 +2530,7 @@ impl StopKind {
             StopKind::RedlineFloor => "redline_floor",
             StopKind::Afterburner => "afterburner",
             StopKind::LowSpeed => "low_speed",
+            StopKind::Cooling => "cooling",
             StopKind::Other => "other",
         }
     }
@@ -2452,6 +2538,10 @@ impl StopKind {
     /// What the page says when a run stops this way, above the model's own message.
     pub fn words(self) -> &'static str {
         match self {
+            StopKind::Cooling =>
+                "The gas got so hot that holding the turbine's metal at its limit would take more than a quarter of the \
+                 compressor's air for one row, more than this cooling can do. Ask for a slower move or a lower final \
+                 throttle, limit the turbine temperature, or give the turbine better cooling or newer metal.",
             StopKind::MetalCap =>
                 "The turbine metal went over its limit even at the leanest fuel the engine runs on, so the metal cap had \
                  nothing left to burn and the model stops. Cool the turbine more, pick a newer material, or switch the \
@@ -2555,6 +2645,9 @@ pub fn classify(sv: &ControlsSolver, stop: &Stop, last: Option<&FuelPoint>) -> S
     }
     if m.contains("rung-95: the turbine metal is over") {
         return StopKind::MetalCap;
+    }
+    if too_much_cooling(m) {
+        return StopKind::Cooling;
     }
     if m.contains("rung-92:") {
         return StopKind::Generator;
@@ -2675,6 +2768,8 @@ pub struct PointRead {
     pub customer: f64,
     /// Rung 93: both turbine metals here, when the readout is on.
     pub metal: Option<MetalReading>,
+    /// Rung 91's shares here: the knobs', or (rung 112) what the metal takes.
+    pub cool: TurbineCooling,
     /// Each armed limiter's relative residual at the applied state (`None` = not armed).
     pub res_redline: Option<f64>,
     pub res_accel: Option<f64>,
@@ -2791,7 +2886,7 @@ impl ControlsSolver {
             thrust: Self::thrust(i), stall_lp, stall_hp,
             v: match s.stator_spool { Spool::Lp => v_lp, Spool::Hp => v_hp },
             bleed: i.close.bleed.unwrap_or(0.0), floor, valve, holder, customer: i.close.customer.unwrap_or(0.0),
-            metal: s.metal_at(i),
+            metal: s.metal_at(i), cool: s.shares_at(i),
             res_redline, res_accel, res_floor,
             reading, inferred, gap_ram, gap_nozzle, tt5: i.tt5, sensor: tm, demand, ab,
         })
@@ -2833,6 +2928,12 @@ fn steady_json(sv: &ControlsSolver, i: &Instant2, hold: Option<HoldInfo>) -> Jso
     if !(sp > 0.0) {
         if let Json::Obj(kv) = &mut j { kv.push(("below_idle".into(), num_or_null(sp))); }
     }
+    // Rung 112: what the turbine's metal takes at this end, of the HP compressor's air (written only when charged).
+    if let (Some(_), Json::Obj(kv)) = (sv.settings.cooling, &mut j) {
+        let c = sv.settings.shares_at(i);
+        kv.push(("cool_vane".into(), Json::Float(c.vane)));
+        kv.push(("cool_blade".into(), Json::Float(c.blade)));
+    }
     j
 }
 
@@ -2867,7 +2968,14 @@ pub fn controls_json(sv: &ControlsSolver, o: &ControlsOutcome) -> Json {
                 let kind = classify(sv, st, last);
                 let f = st.failure.as_ref();
                 jobj! {
-                    "kind" => kind.key(), "words" => kind.words(),
+                    "kind" => kind.key(),
+                    // Rung 112: re-set, the air the turbine takes is part of why a slam runs rich.
+                    "words" => match (kind, o.settings.cooling) {
+                        (StopKind::Rich, Some(Shares::ReSet)) => format!(
+                            "{} The turbine's cooling air adds to it: the hotter the gas, the more air the metal takes from \
+                             the burner.", kind.words()),
+                        _ => kind.words().to_string(),
+                    },
                     "message" => f.map(|f| Json::Str(f.message.clone())).unwrap_or(Json::Null),
                     "s_last" => num_or_null(st.s_last),
                     "s" => f.map(|f| num_or_null(f.s)).unwrap_or(Json::Null),
@@ -2971,6 +3079,17 @@ pub fn controls_json(sv: &ControlsSolver, o: &ControlsOutcome) -> Json {
         kv.push(("ab_throat".into(), rcol(&|r| r.ab.map_or(1.0, |a| a.s))));
         kv.push(("ab_far".into(), rcol(&|r| r.ab.map_or(0.0, |a| a.detail.f7 - a.detail.f5))));
         kv.push(("Tt7".into(), rcol(&|r| r.ab.map_or(f64::NAN, |a| a.s7.tt))));
+    }
+    // Rung 112: charged, the shares through the run and at the design, and the blade speed the spin-up is paid at.
+    if let (Some(_), Json::Obj(kv)) = (o.settings.cooling, &mut j) {
+        let d = sv.core.fuel.inner.inner.base.charged;
+        let at = |f: fn(TurbineCooling) -> f64| d.map_or(0.0, |d| f(d.design));
+        kv.push(("cooling".into(), jobj! {
+            "shares" => cooling_key(o.settings.cooling), "loading" => o.settings.cool_loading,
+            "pre_swirl" => o.settings.cool_pre_swirl, "design_vane" => at(|c| c.vane), "design_blade" => at(|c| c.blade),
+            "blade_speed" => d.map_or(Json::Null, |d| Json::Float(powp(d.u2_d, 0.5))),
+            "vane" => rcol(&|r| r.cool.vane), "blade" => rcol(&|r| r.cool.blade),
+        }));
     }
     j
 }
@@ -3284,6 +3403,33 @@ pub fn check_ab_requests() -> Vec<String> {
     ].into_iter().map(req).collect()
 }
 
+/// RUNG 112: the Controls requests with the cooling air charged — appended LAST to the whole list, as rung 102's. Both ways
+/// of holding the air; its knobs; each limiter, lever and load once; the metal cap with the air held; the air's own stop;
+/// and three refusals (the cap with the air re-set, the loading's range, a throttle whose metal takes too much air).
+pub fn check_cooled_requests() -> Vec<String> {
+    let d = ControlsSettings { cooling: Some(Shares::ReSet), ..ControlsSettings::defaults() };
+    let fixed = ControlsSettings { cooling: Some(Shares::Fixed), ..d };
+    let poor = ControlsSettings { metal_tech: 0, metal_year: YEAR_MIN, metal_life: LIFE_MAX, ..d };
+    let req = |s: ControlsSettings| jobj! { "op" => "controls", "controls" => s.to_json() }.dump_compact();
+    [
+        d,
+        fixed,
+        ControlsSettings { cool_loading: 1.5, cool_pre_swirl: 0.0, metal_tech: 0, ..d },
+        ControlsSettings { from: 700.0, to: 1200.0, ..d },
+        ControlsSettings { redline_on: true, gov_lag_on: true, ..d },
+        ControlsSettings { accel_on: true, floor_on: true, release_on: true, lever: LeverChoice::Stator, ..d },
+        ControlsSettings { lever: LeverChoice::Bleed, bleed_mode: BleedMode::Valve, valve_lag_on: true,
+                           customer: CustomerMode::Amount, ..d },
+        ControlsSettings { govern: true, hold: Hold::Thrust, thrust_by: ThrustBy::Epr, generator: GeneratorMode::Hp, m0: 0.6, ..d },
+        ControlsSettings { ab: Some(AbMode::Lit), generator: GeneratorMode::Lp, ..fixed },
+        ControlsSettings { govern: true, hold: Hold::Thrust, hold_cap: true, to: 1700.0, ..fixed },
+        ControlsSettings { metal_life: 100_000.0, to: 1750.0, ..poor },
+        ControlsSettings { govern: true, hold: Hold::Thrust, hold_cap: true, ..d },
+        ControlsSettings { cool_loading: 9.0, ..d },
+        ControlsSettings { to: 1700.0, ..poor },
+    ].into_iter().map(req).collect()
+}
+
 /// `{"op":"controls_defaults"}` and `{"op":"controls","controls":{…}}` — the dispatcher
 /// `sandbox::call` falls to.
 pub fn call_op(op: &str, req: &Json) -> Option<Json> {
@@ -3300,7 +3446,10 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
                                // Rung 108's two, likewise — the box STARTS TICKED on the page (the user's choice,
                                // 2026-11-11: the realistic limiter by default once its lag is on). The model's own
                                // default stays off, so every earlier request, gate and golden is unchanged.
-                               ("gov_lag_two".into(), Json::Int(1)), ("gov_lag_att".into(), Json::Float(DS))]);
+                               ("gov_lag_two".into(), Json::Int(1)), ("gov_lag_att".into(), Json::Float(DS)),
+                               // Rung 112's three: OFF until the user opens the page charged (D14).
+                               ("cooling".into(), Json::from("off")), ("cool_loading".into(), Json::Float(COOL_LOADING)),
+                               ("cool_pre_swirl".into(), Json::Float(COOL_PRE_SWIRL))]);
                 }
                 j
             },

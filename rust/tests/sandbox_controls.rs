@@ -585,7 +585,10 @@ fn settings_round_trip_and_the_entry_point_answers() {
                                turbine: turbojet::turbine_law::TurbineLaw::TwoRows,
                                hp_vane: turbojet::hp_vane::HpVane::Rows { reaction: 0.4 },
                                // Rung 108's two, off their defaults likewise.
-                               gov_lag_two: true, gov_lag_att: 0.05 };
+                               gov_lag_two: true, gov_lag_att: 0.05,
+                               // Rung 112's three, off their defaults likewise.
+                               cooling: Some(turbojet::flown_cooling::Shares::Fixed), cool_loading: 1.5,
+                               cool_pre_swirl: 0.25 };
     let back = ControlsSettings::from_json(&Json::parse(&s.to_json().dump_compact())).unwrap();
     assert_eq!(back, s);
     // At their defaults they are not written at all (every default reply keeps rung 99's shape), and read back.
