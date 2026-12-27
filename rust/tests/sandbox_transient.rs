@@ -11,7 +11,7 @@
 //! - the crash map (plan § 12.9): every kind of early stop it found is driven here by a request that
 //!   raises it.
 
-use turbojet::sandbox::{call, fly, fly_solver, FlySettings, GasModel};
+use turbojet::sandbox::{call, fly, fly_solver, FlySettings, GasModel, Settings};
 use turbojet::sandbox_transient::{replay_step, slam, slam_precheck, stop_reason, SlamSettings, SlamSolver, StopKind,
                                   ThrottleMode, DS, FUEL_CAP, MAX_RUN};
 use turbojet::components::ram_recovery;
@@ -129,7 +129,7 @@ fn the_stop_replay_reproduces_the_marchs_own_steps() {
     for gas in [GasModel::Perfect, GasModel::ThermallyPerfect] {
         for mode in ThrottleMode::ALL {
             let s = slam_on(gas, mode, 1100.0, 1500.0, 0.3, 0.5);
-            let sv = SlamSolver::new(&s);
+            let sv = SlamSolver::new(&s).unwrap();
             let pts = sv.march();
             assert_eq!(pts.len(), s.expected_points(), "{gas:?} {mode:?}: this march runs to the end");
             for w in pts.windows(2) {
@@ -176,7 +176,7 @@ fn a_fast_commanded_cut_runs_through_on_the_marched_low_wall() {
     let o = slam(&s).unwrap();
     assert!(o.stop.is_none(), "the chop runs through: {:?}", o.stop);
     assert_eq!(o.points.len(), s.expected_points());
-    let sv = SlamSolver::new(&s);
+    let sv = SlamSolver::new(&s).unwrap();
     let fl = s.fly.flight();
     let (mut walked, mut same) = (0, 0);
     for p in &o.points {
@@ -206,7 +206,7 @@ fn the_marched_closure_is_the_literal_one_wherever_the_wall_runs() {
     // The reduce, on a grid wide enough to hold both answers: where the 0.02 trial runs, the marched
     // closure is the literal one bit for bit; where it fails in the burner, the marched one either closes
     // with the compressor exit below the commanded temperature or refuses.
-    let sv = SlamSolver::new(&fast_chop());
+    let sv = SlamSolver::new(&fast_chop()).unwrap();
     let (mut fails, mut passes, mut rescued) = (0, 0, 0);
     for nu in [0.6, 0.75, 0.9, 0.99, 1.05] {
         let n = nu * (sv.st.inner.tt2_d / sv.tt2).sqrt();
@@ -272,7 +272,7 @@ fn every_kind_of_stop_the_crash_map_found_is_driven_and_worded() {
     let (_, stop) = stop_of(&fo);
     assert_eq!(stop.kind, StopKind::FlameOut, "{stop:?}");
     // ...and it IS that: at the failing state the first flow the burner closes needs almost no fuel.
-    let sv = SlamSolver::new(&fo);
+    let sv = SlamSolver::new(&fo).unwrap();
     let tt4 = (sv.schedule)(stop.failure.s);
     let n = stop.failure.nu * (sv.st.inner.tt2_d / sv.tt2).sqrt();
     let m = &sv.st.inner.inner;
@@ -378,7 +378,7 @@ fn fuel_metering_refuses_an_endpoint_past_its_fuel_range_and_only_that() {
     // at a throttle whose steady f is under the cap, it closes.
     for (tt4, reachable) in [(2250.0, false), (2100.0, true)] {
         let s = SlamSettings { to: tt4, mode: ThrottleMode::Temperature, ..up };
-        let sv = SlamSolver::new(&s);
+        let sv = SlamSolver::new(&s).unwrap();
         assert_eq!(sv.end.far < FUEL_CAP, reachable, "f = {} at {tt4} K", sv.end.far);
         let r = sv.st.try_instant_fuel(&s.fly.flight(), sv.end.nu, sv.end.fuel, Some(&sv.cmap));
         assert_eq!(r.is_ok(), reachable, "fuel closure at {tt4} K: {:?}", r.err().map(|e| e.0));
@@ -393,7 +393,7 @@ fn past_the_failing_first_trial_the_marched_closure_lands_on_the_real_operating_
     // exit is BELOW the commanded temperature — and the marched closure's root sits in that very cell.
     let s = fast_chop();
     let o = slam(&s).unwrap();
-    let sv = SlamSolver::new(&s);
+    let sv = SlamSolver::new(&s).unwrap();
     let fl = s.fly.flight();
     let p = o.points.iter()
         .find(|p| sv.st.try_instant(&fl, p.nu, p.tt4, Some(&sv.cmap)).is_err())
@@ -426,4 +426,40 @@ fn past_the_failing_first_trial_the_marched_closure_lands_on_the_real_operating_
     assert!(tt3 < tt4, "at the root the compressor exit ({tt3} K) is below the commanded {tt4} K");
     let root = sv.st.try_close_compressor_marched(tt4, sv.tt2, sv.pt2, &sv.cmap, n).unwrap();
     assert!(a <= root.m && root.m <= b, "the marched root {} lies in the scan's cell [{a}, {b}]", root.m);
+}
+
+/// A steady end that does not run is refused in words that name it (these PANICKED until 2026-12-27: 16 of a 2 160-slam
+/// census). Which of these ends runs is *Fly it*'s own answer, so the refusals are exactly the ends that view cannot fly.
+#[test]
+fn a_slam_whose_end_does_not_run_is_refused_in_words() {
+    use std::panic::catch_unwind;
+    let reply = |s: &SlamSettings| turbojet::sandbox::call(&turbojet::jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact());
+    let (mut ran, mut refused) = (0, [0, 0]);
+    for (pi_c, tt4) in [(5.0, 1300.0), (10.0, 1500.0), (25.0, 1800.0)] {
+        for (t0, p0, m0) in [(216.65, 12_000.0, 2.2), (288.15, 101_325.0, 0.0)] {
+            for (from, to) in [(700.0, 1400.0), (1400.0, 700.0), (1100.0, 1500.0)] {
+                for mode in ThrottleMode::ALL {
+                    let base = one();
+                    let fly = FlySettings { gas: GasModel::Perfect, t0, p0, m0,
+                                            design: Settings { pi_c, tt4, ..base.fly.design }, ..base.fly };
+                    let s = SlamSettings { fly, from, to, ramp: 0.5, settle: 0.5, mode };
+                    if slam_precheck(&s).is_err() { continue }
+                    let flies = |tt4: f64| {
+                        let f = s.at(tt4);
+                        let st = turbojet::sandbox::fly_solver(&f);
+                        st.try_equilibrium(&f.flight(), tt4, Some(&f.map.map().with_phi_surge(f.phi_surge))).is_ok()
+                    };
+                    let text = catch_unwind(|| reply(&s)).unwrap_or_else(|_| panic!("{s:?} panicked"));
+                    let bad = [flies(from), flies(to)].iter().position(|ok| !ok);
+                    let Some(i) = bad else { ran += 1; assert!(text.starts_with("{\"ok\":1"), "{text:.200}"); continue };
+                    refused[i] += 1;
+                    let want = ["At the starting throttle (700 K): ", "At the final throttle (700 K): "][i];
+                    let j = Json::parse(&text);
+                    let Some(Json::Str(m)) = j.get("reason") else { panic!("{text:.200}") };
+                    assert!(m.starts_with(want) && m.contains("below idle"), "{m}");
+                }
+            }
+        }
+    }
+    assert!(ran > 0 && refused[0] > 0 && refused[1] > 0, "{ran} {refused:?}");
 }

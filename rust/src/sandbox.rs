@@ -1558,9 +1558,9 @@ pub(crate) fn fly_below_idle(thrust: f64) -> DoesNotRun {
          idle. Raise the throttle (the turbine-inlet temperature)."))
 }
 
-/// An afterburner Fly-it failure in words: its own refusals are words already; the speed search's "does not bracket"
+/// An afterburner Fly-it failure, or a slam's steady end, in words: its own refusals are words already; the speed search's "does not bracket"
 /// gets [`explain_fly`]'s, anything else [`explain`]'s beside the model's message.
-fn fly_words(e: Abort) -> DoesNotRun {
+pub(crate) fn fly_words(e: Abort) -> DoesNotRun {
     if is_refusal(&e) {
         return DoesNotRun(e.0);
     }

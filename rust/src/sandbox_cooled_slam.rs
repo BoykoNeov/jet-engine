@@ -17,7 +17,7 @@ use crate::jobj;
 use crate::sandbox::{DoesNotRun, FlySettings, GasModel, Settings};
 use crate::sandbox_cooled_fly::{key, solver, two_solver, two_words, words};
 use crate::sandbox_transient as one;
-use crate::sandbox_transient::{ramp, slam_precheck, SlamSettings, ThrottleMode, DS};
+use crate::sandbox_transient::{end_words, ramp, slam_precheck, SlamSettings, ThrottleMode, DS};
 use crate::sandbox_two_slam as two;
 use crate::spool::TransientPoint;
 use crate::visuals::Json;
@@ -44,10 +44,6 @@ pub struct CoolRun { pub design_air: f64, pub start: CoolAt, pub end: CoolAt, pu
 
 /// One cooled slam, in the uncooled one's shape with the cooling beside it.
 pub enum Cooled { One(one::SlamOutcome, CoolRun), Two(two::TwoSlamOutcome, CoolRun) }
-
-fn end_words(which: &str, tt4: f64, DoesNotRun(m): DoesNotRun) -> DoesNotRun {
-    DoesNotRun(format!("At the {which} throttle ({tt4:.0} K): {m}"))
-}
 
 /// The stop's message: a cooled refusal without its tag, any other as the model gave it.
 fn message(m: &str, plain: impl Fn() -> DoesNotRun) -> String {

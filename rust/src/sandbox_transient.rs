@@ -29,7 +29,7 @@ use crate::components::ram_recovery;
 use crate::gas::powp;
 use crate::jobj;
 use crate::matcher::Branch;
-use crate::sandbox::{fly_precheck, fly_solver, DoesNotRun, FlySettings, GasModel};
+use crate::sandbox::{fly_precheck, fly_solver, fly_words, DoesNotRun, FlySettings, GasModel};
 use crate::spool::{Instant, SpoolTransient, TransientPoint};
 use crate::visuals::Json;
 
@@ -237,6 +237,11 @@ fn instant_at(st: &SlamSolver, nu: f64, s: f64) -> Result<Instant, String> {
     }.map_err(|e| e.0)
 }
 
+/// A steady end that does not run, named by which end it is.
+pub(crate) fn end_words(which: &str, tt4: f64, DoesNotRun(m): DoesNotRun) -> DoesNotRun {
+    DoesNotRun(format!("At the {which} throttle ({tt4:.0} K): {m}"))
+}
+
 /// Everything one slam needs, built once.
 pub struct SlamSolver {
     pub settings: SlamSettings,
@@ -251,9 +256,9 @@ pub struct SlamSolver {
 }
 
 impl SlamSolver {
-    /// Capture the hardware, solve both endpoints (a below-idle endpoint PANICS, as slice 3's `fly`
-    /// does — the page reads it with `explain_fly`), and build the schedule for the mode.
-    pub fn new(s: &SlamSettings) -> Self {
+    /// Capture the hardware, solve both endpoints (one with no running point, below idle for instance, is refused in
+    /// words that name it, as on two shafts), and build the schedule for the mode.
+    pub fn new(s: &SlamSettings) -> Result<Self, DoesNotRun> {
         // Rung 111: a two-shaft design's slam is `sandbox_two_slam`'s (`call_op` dispatches); this one would quietly
         // build the ONE-shaft engine from it.
         assert!(!crate::sandbox_two_shaft::two_shafts(&s.fly),
@@ -263,8 +268,10 @@ impl SlamSolver {
         st.march_below_choke.set(true);
         let cmap = s.fly.map.map().with_phi_surge(s.fly.phi_surge);
         let fl = s.fly.flight();
-        let eq0 = st.equilibrium(&fl, s.from, Some(&cmap));
-        let eq1 = st.equilibrium(&fl, s.to, Some(&cmap));
+        let end_at = |which: &str, tt4: f64| {
+            st.try_equilibrium(&fl, tt4, Some(&cmap)).map_err(|e| end_words(which, tt4, fly_words(e)))
+        };
+        let (eq0, eq1) = (end_at("starting", s.from)?, end_at("final", s.to)?);
         let (start, end) = (Steady::of(&eq0), Steady::of(&eq1));
         let schedule: Box<dyn Fn(f64) -> f64> = match s.mode {
             ThrottleMode::Temperature => Box::new(ramp(s.from, s.to, s.ramp)),
@@ -275,7 +282,7 @@ impl SlamSolver {
         let m = &st.inner.inner;
         let (state0, _) = m.freestream_for(&fl);
         let (tt2, pt2) = (state0.tt, m.pi_d_max * ram_recovery(fl.m0) * state0.pt);
-        SlamSolver { settings: *s, st, cmap, schedule, start, end, tt2, pt2 }
+        Ok(SlamSolver { settings: *s, st, cmap, schedule, start, end, tt2, pt2 })
     }
 
     /// The march — `integrate` or `integrate_fuel` itself, from the starting equilibrium's speed.
@@ -456,7 +463,7 @@ pub(crate) fn fuel_reach(mode: ThrottleMode, start: Steady, end: Steady) -> Resu
 /// Run one slam.
 pub fn slam(s: &SlamSettings) -> Result<SlamOutcome, DoesNotRun> {
     slam_precheck(s)?;
-    let sv = SlamSolver::new(s);
+    let sv = SlamSolver::new(s)?;
     fuel_reach_check(&sv)?;
     let points = sv.march();
     let stop = stop_reason(&sv, &points);

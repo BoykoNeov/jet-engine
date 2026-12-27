@@ -1532,8 +1532,15 @@ the peak by 1.5e-4 K and the thrust by 1e-6.
 panic on the cooled engine and no raw message without a kind. Four cooled two-shaft cuts first read "other": rung 40's closure
 words a flame-out as a bracket that failed. They are named a flame-out where the temperature commanded is within 2 % of the
 compressor's exit. The cooling itself never ended a run there or in 576 hotter slams (the fuel wall comes first), so its own kind
-of stop is a safety net with a unit test. The same census found **an old fault, not touched here: 16 UNCOOLED one-shaft slams end in a
-panic** (rung 34's equilibrium does not bracket) instead of a refusal in words.
+of stop is a safety net with a unit test. The same census found **an old fault: 16 UNCOOLED one-shaft slams ended in a
+panic** (rung 34's equilibrium does not bracket). **Fixed 2026-12-27:** a steady end with no running point is refused in words that
+name the end, as on two shafts; all 571 page-check replies are byte-identical.
+
+**Found while fixing it, OPEN:** 4 000 random slams (3 000 on one shaft, wide knobs) still panic 72 times. In 10 the design itself does not
+run (the Design view fails too, or the fan asks more than the whole compressor gives). In the other 62 a solver's TRIAL point stops
+on a gas-table check that cannot return a refusal: 5 on one shaft (an end near 455 K on the reacting gas, `tau_t_of_pi_t`) and 57 on two
+(mostly an end above 1900 K on the reacting gas: `two_spool_transient.rs` `r40_try_close` tries a mixture richer than the oxygen allows, or
+`face_phi_hp` leaves the tables), where *Fly it* does run. The page still shows its general words there.
 
 **Off is off:** all 558 earlier native replies, 42 slams among them, are byte-identical to the build of the commit before.
 
