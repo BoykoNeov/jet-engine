@@ -478,3 +478,28 @@ fn a_very_cold_end_on_the_reacting_gas_is_refused_in_words() {
         }
     }
 }
+
+/// Colder still, and on the HP vane's reaction law: the turbine's trial expansions below the tables, on each of its three
+/// solves, and a design whose gas reaches the nozzle too weak. Each is answered, none panics (all did until 2026-12-27).
+#[test]
+fn very_cold_throttles_and_a_choked_off_design_are_answered_in_words() {
+    use turbojet::hp_vane::HpVane;
+    let d = Settings { pi_f: 1.0, ..Settings::defaults() };
+    let mut refused = 0;
+    for gas in [GasModel::Reacting, GasModel::ThermallyPerfect] {
+        for hp_vane in [HpVane::Pin, HpVane::Rows { reaction: 0.4 }] {
+            for end in [260.0, 290.0, 330.0, 400.0, 454.0, 600.0] {
+                for mode in ThrottleMode::ALL {
+                    let fly = FlySettings { gas, hp_vane, t0: 220.0, p0: 60_000.0, m0: 0.0, design: d, ..FlySettings::defaults() };
+                    let s = SlamSettings { fly, from: end, to: 1300.0, ramp: 0.5, settle: 0.2, mode };
+                    if let Err(e) = slam(&s) { refused += 1; assert!(e.0.starts_with("At the starting throttle"), "{}", e.0) }
+                }
+            }
+        }
+    }
+    assert!(refused > 0);
+    let weak = FlySettings { gas: GasModel::Perfect, design: Settings { pi_c: 38.0, tt4: 1010.0, eta_c: 0.76, eta_t: 0.76, m0: 0.0, ..d },
+                             ..FlySettings::defaults() };
+    let s = SlamSettings { fly: weak, from: 1000.0, to: 1300.0, ramp: 0.5, settle: 0.2, mode: ThrottleMode::Temperature };
+    if let Err(e) = slam(&s) { assert!(e.0.contains("The design does not run"), "{}", e.0) } else { panic!("ran") }
+}

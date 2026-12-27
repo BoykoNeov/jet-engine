@@ -222,7 +222,8 @@ pub const R34: MatcherHooks = MatcherHooks { try_solve_turbine: try_r34_solve_tu
 /// bracket never failed where this one succeeded (0 of 14 002), so the two agree on the domain
 /// as well. The claim is confirmed for what it names and exceeded for what it implies.
 ///
-/// **The bracket assert stays a PANIC.** It is the same site as rung 31's, and slice I measured
+/// **The bracket guard was a PANIC until 2026-12-27** (the page can fly colder than the grids below; the twin now refuses).
+/// It is the same site as rung 31's, and slice I measured
 /// that one as unreachable from any bracket march; probe 3 re-measured it here and it fired 0
 /// times in ~16 000 instants. *A fallible path with no reachable failure is a gate that measures
 /// nothing.*
@@ -237,7 +238,7 @@ pub fn r34_solve_turbine(
 /// The FALLIBLE twin of [`r34_solve_turbine`]: the sonic-throat [`Abort`] passes through
 /// [`try_illinois`] at the first failing evaluation. The passing path is the same arithmetic —
 /// [`illinois`] has always been `try_illinois` on an `Ok`-wrapped residual — and the bracket
-/// guard stays a panic, as above.
+/// guard is one of its refusals too (2026-12-27).
 pub fn try_r34_solve_turbine(
     m: &OffDesignMatcher, gas: &Gas, tt4: f64, f: f64, eta_t: Option<f64>,
 ) -> Result<(f64, f64, f64), Abort> {
@@ -246,7 +247,7 @@ pub fn try_r34_solve_turbine(
     let mfp4 = try_choked_mfp(gas, tt4, f)?;
 
     let resid = |pi_t: f64| -> Result<f64, Abort> {
-        let (tau_t, tt5) = m.tau_t_of_pi_t(gas, tt4, f, pi_t, Some(eta_t));
+        let (tau_t, tt5) = m.try_tau_t_of_pi_t(gas, tt4, f, pi_t, Some(eta_t))?;
         let mfp9 = try_choked_mfp(gas, tt5, f)?;
         Ok(pi_t / powp(tau_t, 0.5) - m.a4 * mfp4 / (m.a8 * m.pi_n * mfp9))
     };
@@ -258,12 +259,11 @@ pub fn try_r34_solve_turbine(
         lo *= 1.1;
     }
     let (flo, fhi) = (resid(lo)?, resid(hi)?);
-    assert!(
-        flo < 0.0 && 0.0 < fhi,
-        "turbine choke-match bracket does not straddle the root"
-    );
+    if !(flo < 0.0 && 0.0 < fhi) {
+        return Err(Abort("turbine choke-match bracket does not straddle the root".to_string()));
+    }
     let pi_t = try_illinois(resid, lo, hi, flo, fhi, 1e-11, ILLINOIS_MAXIT)?;
-    let (tau_t, tt5) = m.tau_t_of_pi_t(gas, tt4, f, pi_t, Some(eta_t));
+    let (tau_t, tt5) = m.try_tau_t_of_pi_t(gas, tt4, f, pi_t, Some(eta_t))?;
     Ok((pi_t, tau_t, tt5))
 }
 
@@ -556,7 +556,7 @@ impl SpoolTransient {
         let cap = mm.hp_cap.get();
         let eta_t = cmap.eta_t_at(mm.eta_t, nu * powp(self.inner.tt4_d / tt4, 0.5));
         let noz = |y: f64| -> Result<(f64, f64, crate::components::NozzleExit), Abort> {
-            let (tau, tt5) = mm.tau_t_of_pi_t(wg, tt4, f, y, Some(eta_t));
+            let (tau, tt5) = mm.try_tau_t_of_pi_t(wg, tt4, f, y, Some(eta_t))?;
             let s5 = FlowState { tt: tt5, pt: y * pt4, mdot: 1.0, far: f };
             Ok((tau, tt5, Nozzle::convergent(p0, mm.pi_n).try_apply(&s5, wg)?))
         };
@@ -780,7 +780,7 @@ impl SpoolTransient {
     ) -> Result<(f64, f64, f64, crate::components::NozzleExit), Abort> {
         let mm = self.m();
         let state_at = |pi_t: f64| -> Result<(f64, f64, crate::components::NozzleExit), Abort> {
-            let (tau_t, tt5) = mm.tau_t_of_pi_t(wgas, tt4, f, pi_t, Some(eta_t));
+            let (tau_t, tt5) = mm.try_tau_t_of_pi_t(wgas, tt4, f, pi_t, Some(eta_t))?;
             let s5 = FlowState { tt: tt5, pt: pi_t * pt4, mdot: mdot4, far: f };
             let exit = Nozzle::convergent(p0, mm.pi_n).try_apply(&s5, wgas)?;
             Ok((tau_t, tt5, exit))

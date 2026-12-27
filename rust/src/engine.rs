@@ -207,8 +207,9 @@ impl Engine {
         self.try_run(flight, mdot).unwrap_or_else(|e| panic!("{}", e.0))
     }
 
-    /// [`run`](Self::run) with the SCORE fallible (a design with next to no thrust has no efficiency cascade to close):
-    /// the pages' flown engines refuse such a design in words. Everything before the score panics as `run` does.
+    /// [`run`](Self::run) with the NOZZLE and the SCORE fallible (the gas can reach the nozzle below the outside pressure,
+    /// and a design with next to no thrust has no efficiency cascade to close): the pages' flown engines refuse such a
+    /// design in words. Everything before the nozzle panics as `run` does.
     pub fn try_run(&self, flight: &FlightCondition, mdot: f64) -> Result<EngineResult, Abort> {
         let gas = &self.gas;
 
@@ -248,7 +249,7 @@ impl Engine {
                              {compressor_power}");
                 }
                 Component::Nozzle(nozzle) => {
-                    let exit = nozzle.apply(&state, gas);
+                    let exit = nozzle.try_apply(&state, gas)?;
                     state = exit.state;                 // station-9 TOTALS go on the table
                     m9 = exit.m9;                       // statics ride out
                     t9 = exit.t9;

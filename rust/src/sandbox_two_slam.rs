@@ -243,6 +243,8 @@ fn steady_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64)
              inlet), but the solver that follows the shafts through a slam searches only up to {FLOW_SEARCHED} times. This throttle is far \
              hotter than the engine was designed for: pick a cooler one, or raise the design's turbine-inlet temperature.",
             st.point.n_fan_corr * st.point.phi_fan))),
+        // A table miss says where a trial point was, not what the engine lacks: *Fly it*'s own reason where it has one.
+        (Err(DoesNotRun(m)), Some(e)) if e.0.contains("root not bracketed") => Err(DoesNotRun(format!("{lead}{m}"))),
         (_, Some(e)) => Err(words(e, &lead)),
         (Err(DoesNotRun(m)), None) => Err(DoesNotRun(format!("{lead}{m}"))),
         (Ok(_), None) => Err(DoesNotRun(format!(
