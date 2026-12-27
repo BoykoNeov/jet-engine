@@ -1478,6 +1478,14 @@ pub struct SpoolPoint {
     pub choked: bool,
 }
 
+/// [`fly_solver`], a design with next to no thrust (whose efficiencies do not close) refused in words first.
+pub(crate) fn try_fly_solver(s: &FlySettings) -> Result<SpoolTransient, DoesNotRun> {
+    let d = s.capture();
+    build_turbojet(d.gas.gas(), d.pi_c, d.tt4, d.p0, d.losses()).try_run(&d.flight(), d.mdot)
+        .map_err(|e| DoesNotRun(format!("The design does not run: {}", explain(&e.0))))?;
+    Ok(fly_solver(s))
+}
+
 /// Capture the hardware and build the solver for this flight. A FRESH solver every call: the
 /// reacting/equilibrium gases memoise per fuel-air ratio and never forget, so a long-lived solver
 /// carries a growing memo (plan § 10.5); a capture costs ~1.5 ms.
@@ -1620,7 +1628,7 @@ pub fn fly(s: &FlySettings) -> Result<FlyOutcome, DoesNotRun> {
     if s.cooling.is_some() {
         return sandbox_cooled_fly::fly(s);
     }
-    let st = fly_solver(s);
+    let st = try_fly_solver(s)?;
     let design = st.inner.inner.reference.clone();
     let fl = s.flight();
     let cmap = s.map.map().with_phi_surge(s.phi_surge);

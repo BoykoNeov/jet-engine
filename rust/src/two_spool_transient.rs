@@ -75,7 +75,7 @@ use std::collections::HashMap;
 
 use crate::components::{try_choked_mfp, ram_recovery};
 use crate::engine::{Engine, FlightCondition};
-use crate::gas::{powp, Abort, FlowState, Gas};
+use crate::gas::{is_rich, powp, Abort, FlowState, Gas};
 use crate::map::ComponentMap;
 use crate::matcher::Branch;
 use crate::spool::{try_illinois, SpoolTransient, ILLINOIS_MAXIT};
@@ -2020,7 +2020,8 @@ pub fn take_low_start_rescues() -> u64 {
 
 /// The HP face's flow coefficient at the LP face flow `m_lp` — the pre-burner lines of the four
 /// closures' `ev`, with `core_frac` the share of the face air the HP compressor gets (`1 − b`;
-/// `1` for rung 40). No burner, so it cannot fail.
+/// `1` for rung 40). No burner; a flow whose LP exit is colder than the gas tables reach has its pressure ratio on the
+/// floor and the HP face far past its wall, so it reads `+inf` there (any other table miss: NaN, no reading).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn face_phi_hp(
     c: &TwoSpoolMapCore, gas: &Gas, tt2: f64, pt2: f64, n_lp: f64, nu_hp: f64, core_frac: f64, m_lp: f64,
@@ -2030,7 +2031,11 @@ pub(crate) fn face_phi_hp(
     let tt25 = tt2 * tau_lpc;
     let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
     let h2 = gas.h_c(tt2);
-    let pi_lpc = gas.pr_c(gas.t_from_h_c(h2 + eta_lpc * (gas.h_c(tt25) - h2))) / gas.pr_c(tt2);
+    let h25s = h2 + eta_lpc * (gas.h_c(tt25) - h2);
+    let Ok(tt25s) = gas.try_t_from_h_c(h25s) else {
+        return if h25s < h2 { f64::INFINITY } else { f64::NAN };
+    };
+    let pi_lpc = gas.pr_c(tt25s) / gas.pr_c(tt2);
     let face = m_lp * c.mcorr_lp_d * pt2 / powp(tt2, 0.5);
     let m_hp = (core_frac * face * powp(tt25, 0.5) / (pi_lpc * pt2)) / c.mcorr_hp_d;
     m_hp / (nu_hp * powp(c.tt25_d / tt25, 0.5))
@@ -2051,8 +2056,14 @@ pub(crate) fn face_phi_hp(
 /// here, from 0.02 in 0.02 steps, as the closures do). Returns the root on `[lo, cap]` only if the
 /// HP wall binds inside `(lo, hi)`, `g(lo) < 0 < g(cap)`; otherwise `None`, and the closure refuses
 /// as before. Every closure whose bracket held never reaches this, so it is bit for bit what it was.
+///
+/// **THE RICH WALL (2026-12-27), the same repair at the burner.** At a flow far above the root the compressors heat the
+/// air little, so on the reacting gas reaching a hot `Tt4` there can need more fuel than the air can burn — at the TRIAL
+/// flow, not at the running point. `at_hi` is `g(hi)`'s own failure, where it failed; where that, or `g` at the HP wall,
+/// is such a mixture, the high end comes down by bisection to the first flow that burns lean with `g > 0`. If there is
+/// none the engine really needs the rich mixture, and its words are returned. (These trials were panics before.)
 pub(crate) fn hp_wall_rescue<P, G>(
-    map_hp: &ComponentMap, lo: Option<(f64, f64)>, hi: f64, phi_hp_at: P, g: G,
+    map_hp: &ComponentMap, lo: Option<(f64, f64)>, hi: f64, at_hi: Option<&Abort>, phi_hp_at: P, g: G,
 ) -> Option<Result<f64, Abort>>
 where
     P: Fn(f64) -> f64,
@@ -2060,7 +2071,9 @@ where
 {
     let wall = map_hp.phi_max(0.1);
     // `!(x > y)` so a NaN face coefficient refuses rather than bisects.
-    if !(phi_hp_at(hi) > wall) {
+    let walled = phi_hp_at(hi) > wall;
+    let rich_hi = at_hi.filter(|e| is_rich(e));
+    if !walled && rich_hi.is_none() {
         return None;
     }
     let (lo, glo) = match lo {
@@ -2081,15 +2094,27 @@ where
     if !(glo < 0.0) || !(phi_hp_at(lo) < wall) {
         return None;
     }
-    let (mut a, mut b) = (lo, hi);
-    for _ in 0..200 {
-        let mid = 0.5 * (a + b);
-        if mid <= a || mid >= b {
-            break;
+    let at_cap = if walled {
+        let (mut a, mut b) = (lo, hi);
+        for _ in 0..200 {
+            let mid = 0.5 * (a + b);
+            if mid <= a || mid >= b {
+                break;
+            }
+            if phi_hp_at(mid) <= wall { a = mid } else { b = mid }
         }
-        if phi_hp_at(mid) <= wall { a = mid } else { b = mid }
-    }
-    let gcap = g(a).ok()?;
+        (a, g(a))
+    } else {
+        (hi, Err(rich_hi.expect("checked above").clone()))
+    };
+    let (lo, glo, a, gcap) = match at_cap {
+        (a, Ok(v)) => (lo, glo, a, v),
+        (a, Err(e)) if is_rich(&e) => match below_rich(&g, (lo, glo), a) {
+            Some((lo, glo, a, v)) => (lo, glo, a, v),
+            None => return Some(Err(e)),
+        },
+        _ => return None,
+    };
     if !(0.0 < gcap) {
         return None;
     }
@@ -2107,6 +2132,24 @@ where
 /// flow follows from the SAME physical air flow through the LP face, so `m_H` is determined by
 /// `m_L` — one unknown, one equation. NO shaft balance is used anywhere here: that residual is the
 /// whole point of the rung.
+/// Between a lean flow `lo` with `g < 0` and a rich one `hi`: `(lo, g(lo), m, g(m))` at a lean `m` with `g(m) > 0`.
+fn below_rich<G: Fn(f64) -> Result<f64, Abort>>(
+    g: &G, (mut lo, mut glo): (f64, f64), mut hi: f64,
+) -> Option<(f64, f64, f64, f64)> {
+    for _ in 0..200 {
+        let mid = 0.5 * (lo + hi);
+        if mid <= lo || mid >= hi {
+            break;
+        }
+        match g(mid) {
+            Ok(v) if v > 0.0 => return Some((lo, glo, mid, v)),
+            Ok(v) => (lo, glo) = (mid, v),
+            Err(_) => hi = mid,
+        }
+    }
+    None
+}
+
 fn r40_try_close(
     t: &TwoSpoolTransientCore, nu_lp: f64, nu_hp: f64, tt4: f64, tt2: f64, pt2: f64,
 ) -> Result<CloseState, Abort> {
@@ -2198,7 +2241,7 @@ fn r40_try_close(
     let phi_hp_at = |m: f64| face_phi_hp(c, gas, tt2, pt2, n_lp, nu_hp, 1.0, m);
     let ghi = match g(hi) {
         Ok(v) => v,
-        Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, phi_hp_at, g) {
+        Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, Some(&e), phi_hp_at, g) {
             Some(root) => return ev(root?),
             None => return Err(e),
         },
@@ -2224,7 +2267,7 @@ fn r40_try_close(
         }
     }
     let Some(lo) = lo.filter(|_| glo < 0.0 && 0.0 < ghi) else {
-        if let Some(root) = lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, phi_hp_at, g)) {
+        if let Some(root) = lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, None, phi_hp_at, g)) {
             return ev(root?);
         }
         CLOSE_BRACKET_FAILS.with(|x| x.set(x.get() + 1));

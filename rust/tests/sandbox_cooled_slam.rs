@@ -114,3 +114,20 @@ fn stops_and_refusals_are_in_words() {
     let fan = FlySettings { design: Settings { alpha: 6.0, ..d.design }, ..d };
     assert!(text(&slam(&on(fan, GasModel::Perfect, Shares::ReSet, ThrottleMode::Fuel)), "reason").contains("turbofan"));
 }
+
+/// Two cooled slams that PANICKED until 2026-12-27: a fuel-metered trial burning past the gas tables' 4000 K (it runs),
+/// and a design with next to no thrust (refused in words).
+#[test]
+fn a_cooled_slam_whose_trial_point_leaves_the_tables_runs_and_a_thrustless_design_is_refused() {
+    let reply = |s: &SlamSettings| turbojet::sandbox::call(&turbojet::jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact());
+    let d = |pi_c, tt4, pi_f| Settings { pi_c, tt4, pi_f, ..Settings::defaults() };
+    let fly = FlySettings { gas: GasModel::Reacting, design: d(38.03588178001821, 1075.0206545630647, 1.905904881213512),
+                            t0: 219.83440491339744, p0: 97641.87514300543, m0: 1.725394780481829,
+                            cooling: Some(Shares::Fixed), ..FlySettings::defaults() };
+    let s = SlamSettings { fly, from: 2275.9373672586976, to: 2082.505504578254, ramp: 0.98, settle: 0.5, mode: ThrottleMode::Fuel };
+    assert!(reply(&s).starts_with("{\"ok\":1"), "{:.300}", reply(&s));
+    let fly = FlySettings { gas: GasModel::Perfect, design: d(37.94703313112846, 1003.2606386572139, 1.0),
+                            t0: 226.2274833778746, p0: 32265.694068711877, m0: 0.0, cooling: Some(Shares::ReSet), ..fly };
+    let r = reply(&SlamSettings { fly, from: 1813.5, to: 1936.5, mode: ThrottleMode::Temperature, ..s });
+    assert!(r.starts_with("{\"ok\":0,\"reason\":\"The cooled design does not run: The efficiency bookkeeping failed"), "{r:.300}");
+}

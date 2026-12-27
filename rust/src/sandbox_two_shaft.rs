@@ -35,6 +35,12 @@ pub fn precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
         return no("A bypass stream needs a fan pressure rise: with a fan pressure ratio of 1 nothing drives air around \
                    the core. Set the fan pressure ratio above 1, or the bypass ratio to 0.");
     }
+    if s.design.pi_f >= s.design.pi_c {
+        return Err(DoesNotRun(format!(
+            "On two shafts the fan's pressure ratio ({:.2}) must be below the whole compressor's ({:.2}): the \
+             high-pressure compressor behind it does the rest, and here nothing is left for it. Lower the fan pressure \
+             ratio or raise the compressor's on the Design view.", s.design.pi_f, s.design.pi_c)));
+    }
     if s.ab.is_some() && s.design.alpha > 0.0 {
         return no("The afterburner is not modelled on a turbofan (it would need the two streams mixed first). Set the \
                    bypass ratio to 0, or remove the afterburner.");

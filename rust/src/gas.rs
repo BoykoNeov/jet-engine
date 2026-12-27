@@ -248,6 +248,15 @@ pub fn formation_products_mass(f: f64) -> f64 {
 /// The return ORDER (N2, Ar, CO2, H2O, O2) reproduces the Python dict's insertion order,
 /// because [`mixture`] sums over it and float addition is not associative.
 pub fn products_composition(f: f64) -> Vec<(&'static str, f64)> {
+    try_products_composition(f).unwrap_or_else(|e| panic!("{}", e.0))
+}
+
+/// Whether `e` is [`try_products_composition`]'s refusal: the mixture needs more fuel than the air can burn.
+pub fn is_rich(e: &Abort) -> bool { e.0.starts_with("rich mixture f=") }
+
+/// The FALLIBLE twin of [`products_composition`] (2026-12-27): an off-design solver's TRIAL point can ask for a rich
+/// mixture (a far-off flow, whose air reaches the burner cold) where the running point itself burns lean.
+pub fn try_products_composition(f: f64) -> Result<Vec<(&'static str, f64)>, Abort> {
     let x = air_mole_fractions();
     let xg = |name: &str| x.iter().find(|&&(s, _)| s == name).unwrap().1;
     let n_fuel = f * m_air() / M_CH2;
@@ -261,16 +270,18 @@ pub fn products_composition(f: f64) -> Vec<(&'static str, f64)> {
     let o2 = comp[4].1;
     // LEAN GUARD (rung-4 conservation assert): rich f is out of scope and must TRIP, not
     // silently produce a negative O2 mole number.
-    assert!(o2 > 0.0,
-        "rich mixture f={f:.4} >= f_stoich={:.4}: excess O2 <= 0 (rich combustion / \
-         dissociation is rung 5, out of rung-4 scope)", f_stoich());
+    if !(o2 > 0.0) {
+        return Err(Abort(format!(
+            "rich mixture f={f:.4} >= f_stoich={:.4}: excess O2 <= 0 (rich combustion / \
+             dissociation is rung 5, out of rung-4 scope)", f_stoich())));
+    }
     // ATOM CONSERVATION: C, H, O balance, built once per composition.
     assert!((comp[2].1 - n_fuel).abs() < 1e-12, "C balance");
     assert!((2.0 * comp[3].1 - 2.0 * n_fuel).abs() < 1e-12, "H balance");
     let o_in = 2.0 * xg("O2");
     let o_out = 2.0 * comp[2].1 + comp[3].1 + 2.0 * comp[4].1;
     assert!((o_out - o_in).abs() < 1e-12, "O balance");
-    comp
+    Ok(comp)
 }
 
 /// Mole-weight a species mixture into `(A_low, A_high, R)`.
@@ -693,18 +704,30 @@ impl Clone for ReactingSection {
     fn clone(&self) -> Self { ReactingSection::default() }
 }
 
+/// How many mixtures a [`ReactingSection`] remembers at once.
+const SECTIONS_KEPT: usize = 1 << 16;
+
 impl ReactingSection {
     pub fn new() -> Self { Self::default() }
 
     pub fn section_for(&self, far: f64) -> TpgSection {
+        self.try_section_for(far).unwrap_or_else(|e| panic!("{}", e.0))
+    }
+
+    /// The FALLIBLE twin: a rich `far` has no section — see [`try_products_composition`].
+    pub fn try_section_for(&self, far: f64) -> Result<TpgSection, Abort> {
         let key = far.to_bits();
         if let Some(&sec) = self.cache.borrow().get(&key) {
-            return sec;
+            return Ok(sec);
         }
-        let (a_low, a_high, r) = mixture(&products_composition(far));
+        let (a_low, a_high, r) = mixture(&try_products_composition(far)?);
         let sec = TpgSection::new(a_low, a_high, r);
-        self.cache.borrow_mut().insert(key, sec);
-        sec
+        let mut cache = self.cache.borrow_mut();
+        // The memo is bounded (2026-12-27): a cooled slam whose shares do not settle asks for millions of mixtures and
+        // filled several gigabytes. A dropped section is rebuilt bit for bit.
+        if cache.len() >= SECTIONS_KEPT { cache.clear() }
+        cache.insert(key, sec);
+        Ok(sec)
     }
 
     pub fn cp(&self, t: f64, far: f64) -> f64 { self.section_for(far).cp(t) }
@@ -1683,6 +1706,14 @@ impl Gas {
     // per-f mixture. Downstream of the burner, callers pass `state.far`.
     pub fn cp_t_at(&self, t: f64, far: f64) -> f64 { self.hot.cp(t, far) }
     pub fn h_t(&self, t: f64, far: f64) -> f64 { self.hot.h(t, far) }
+    /// Refuse a mixture this gas cannot burn: on the reacting gas, one with no oxygen left. The other gases do not
+    /// track it here (the equilibrium burner has its own refusal), so they always pass.
+    pub fn try_lean(&self, far: f64) -> Result<(), Abort> {
+        match &self.hot {
+            Section::Reacting(s) => s.try_section_for(far).map(|_| ()),
+            _ => Ok(()),
+        }
+    }
     pub fn pr_t(&self, t: f64, far: f64) -> f64 { self.hot.pr(t, far) }
     pub fn t_from_h_t(&self, h: f64, far: f64) -> f64 { self.hot.t_from_h(h, far) }
     pub fn t_from_pr_t(&self, pr: f64, far: f64) -> f64 { self.hot.t_from_pr(pr, far) }

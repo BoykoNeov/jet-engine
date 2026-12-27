@@ -1537,6 +1537,8 @@ impl TwoSpoolCore {
         for _ in 0..Self::MAX {
             let h4 = gas.h_t(tt4, f);
             let f_new = (h4 - h3) / (self.eta_b * gas.hpr() - h4);
+            // `f` climbs to its root from below, so a rich iterate means no lean mixture reaches this `Tt4`.
+            gas.try_lean(f_new)?;
             if (f_new - f).abs() <= Self::TOL * (f_new + 1e-30) {
                 return Ok(f_new);
             }
@@ -2459,8 +2461,8 @@ pub fn hp_eta_loop_closed(
         r_prev = r;
         eta = nxt;
     }
-    panic!("rung-39 HP efficiency secant did not converge at Tt4={tt4}; moderate the HP map \
-            coefficients or the throttle.");
+    Err(Abort(format!("rung-39 HP efficiency secant did not converge at Tt4={tt4}; moderate the HP map \
+            coefficients or the throttle.")))
 }
 
 /// The LP efficiency fixed point — **it reads `pi_hpc`, and that is THE ONE ARROW the map
@@ -2494,8 +2496,8 @@ pub fn lp_eta_loop_arrow(
         r_prev = r;
         eta = nxt;
     }
-    panic!("rung-39 LP efficiency secant did not converge at Tt4={tt4}; moderate the LP map \
-            coefficients or the throttle.");
+    Err(Abort(format!("rung-39 LP efficiency secant did not converge at Tt4={tt4}; moderate the LP map \
+            coefficients or the throttle.")))
 }
 
 // --- the hook bodies: state off the core, arithmetic in the free functions -----------------

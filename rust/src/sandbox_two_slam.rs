@@ -21,6 +21,7 @@ use crate::fuel_transient::{FuelLimiters, FuelTransientCore};
 use crate::gas::{FlowState, Gas};
 use crate::flown_turbofan::split_rung109;
 use crate::gas::Abort;
+use crate::engine::FlightCondition;
 use crate::hp_vane::HpVane;
 use crate::jobj;
 use crate::matcher::Branch;
@@ -196,15 +197,65 @@ pub struct TwoSlamOutcome {
     pub stop: Option<Stop>,
 }
 
+/// The steady ends' faster starts (both shafts, over design speed), tried only where rung 40's own refused: hot of a cool
+/// design both shafts run far over design speed, and the Newton cannot start from full speed.
+const HIGH_STARTS: [f64; 4] = [1.15, 1.3, 1.45, 1.6];
+
+/// The largest flow the closures search, over the design's (corrected): rung 40's literal wall.
+const FLOW_SEARCHED: f64 = 2.5;
+
+/// Whether the shafts come back to this steady point when nudged: both eigenvalues of the speeds' rates negative. The
+/// two-shaft balance has a second, far slower root (about a tenth of design speed) that they run away from; a throttle
+/// move from it is not a running engine's.
+fn holds(core: &FuelTransientCore, fl: &FlightCondition, i: &Instant2, tt4: f64) -> bool {
+    const H: f64 = 1e-4;
+    let at = |a: f64, b: f64| core.inner.try_instant(fl, a, b, tt4).map(|x| (x.phi_lp_dot / core.rho(), x.phi_hp_dot));
+    let (l, h) = (i.nu_lp, i.nu_hp);
+    match (at(l + H, h), at(l - H, h), at(l, h + H), at(l, h - H)) {
+        (Ok(a), Ok(b), Ok(c), Ok(d)) => {
+            let (j11, j21, j12, j22) = (a.0 - b.0, a.1 - b.1, c.0 - d.0, c.1 - d.1);
+            j11 + j22 < 0.0 && j11 * j22 - j12 * j21 > 0.0
+        }
+        // A point at the edge of what can be worked out is not judged.
+        _ => true,
+    }
+}
+
+/// One steady end: rung 40's equilibrium — *Fly it*'s point — or its refusal in words that name the end.
+fn steady_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64) -> Result<Instant2, DoesNotRun> {
+    let fl = s.fly.flight();
+    let solve = |start| core.inner.try_equilibrium(&fl, tt4, start).map(|(i, _, _)| i);
+    let first = solve(None);
+    let runaway = matches!(&first, Ok(i) if !holds(core, &fl, i, tt4));
+    let refused = match first {
+        Ok(i) if !runaway => return Ok(i),
+        Ok(_) => None,
+        Err(e) => Some(e),
+    };
+    if let Some(i) = HIGH_STARTS.iter().filter_map(|&x| solve(Some((x, x))).ok()).find(|i| holds(core, &fl, i, tt4)) {
+        return Ok(i);
+    }
+    let lead = format!("At the {which} throttle ({tt4:.0} K): ");
+    // *Fly it*'s steady solver does not search over the flow, so it can say what stopped this one.
+    match (crate::sandbox_two_shaft::fly(&s.at(tt4)), refused) {
+        (Ok((_, st)), _) if st.point.n_fan_corr * st.point.phi_fan > FLOW_SEARCHED => Err(DoesNotRun(format!(
+            "{lead}The engine runs here (see Fly it), drawing {:.2} times its design airflow (corrected for the air at its \
+             inlet), but the solver that follows the shafts through a slam searches only up to {FLOW_SEARCHED} times. This throttle is far \
+             hotter than the engine was designed for: pick a cooler one, or raise the design's turbine-inlet temperature.",
+            st.point.n_fan_corr * st.point.phi_fan))),
+        (_, Some(e)) => Err(words(e, &lead)),
+        (Err(DoesNotRun(m)), None) => Err(DoesNotRun(format!("{lead}{m}"))),
+        (Ok(_), None) => Err(DoesNotRun(format!(
+            "{lead}The slam's solver finds only a very slow steady point here, one the shafts would run away from. Pick \
+             another throttle."))),
+    }
+}
+
 impl TwoSlamSolver {
     /// Build the plant, solve both endpoints (rung 40's equilibrium — *Fly it*'s point), and the schedule.
     pub fn new(s: &SlamSettings) -> Result<Self, DoesNotRun> {
         let core = plant(&s.fly)?;
-        let fl = s.fly.flight();
-        let eq = |which: &str, tt4: f64| {
-            core.inner.try_equilibrium(&fl, tt4, None).map(|(i, _, _)| TwoAt::of(&i))
-                .map_err(|e| words(e, &format!("At the {which} throttle ({tt4:.0} K): ")))
-        };
+        let eq = |which: &str, tt4: f64| steady_end(&core, s, which, tt4).map(|i| TwoAt::of(&i));
         let (start, end) = (eq("starting", s.from)?, eq("final", s.to)?);
         // The Controls view's lean wall (plan § 40): rung 43's 0.004 is a search bound, and a steady end can burn
         // leaner; the wall drops to half the leaner end's mixture there, so the march's first closure reaches its start.

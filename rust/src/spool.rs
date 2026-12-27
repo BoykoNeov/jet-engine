@@ -251,7 +251,12 @@ pub fn try_r34_solve_turbine(
         Ok(pi_t / powp(tau_t, 0.5) - m.a4 * mfp4 / (m.a8 * m.pi_n * mfp9))
     };
 
-    let (lo, hi) = (0.02, 0.999);
+    // Near 450 K the literal low end expands the gas below the tables' 150 K (a panic until 2026-12-27): there the
+    // bracket starts at the first deeper-than-the-root expansion the tables hold. The root itself is far above it.
+    let (mut lo, hi) = (0.02, 0.999);
+    while lo < hi && m.try_tau_t_of_pi_t(gas, tt4, f, lo, Some(eta_t)).is_err() {
+        lo *= 1.1;
+    }
     let (flo, fhi) = (resid(lo)?, resid(hi)?);
     assert!(
         flo < 0.0 && 0.0 < fhi,
@@ -632,7 +637,7 @@ impl SpoolTransient {
         // pi_c via the enthalpy/pr inverse (the exact inverse of Compressor::apply; the cold
         // h_c/pr_c are composition-free, so this needs no frozen hot gas).
         let (h2, h3) = (gas.h_c(tt2), gas.h_c(tt3));
-        let tt3s = gas.t_from_h_c(h2 + eta_c * (h3 - h2));
+        let tt3s = gas.try_t_from_h_c(h2 + eta_c * (h3 - h2))?;
         let pi_c = gas.pr_c(tt3s) / gas.pr_c(tt2);
         let pt4 = mm.pi_b * pi_c * pt2;
         let f = mm.try_solve_f(tt3, pt4, tt4)?;
@@ -1342,6 +1347,11 @@ impl SpoolTransient {
     /// 35/43 alike, and still open). § 5.13 probe 3 measured it firing 0 times, and slice I's rule
     /// says a fallible path with no reachable failure gates nothing.
     pub fn tt4_from_f(&self, tt3: f64, f: f64) -> f64 {
+        self.try_tt4_from_f(tt3, f).unwrap_or_else(|e| panic!("{}", e.0))
+    }
+
+    /// The FALLIBLE twin: a trial mixture too rich to burn, or a flame past the gas tables' 4000 K.
+    pub fn try_tt4_from_f(&self, tt3: f64, f: f64) -> Result<f64, Abort> {
         let mm = self.m();
         let gas = mm.gas();
         assert!(
@@ -1350,7 +1360,8 @@ impl SpoolTransient {
              gas; use Tt4-control (equilibrium/integrate) for the reacting-gas cycle."
         );
         let h4 = (gas.h_c(tt3) + f * mm.eta_b * gas.hpr()) / (1.0 + f);
-        gas.t_from_h_t(h4, f)
+        gas.try_lean(f)?;
+        gas.try_t_from_h_t(h4, f)
     }
 
     /// One trial of rung 35's forward closure — Python's `_close_compressor_fuel`'s `eval_m`.
@@ -1369,14 +1380,14 @@ impl SpoolTransient {
         let tt3 = tt2 * tau_c;
         let eta_c = cmap.eta_c_at(mm.eta_c, phi, n);
         let (h2, h3) = (gas.h_c(tt2), gas.h_c(tt3));
-        let tt3s = gas.t_from_h_c(h2 + eta_c * (h3 - h2));
+        let tt3s = gas.try_t_from_h_c(h2 + eta_c * (h3 - h2))?;
         let pi_c = gas.pr_c(tt3s) / gas.pr_c(tt2);
         let pt4 = mm.pi_b * pi_c * pt2;
         // m fixes mdot_air (the corrected-flow definition, the exact inverse of the m_imp line);
         // FUEL is imposed => f and Tt4 are OUTPUTS — the inversion against the pinned-Tt4 closure.
         let mdot_air = m * self.inner.mdot_corr_d * pt2 / powp(tt2, 0.5);
         let f = mdot_fuel / mdot_air;
-        let tt4 = self.tt4_from_f(tt3, f);
+        let tt4 = self.try_tt4_from_f(tt3, f)?;
         let wgas = mm.try_working_gas(f, tt4, pt4)?;
         let wg = wgas.as_ref().unwrap_or(gas);
         let (mdot4, hp) = self.a4_flow(wg, tt4, f, pt4, mdot_air * (1.0 + f), cmap, "rung 35's fuel closure")?;
@@ -1588,7 +1599,7 @@ impl SpoolTransient {
         let tt3 = tt2 * tau_c;
         let eta_c = cmap.eta_c_at(mm.eta_c, phi, n);
         let (h2, h3) = (gas.h_c(tt2), gas.h_c(tt3));
-        let tt3s = gas.t_from_h_c(h2 + eta_c * (h3 - h2));
+        let tt3s = gas.try_t_from_h_c(h2 + eta_c * (h3 - h2))?;
         Ok(gas.pr_c(tt3s) / gas.pr_c(tt2))
     }
 

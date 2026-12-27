@@ -698,7 +698,7 @@ pub fn close_uncooled(
         let tt25 = tt2 * tau_lpc;
         let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
         let h25 = gas.h_c(tt25);
-        let pi_lpc = gas.pr_c(gas.t_from_h_c(h2 + eta_lpc * (h25 - h2))) / pr2;
+        let pi_lpc = gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2;
         let pt25 = pi_lpc * pt2;
         let mdot_face_trial = m_lp * c.mcorr_lp_d * pt2 / powp(tt2, 0.5);
         // THE EXTRACTION, at station 25.
@@ -712,7 +712,7 @@ pub fn close_uncooled(
         let tt3 = tt25 * tau_hpc;
         let eta_hpc = c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp);
         let h3 = gas.h_c(tt3);
-        let pi_hpc = gas.pr_c(gas.t_from_h_c(h25 + eta_hpc * (h3 - h25))) / gas.pr_c(tt25);
+        let pi_hpc = gas.pr_c(gas.try_t_from_h_c(h25 + eta_hpc * (h3 - h25))?) / gas.pr_c(tt25);
         let pt4 = c.base.pi_b * pi_hpc * pt25;
 
         let f = c.base.try_solve_f(tt3, pt4, tt4)?;
@@ -755,7 +755,7 @@ pub fn close_uncooled(
     let phi_hp_at = |m: f64| face_phi_hp(c, gas, tt2, pt2, n_lp, nu_hp, 1.0 - b, m);
     let ghi = match g(hi) {
         Ok(v) => v,
-        Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, phi_hp_at, g) {
+        Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, Some(&e), phi_hp_at, g) {
             Some(root) => return ev(root?),
             None => return Err(e),
         },
@@ -769,7 +769,7 @@ pub fn close_uncooled(
         }
     }
     let Some(lo) = lo.filter(|_| glo < 0.0 && 0.0 < ghi) else {
-        if let Some(root) = lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, phi_hp_at, g)) {
+        if let Some(root) = lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, None, phi_hp_at, g)) {
             return ev(root?);
         }
         bump(&CLOSE_BRACKET_FAILS);
@@ -841,7 +841,7 @@ pub fn close_fuel_uncooled(
         let tt25 = tt2 * tau_lpc;
         let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
         let h25 = gas.h_c(tt25);
-        let pi_lpc = gas.pr_c(gas.t_from_h_c(h2 + eta_lpc * (h25 - h2))) / pr2;
+        let pi_lpc = gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2;
         let pt25 = pi_lpc * pt2;
         let mdot_face_trial = m_lp * c.mcorr_lp_d * pt2 / powp(tt2, 0.5);
         let mdot_core = (1.0 - b) * mdot_face_trial;
@@ -853,7 +853,7 @@ pub fn close_fuel_uncooled(
         let tt3 = tt25 * tau_hpc;
         let eta_hpc = c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp);
         let h3 = gas.h_c(tt3);
-        let pi_hpc = gas.pr_c(gas.t_from_h_c(h25 + eta_hpc * (h3 - h25))) / gas.pr_c(tt25);
+        let pi_hpc = gas.pr_c(gas.try_t_from_h_c(h25 + eta_hpc * (h3 - h25))?) / gas.pr_c(tt25);
         let pt4 = c.base.pi_b * pi_hpc * pt25;
 
         // THE ONE PLACE THE BLEED CHANGES THE CONTROL — `mdot_core`, not the face flow.

@@ -136,7 +136,7 @@ impl Turbofan {
     pub fn try_run(&self, flight: &FlightCondition, mdot: f64) -> Result<TurbofanResult, Abort> {
         if self.fan.alpha == 0.0 {
             // THE REDUCE, by dispatch: the turbojet's own run, untouched.
-            let core = self.engine.run(flight, mdot);
+            let core = self.engine.try_run(flight, mdot)?;
             let core_thrust = core.performance.specific_thrust;
             return Ok(TurbofanResult { alpha: 0.0, core, fan: None, core_thrust, fan_thrust: 0.0 });
         }

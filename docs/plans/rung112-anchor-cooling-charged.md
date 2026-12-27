@@ -1536,11 +1536,29 @@ of stop is a safety net with a unit test. The same census found **an old fault: 
 panic** (rung 34's equilibrium does not bracket). **Fixed 2026-12-27:** a steady end with no running point is refused in words that
 name the end, as on two shafts; all 571 page-check replies are byte-identical.
 
-**Found while fixing it, OPEN:** 4 000 random slams (3 000 on one shaft, wide knobs) still panic 72 times. In 10 the design itself does not
-run (the Design view fails too, or the fan asks more than the whole compressor gives). In the other 62 a solver's TRIAL point stops
-on a gas-table check that cannot return a refusal: 5 on one shaft (an end near 455 K on the reacting gas, `tau_t_of_pi_t`) and 57 on two
-(mostly an end above 1900 K on the reacting gas: `two_spool_transient.rs` `r40_try_close` tries a mixture richer than the oxygen allows, or
-`face_phi_hp` leaves the tables), where *Fly it* does run. The page still shows its general words there.
+**The other slam crashes, FIXED 2026-12-27.** 4 000 random slams (3 000 on one shaft, wide knobs) still panicked 72 times: at a solver's
+TRIAL point, not at the engine's. None does now, nor do 1 500 more aimed at two shafts on the table gases. What was changed:
+
+- **The rich wall (47).** The two-shaft closure's highest trial flow is barely heated, so reaching a hot `Tt4` there needs more fuel than the air
+  can burn. The search now comes down to a flow that burns lean (`hp_wall_rescue`), and most of these slams RUN.
+- **The HP face off the gas tables (10):** the same repair; its flow reads as past the HP map's wall.
+- **One shaft near 454 K (5):** the turbine search's deepest expansion left the tables. It now starts inside them; all five ends are below
+  idle and say so.
+- **Designs that do not run (10):** a fan asking at least the whole compressor's pressure ratio, or next to no thrust, is refused in words.
+
+**The rule held to:** of 2 200 random two-shaft slams, the 1 545 that run start and end on *Fly it*'s points (thrust to 1e-7), and none is refused
+where *Fly it* runs, but for one named limit: the closures search up to 2.5 times the design's corrected airflow, and hot of a cool design
+the engine draws more. Those are refused in words that say it (54 of the 2 200).
+
+**A wrong answer found on the way, also fixed.** The two-shaft balance has a second root near a tenth of design speed, which the shafts run away
+from. Standing still it still makes a little thrust, so rung 40's search could return it and a slam started or ended there (6 of the 5 500
+random slams before this change). The slam now checks that a steady end holds its speed when nudged. Only the slam checks: rung 40 is unchanged.
+
+**The cooled slam** (about 10 000 random ones, over four seeds) had three more, fixed the same way: a metered-fuel trial past the tables'
+4000 K, a cooled design without thrust, and rung 39's efficiency search not settling. **Left as it is:** on one shaft with re-set air a few settings take 10 to 40 s before saying the cooling did not settle. On the
+reacting gas these filled gigabytes with remembered mixtures; the memory is now bounded, the time is not.
+
+All 585 page-check replies are byte-identical. Tests: `sandbox_two_slam.rs`, `sandbox_transient.rs`, `sandbox_cooled_slam.rs`, `rung4.rs`.
 
 **Off is off:** all 558 earlier native replies, 42 slams among them, are byte-identical to the build of the commit before.
 

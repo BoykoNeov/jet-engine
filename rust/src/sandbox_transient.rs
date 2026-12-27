@@ -29,7 +29,7 @@ use crate::components::ram_recovery;
 use crate::gas::powp;
 use crate::jobj;
 use crate::matcher::Branch;
-use crate::sandbox::{fly_precheck, fly_solver, fly_words, DoesNotRun, FlySettings, GasModel};
+use crate::sandbox::{fly_precheck, fly_words, try_fly_solver, DoesNotRun, FlySettings, GasModel};
 use crate::spool::{Instant, SpoolTransient, TransientPoint};
 use crate::visuals::Json;
 
@@ -263,7 +263,7 @@ impl SlamSolver {
         // build the ONE-shaft engine from it.
         assert!(!crate::sandbox_two_shaft::two_shafts(&s.fly),
                 "the one-shaft slam on a two-shaft design (fan pressure ratio above 1): use sandbox_two_slam");
-        let st = fly_solver(&s.at(s.to));
+        let st = try_fly_solver(&s.at(s.to))?;
         // The march past rung 34's low-speed wall (plan § 42): a step the old march ended on is solved below choke.
         st.march_below_choke.set(true);
         let cmap = s.fly.map.map().with_phi_surge(s.fly.phi_surge);

@@ -1924,7 +1924,8 @@ impl FuelTransientCore {
                  reacting-gas two-spool cycle.".to_string()));
         }
         let h4 = (gas.h_c(tt3) + f * c.base.eta_b * gas.hpr()) / (1.0 + f);
-        Ok(gas.t_from_h_t(h4, f))
+        gas.try_lean(f)?;
+        gas.try_t_from_h_t(h4, f)
     }
 
     /// [`try_tt4_from_f`](Self::try_tt4_from_f) for a caller that cannot recover — the spelling

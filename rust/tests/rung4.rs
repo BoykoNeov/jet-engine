@@ -302,3 +302,14 @@ fn f_sweep_directional() {
                 "pr round-trip at f={f}");
     }
 }
+
+/// The reacting section forgets mixtures past a bound (2026-12-27) and rebuilds a forgotten one bit for bit.
+#[test]
+fn a_mixture_the_memo_dropped_comes_back_bit_for_bit() {
+    use turbojet::gas::ReactingSection;
+    let s = ReactingSection::new();
+    let read = || (s.cp(1500.0, 0.03).to_bits(), s.h(1500.0, 0.03).to_bits(), s.r_at(0.03).to_bits());
+    let first = read();
+    for k in 0..70_000 { s.section_for(0.02 + 1e-9 * k as f64); }
+    assert_eq!(read(), first);
+}

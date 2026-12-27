@@ -204,6 +204,12 @@ impl Engine {
     /// passed in, then closed from the turbine's OUTPUT as an independent check. Then the flow
     /// converts to static at the nozzle exit and performance is scored.
     pub fn run(&self, flight: &FlightCondition, mdot: f64) -> EngineResult {
+        self.try_run(flight, mdot).unwrap_or_else(|e| panic!("{}", e.0))
+    }
+
+    /// [`run`](Self::run) with the SCORE fallible (a design with next to no thrust has no efficiency cascade to close):
+    /// the pages' flown engines refuse such a design in words. Everything before the score panics as `run` does.
+    pub fn try_run(&self, flight: &FlightCondition, mdot: f64) -> Result<EngineResult, Abort> {
         let gas = &self.gas;
 
         // Station 0: manufacture the freestream totals + flight velocity.
@@ -256,9 +262,13 @@ impl Engine {
             stations.push((label, state));
         }
 
-        let performance = score_or_static(gas, &stations, v0, t9, v9, p9, flight.p0, gas.hpr());
+        let performance = if v0 != 0.0 {
+            try_score(gas, &stations, v0, t9, v9, p9, flight.p0, gas.hpr())?
+        } else {
+            score_or_static(gas, &stations, v0, t9, v9, p9, flight.p0, gas.hpr())
+        };
 
-        EngineResult { stations, performance, v0, v9, m9, t9, p9 }
+        Ok(EngineResult { stations, performance, v0, v9, m9, t9, p9 })
     }
 }
 

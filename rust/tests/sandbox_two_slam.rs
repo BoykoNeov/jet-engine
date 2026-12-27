@@ -308,3 +308,66 @@ fn a_turbofan_slam_is_refused_in_words_and_its_bypass_0_twin_runs() {
         }
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// The slams that PANICKED until 2026-12-27 (rung 112's anchor § 15): a solver's trial point left the gas's range where
+// the running point did not. One case per cause, from a random census of 4 000; the rule is *Fly it*'s own answer.
+// ---------------------------------------------------------------------------------------------
+
+#[allow(clippy::too_many_arguments)]
+fn census(gas: GasModel, (pi_c, tt4, pi_f): (f64, f64, f64), (t0, p0, m0): (f64, f64, f64), from: f64, to: f64) -> SlamSettings {
+    let fly = FlySettings { gas, t0, p0, m0, design: Settings { pi_c, tt4, pi_f, ..Settings::defaults() }, ..FlySettings::defaults() };
+    slam_at(fly, from, to, 0.5, 0.5, ThrottleMode::Temperature)
+}
+
+/// Both ends of a slam that runs are *Fly it*'s own points.
+fn ends_are_fly_its(s: &SlamSettings) {
+    let sv = TwoSlamSolver::new(s).unwrap_or_else(|e| panic!("{}", e.0));
+    for (tt4, e) in [(s.from, sv.start), (s.to, sv.end)] {
+        let (_, st) = turbojet::sandbox_two_shaft::fly(&s.at(tt4)).unwrap_or_else(|e| panic!("{}", e.0));
+        assert!((e.thrust / st.point.thrust - 1.0).abs() < 1e-7, "{tt4} K: {} against {}", e.thrust, st.point.thrust);
+        assert!((e.nu_hp / st.point.n_hp_map - 1.0).abs() < 1e-8 && (e.nu_lp / st.point.n_fan_map - 1.0).abs() < 1e-8);
+    }
+}
+
+fn refusal(s: &SlamSettings) -> String {
+    match slam(s) { Err(e) => e.0, Ok(_) => panic!("the slam ran") }
+}
+
+/// The rich wall and the HP face off the gas tables: the trial flow, not the engine, needed too much fuel or fell below
+/// the tables. The slam now RUNS, between *Fly it*'s points.
+#[test]
+fn a_hot_two_shaft_slam_runs_where_only_a_trial_flow_failed() {
+    ends_are_fly_its(&census(GasModel::Reacting, (27.1, 1568.0, 2.92), (242.72, 79_699.0, 0.115), 2277.0, 2130.0));
+    ends_are_fly_its(&census(GasModel::Reacting, (17.26, 1405.0, 2.62), (225.34, 27_903.0, 1.904), 1022.0, 2126.0));
+    ends_are_fly_its(&census(GasModel::Reacting, (36.51, 1083.0, 1.8), (277.17, 21_397.0, 1.937), 1791.0, 2131.0));
+    let s = census(GasModel::Reacting, (27.1, 1568.0, 2.92), (242.72, 79_699.0, 0.115), 2277.0, 2130.0);
+    assert!(slam(&s).unwrap_or_else(|e| panic!("{}", e.0)).stop.is_none(), "and it runs to its end");
+}
+
+/// Hot of a cool design the engine draws more than the closures' 2.5 times its design airflow. The slam says so; it must
+/// not start from the balance's second root, a tenth of design speed, which the shafts run away from.
+#[test]
+fn a_slam_past_the_flow_searched_is_refused_not_started_from_the_slow_root() {
+    let s = census(GasModel::ThermallyPerfect, (37.78, 1119.0, 2.94), (267.38, 44_276.0, 0.0), 1837.0, 1130.0);
+    let (i, _, _) = plant(&s.fly).unwrap_or_else(|e| panic!("{}", e.0)).inner
+        .try_equilibrium(&s.fly.flight(), 1837.0, None).expect("the slow root is what rung 40's search lands on");
+    assert!(i.nu_lp < 0.2 && i.sp_thrust > 0.0, "{} {}", i.nu_lp, i.sp_thrust);
+    let m = refusal(&s);
+    assert!(m.starts_with("At the starting throttle (1837 K): The engine runs here (see Fly it), drawing"), "{m}");
+}
+
+#[test]
+fn a_design_with_no_work_for_the_high_pressure_compressor_or_no_thrust_is_refused_in_words() {
+    let m = refusal(&census(GasModel::ThermallyPerfect, (2.19, 1415.0, 2.89), (221.9, 21_212.0, 0.5), 900.0, 1200.0));
+    assert!(m.contains("must be below the whole compressor's"), "{m}");
+    for pi_f in [1.0, 1.47] {
+        let s = census(GasModel::Perfect, (39.88, 1000.4, pi_f), (217.45, 51_302.0, 0.8), 1061.0, 1400.0);
+        let m = turbojet::sandbox_transient::slam_precheck(&s).map_err(|e| e.0).err().unwrap_or_else(|| {
+            if pi_f > 1.0 { refusal(&s) } else {
+                match turbojet::sandbox_transient::slam(&s) { Err(e) => e.0, Ok(_) => panic!("ran") }
+            }
+        });
+        assert!(m.starts_with("The design does not run: The efficiency bookkeeping failed"), "{m}");
+    }
+}

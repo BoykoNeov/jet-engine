@@ -777,7 +777,7 @@ fn finish(
     };
     if m.x.path == Path::Uncooled {
         let eng = build_turbojet(gas.clone(), pi_c, tt4, fl.p0, losses);
-        let r = eng.run(fl, fr.mdot);
+        let r = eng.try_run(fl, fr.mdot)?;
         let s4 = *r.station("4");
         return Ok(common(r.stations, r.performance, (r.v9, r.m9, r.t9, r.p9), r.v0, eng.gas, s4, fr));
     }

@@ -463,3 +463,18 @@ fn a_slam_whose_end_does_not_run_is_refused_in_words() {
     }
     assert!(ran > 0 && refused[0] > 0 && refused[1] > 0, "{ran} {refused:?}");
 }
+
+/// Near 450 K the turbine search's deepest trial expansion leaves the gas tables (a PANIC until 2026-12-27). The end
+/// itself is below idle, and says so.
+#[test]
+fn a_very_cold_end_on_the_reacting_gas_is_refused_in_words() {
+    for (pi_c, tt4, t0, p0, m0, end) in [(15.09, 1673.0, 240.77, 19_937.0, 0.0, 454.0), (27.62, 1780.0, 216.38, 80_551.0, 0.0, 454.0)] {
+        let fly = FlySettings { gas: GasModel::Reacting, t0, p0, m0,
+                                design: Settings { pi_c, tt4, pi_f: 1.0, ..Settings::defaults() }, ..FlySettings::defaults() };
+        let s = SlamSettings { fly, from: end, to: 1300.0, ramp: 0.5, settle: 0.5, mode: ThrottleMode::Temperature };
+        match slam(&s) {
+            Err(e) => assert!(e.0.starts_with("At the starting throttle (454 K): ") && e.0.contains("idle"), "{}", e.0),
+            Ok(_) => panic!("ran"),
+        }
+    }
+}

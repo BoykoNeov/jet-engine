@@ -481,12 +481,20 @@ impl OffDesignMatcher {
     pub fn tau_t_of_pi_t(
         &self, gas: &Gas, tt4: f64, f: f64, pi_t: f64, eta_t: Option<f64>,
     ) -> (f64, f64) {
+        self.try_tau_t_of_pi_t(gas, tt4, f, pi_t, eta_t).unwrap_or_else(|e| panic!("{}", e.0))
+    }
+
+    /// The FALLIBLE twin of [`tau_t_of_pi_t`](Self::tau_t_of_pi_t): a deep trial expansion of a cool gas ends below the
+    /// gas tables.
+    pub fn try_tau_t_of_pi_t(
+        &self, gas: &Gas, tt4: f64, f: f64, pi_t: f64, eta_t: Option<f64>,
+    ) -> Result<(f64, f64), Abort> {
         self.tau_calls.set(self.tau_calls.get() + 1);
         let eta_t = eta_t.unwrap_or(self.eta_t);
-        let tt5s = gas.t_from_pr_t(gas.pr_t(tt4, f) * pi_t, f);   // pr_t(Tt5s)/pr_t(Tt4) = pi_t
+        let tt5s = gas.try_t_from_pr_t(gas.pr_t(tt4, f) * pi_t, f)?;   // pr_t(Tt5s)/pr_t(Tt4) = pi_t
         let dh_ideal = gas.h_t(tt4, f) - gas.h_t(tt5s, f);
         let tt5 = gas.t_from_h_t(gas.h_t(tt4, f) - eta_t * dh_ideal, f);
-        (tt5 / tt4, tt5)
+        Ok((tt5 / tt4, tt5))
     }
 
     /// Solve `pi_t` from (★) — **through the hook**, never by naming rung 31's body.
@@ -541,6 +549,8 @@ impl OffDesignMatcher {
         for _ in 0..Self::MAX {
             let h4 = gas.h_t(tt4, f);
             let f_new = (h4 - h3) / (self.eta_b * gas.hpr() - h4);
+            // `f` climbs to its root from below, so a rich iterate means no lean mixture reaches this `Tt4`.
+            gas.try_lean(f_new)?;
             if (f_new - f).abs() <= Self::TOL * (f_new + 1e-30) {
                 return Ok(f_new);
             }

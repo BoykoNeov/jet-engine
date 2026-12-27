@@ -803,7 +803,7 @@ pub fn r91_try_close(
         let tt25 = tt2 * tau_lpc;
         let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
         let h25 = gas.h_c(tt25);
-        let pi_lpc = gas.pr_c(gas.t_from_h_c(h2 + eta_lpc * (h25 - h2))) / pr2;
+        let pi_lpc = gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2;
         let pt25 = pi_lpc * pt2;
         let mdot_face_trial = m_lp * c.mcorr_lp_d * pt2 / powp(tt2, 0.5);
         let mdot_hpc = (1.0 - b) * mdot_face_trial;
@@ -815,7 +815,7 @@ pub fn r91_try_close(
         let tt3 = tt25 * tau_hpc;
         let eta_hpc = c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp);
         let h3 = gas.h_c(tt3);
-        let pi_hpc = gas.pr_c(gas.t_from_h_c(h25 + eta_hpc * (h3 - h25))) / gas.pr_c(tt25);
+        let pi_hpc = gas.pr_c(gas.try_t_from_h_c(h25 + eta_hpc * (h3 - h25))?) / gas.pr_c(tt25);
         let pt4 = c.base.pi_b * pi_hpc * pt25;
 
         let f = c.base.try_solve_f(tt3, pt4, tt4)?;
@@ -862,7 +862,7 @@ pub fn r91_try_close(
     // below it (rung 40's repair, sandbox plan § 36).
     let phi_hp_at = |m: f64| face_phi_hp(c, gas, tt2, pt2, n_lp, nu_hp, 1.0 - b, m);
     let root = match g(hi) {
-        Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, phi_hp_at, g) {
+        Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, Some(&e), phi_hp_at, g) {
             Some(root) => root?,
             None => return Err(e),
         },
@@ -877,7 +877,7 @@ pub fn r91_try_close(
             match lo.filter(|_| glo < 0.0 && 0.0 < ghi) {
                 Some(lo) => try_illinois(g, lo, hi, glo, ghi, TwoSpoolTransientCore::CLOSE_TOL,
                                          ILLINOIS_MAXIT)?,
-                None => match lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, phi_hp_at, g)) {
+                None => match lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, None, phi_hp_at, g)) {
                     Some(root) => root?,
                     None => return Err(Abort(format!(
                         "rung-91 two-shaft closure with turbine cooling does not bracket at \
@@ -928,7 +928,7 @@ pub fn r91_try_close_fuel(
         let tt25 = tt2 * tau_lpc;
         let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
         let h25 = gas.h_c(tt25);
-        let pi_lpc = gas.pr_c(gas.t_from_h_c(h2 + eta_lpc * (h25 - h2))) / pr2;
+        let pi_lpc = gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2;
         let pt25 = pi_lpc * pt2;
         let mdot_face_trial = m_lp * c.mcorr_lp_d * pt2 / powp(tt2, 0.5);
         let mdot_hpc = (1.0 - b) * mdot_face_trial;
@@ -940,7 +940,7 @@ pub fn r91_try_close_fuel(
         let tt3 = tt25 * tau_hpc;
         let eta_hpc = c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp);
         let h3 = gas.h_c(tt3);
-        let pi_hpc = gas.pr_c(gas.t_from_h_c(h25 + eta_hpc * (h3 - h25))) / gas.pr_c(tt25);
+        let pi_hpc = gas.pr_c(gas.try_t_from_h_c(h25 + eta_hpc * (h3 - h25))?) / gas.pr_c(tt25);
         let pt4 = c.base.pi_b * pi_hpc * pt25;
 
         // THE CUSTOMER AND COOLING AIR LEAVE BEFORE THE BURNER.
