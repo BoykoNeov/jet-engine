@@ -166,3 +166,21 @@ fn a_heavily_cooled_engine_settles_at_every_throttle() {
         last = now;
     }
 }
+
+/// Two compressors whose own delivery is just under the blades' limit (from the same sweep): trial passes overshoot the limit
+/// from 1430 K down, where the engine runs, and used to be believed.
+#[test]
+fn a_trial_too_hot_to_cool_is_not_the_engines_answer() {
+    let mut last = f64::INFINITY;
+    let s = BladeSettings { pi_lpc: 5.596, pi_hpc: 18.965, tt4: 1707.4, cooling: Some(Shares::ReSet), ..BladeSettings::defaults() };
+    let hot = s.design().try_with_charged_cooling(RigCharge { limit: MetalLimit::new(film().factor, 1344.98, 1289.0), ..charge(Shares::ReSet) },
+                                                  &fd(), 1.0).unwrap();
+    let plant = machine(&hot, 0).plant(Lever::Lumped, Spool::Lp);
+    for k in 0..45 {
+        let tt4 = 1707.4 - 10.0 * k as f64;
+        let r = plant.core.core.try_match_point(&fd(), tt4).unwrap_or_else(|e| panic!("{tt4}: {}", e.0));
+        let now = shares_of(&r).total();
+        assert!(now < last, "{tt4}: {now} after {last}");
+        last = now;
+    }
+}

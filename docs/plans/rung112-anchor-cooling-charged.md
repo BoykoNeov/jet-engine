@@ -1682,14 +1682,17 @@ lever has less to undo. Fixed, the same share leaves at every throttle, and it c
 **Q5 is about the opening settings only.** On two other shapes the LP lever's verdict does change, both re-set: at 900 K on the tilted map and
 1125 K on the steep one it goes from "passes it" to "under".
 
-**The solve, and what it met.** Two loops gave up on designs near the 25 % a row may take (found by random designs, not the grid).
+**The solve, and what it met.** Three things gave a false answer on designs near the 25 % a row may take (found by random designs, not the grid).
 (1) Re-set, hotter cooling air asks for more of itself, which leaves the compressors less work and a cooler `Tt3`; there that answer is stronger than
 one for one, so plain passes swing for ever. The step is now divided by one minus the answer. (2) Such shares magnify the inner loop's last
-digits to just above the 1e−12 bar; the outer loop takes rung 110's rounding-floor stop. Neither moves an engine that already settled beyond its bar.
-A solve that gives up now fails the random test instead of passing as a refusal.
+digits to just above the 1e−12 bar; the outer loop takes rung 110's rounding-floor stop. (3) A trial pass can
+overshoot to a `Tt3` past the metal's limit, where no air is enough, although the engine itself runs: one design ran at 1471 K and 1274 K and was
+refused in between, in words that sounded physical. A failed trial now only halves the step back to the last good pass. None of the three moves an
+engine that already settled beyond its bar. Such words, or a solve that gives up, now fail the random test. In 2000 random designs every
+throttle refused only when charged is below idle.
 
-**Refusals only when charged** (400 random designs: 34 re-set, 30 fixed): the design needs more than 25 % for a row; compressor air as hot as
-the metal's limit; too little pressure left at the design's nozzle; below idle.
+**Refusals only when charged** (400 random designs: 33 re-set, 30 fixed): at the design, more than 25 % for a row,
+compressor air as hot as the metal's limit, or too little pressure left at the nozzle; at a throttle, only below idle.
 
 **Cost, native, a lever throttle:** perfect gas 3 → 22–38 ms (every row's vanes 50 → 155–225 ms); thermally perfect 37–117 → 160–585 ms.
 

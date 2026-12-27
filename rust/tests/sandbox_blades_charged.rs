@@ -91,8 +91,9 @@ impl Smoke {
         };
         self.refused += 1;
         if matches!(bare, Some(Ok(ref b)) if ran(b)) { self.only_charged += 1; println!("only when charged: {:.70}", words) }
-        // A solve that gives up is a bug to find, not a throttle to refuse.
-        if words.contains("no running point the model can find") { self.bad.push(format!("gave up: {s:?} at {tt4}")) }
+        // A solve that gives up is a bug to find, not a throttle to refuse. So is air as hot as the metal's limit BELOW the design's
+        // throttle: 2000 random designs have none, and the ones seen were trial passes, not the engine.
+        if words.contains("no running point the model can find") || words.starts_with("At this throttle the compressor delivers air as hot") { self.bad.push(format!("gave up: {s:?} at {tt4}")) }
         if words.contains("rung-") { self.bad.push(format!("no plain words: {words}")) }
     }
     fn done(self) {

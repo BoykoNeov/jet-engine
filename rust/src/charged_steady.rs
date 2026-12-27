@@ -26,9 +26,17 @@ const TOL_TABLE: f64 = 1e-10;
 /// The joint loop's stop on the table gas (rung 110's reason and bar); the perfect gas keeps rung 38's.
 const JOINT_TABLE: f64 = 1e-10;
 
-/// What one pass hands the next.
+/// What one pass hands the next; `answer` is how far `Tt3` answers against itself (see [`try_cascade`]).
 #[derive(Clone, Copy)]
-struct Seed { tt3: f64, nu_h: f64, eta_hpt: f64, eta_lpt: f64 }
+struct Seed { tt3: f64, nu_h: f64, eta_hpt: f64, eta_lpt: f64, answer: f64 }
+
+impl Seed {
+    fn halfway(self, to: Seed) -> Seed {
+        let mid = |a: f64, b: f64| 0.5 * (a + b);
+        Seed { tt3: mid(self.tt3, to.tt3), nu_h: mid(self.nu_h, to.nu_h), eta_hpt: mid(self.eta_hpt, to.eta_hpt),
+               eta_lpt: mid(self.eta_lpt, to.eta_lpt), answer: to.answer }
+    }
+}
 
 struct Pass { map: CascadeMap, hpt: CooledHpt, cool: TurbineCooling, q: f64 }
 
@@ -45,12 +53,13 @@ fn shares(core: &TwoSpoolMapCore, gas: &Gas, tt4: f64, f: f64, tt3: f64) -> Resu
 /// Re-set, `Tt3` answers AGAINST itself: hotter air means more of it, less gas for the turbines, a cooler `Tt3`. Near the most
 /// a row may take that response is stronger than one for one, and plain passes swing for ever. So the step is divided by
 /// `1 − (the response)`, measured off the last two passes; the stop test reads the plain step, so the answer is the same.
+/// A trial that cannot be worked out (its hot `Tt3` past the metal's limit, say) says nothing of the engine: the step to it is
+/// halved, and it is an error only when no step from the last good pass works.
 fn try_cascade(core: &TwoSpoolMapCore, gas: &Gas, tt2: f64, tt4: f64, f: f64, mut s: Seed) -> Result<(Pass, Seed), Abort> {
     let base = &core.base;
     let tol = if gas.hot_is_cpg() { TOL_PERFECT } else { TOL_TABLE };
     let mfp4_pin = try_choked_mfp(gas, tt4, f)?;
-    let (mut last, mut answer) = (None::<(f64, f64)>, 0.0f64);
-    for _ in 0..TwoSpoolCore::MAX {
+    let pass = |s: Seed| -> Result<(CascadeMap, CooledHpt, TurbineCooling, f64, Seed), Abort> {
         let cool = shares(core, gas, tt4, f, s.tt3)?;
         let (e1, e2, eps) = (cool.vane, cool.blade, cool.total());
         let burner = 1.0 - eps;
@@ -79,26 +88,62 @@ fn try_cascade(core: &TwoSpoolMapCore, gas: &Gas, tt2: f64, tt4: f64, f: f64, mu
         let nu_hpt = nh * powp(core.tt4_d / hpt.tt41, 0.5);
         let nu_lpt = nl * powp(core.tt45_d / hpt.tt45, 0.5);
         let next = Seed { tt3, nu_h: nh, eta_hpt: core.map_hp().eta_t_at(base.eta_hpt, nu_hpt),
-                          eta_lpt: core.map_lp().eta_t_at(base.eta_lpt, nu_lpt) };
-        let done = (next.eta_hpt - s.eta_hpt).abs() <= TwoSpoolMapCore::ETA_TOL.max(tol)
+                          eta_lpt: core.map_lp().eta_t_at(base.eta_lpt, nu_lpt), answer: s.answer };
+        let map = CascadeMap {
+            c: Cascade { pi_hpt: hpt.pi_hpt, tau_hpt: hpt.tau_rotor, tt45: hpt.tt45, pi_lpt, tau_lpt, tt5, pi_lpc: lp.pi, tt25,
+                         pi_hpc: hp.pi, tt3, a4: hpt.a4 },
+            eta_lpc: lp.eta, eta_hpc: hp.eta, eta_hpt: s.eta_hpt, eta_lpt: s.eta_lpt,
+            m_l: lp.m, m_h: hp.m, n_l: lp.n, n_h: hp.n, nl, nh, phi_l: lp.m / lp.n, phi_h: hp.m / hp.n, nu_hpt, nu_lpt,
+            slip: nl / nh,
+        };
+        Ok((map, hpt, cool, q, next))
+    };
+    // The last good pass: what it was given, and the `Tt3` it answered with.
+    let mut good = None::<(Seed, f64)>;
+    for _ in 0..TwoSpoolCore::MAX {
+        let (map, hpt, cool, q, next) = match (pass(s), good) {
+            (Ok(p), _) => p,
+            (Err(_), Some((from, _))) if (s.tt3 - from.tt3).abs() > tol * from.tt3 => {
+                s = from.halfway(s);
+                continue;
+            }
+            (Err(e), _) => return Err(e),
+        };
+        if (next.eta_hpt - s.eta_hpt).abs() <= TwoSpoolMapCore::ETA_TOL.max(tol)
             && (next.eta_lpt - s.eta_lpt).abs() <= TwoSpoolMapCore::ETA_TOL.max(tol)
-            && (tt3 - s.tt3).abs() <= tol * tt3 && (nh - s.nu_h).abs() <= tol * nh;
-        if done {
-            let map = CascadeMap {
-                c: Cascade { pi_hpt: hpt.pi_hpt, tau_hpt: hpt.tau_rotor, tt45: hpt.tt45, pi_lpt, tau_lpt, tt5, pi_lpc: lp.pi, tt25,
-                             pi_hpc: hp.pi, tt3, a4: hpt.a4 },
-                eta_lpc: lp.eta, eta_hpc: hp.eta, eta_hpt: s.eta_hpt, eta_lpt: s.eta_lpt,
-                m_l: lp.m, m_h: hp.m, n_l: lp.n, n_h: hp.n, nl, nh, phi_l: lp.m / lp.n, phi_h: hp.m / hp.n, nu_hpt, nu_lpt,
-                slip: nl / nh,
-            };
+            && (next.tt3 - s.tt3).abs() <= tol * next.tt3 && (next.nu_h - s.nu_h).abs() <= tol * next.nu_h
+        {
             return Ok((Pass { map, hpt, cool, q }, next));
         }
-        if let Some((from, to)) = last.replace((s.tt3, tt3)) {
-            if (s.tt3 - from).abs() > 1e-8 * tt3 { answer = ((tt3 - to) / (s.tt3 - from)).min(0.0) }
+        if let Some((from, to)) = good.replace((s, next.tt3)) {
+            if (s.tt3 - from.tt3).abs() > 1e-8 * next.tt3 { s.answer = ((next.tt3 - to) / (s.tt3 - from.tt3)).min(0.0) }
         }
-        s = Seed { tt3: s.tt3 + (tt3 - s.tt3) / (1.0 - answer), ..next };
+        s = Seed { tt3: s.tt3 + (next.tt3 - s.tt3) / (1.0 - s.answer), answer: s.answer, ..next };
     }
     Err(Abort(format!("rung-112: the charged steady cascade did not settle at Tt4={tt4}")))
+}
+
+/// Where the joint `(f, pt4)` loop starts.
+struct State { f: f64, pt4: f64, seed: Seed }
+
+fn try_settle(core: &TwoSpoolMapCore, tt2: f64, pt2: f64, tt4: f64, from: State) -> Result<(f64, f64, Pass), Abort> {
+    let base = &core.base;
+    let tol = if base.gas().hot_is_cpg() { TwoSpoolCore::TOL } else { JOINT_TABLE };
+    let State { mut f, mut pt4, mut seed } = from;
+    let mut before = f64::INFINITY;
+    for _ in 0..TwoSpoolCore::FAN_MAX {
+        crate::steady_unchoked::track_pt4(base, pt4);
+        let (p, next) = try_cascade(core, base.gas(), tt2, tt4, f, seed)?;
+        let pt4_new = base.pi_b * p.map.c.pi_hpc * p.map.c.pi_lpc * pt2;
+        let f_new = base.try_solve_f(p.map.c.tt3, pt4_new, tt4)?;
+        // Settled at the bar, or at the rounding floor (rung 110's rule): inside the table gas's bar and no longer shrinking.
+        // Large re-set shares magnify the inner loop's last digits to just above the perfect gas's bar.
+        let moved = ((f_new - f).abs() / f_new).max((pt4_new - pt4).abs() / pt4_new);
+        (f, pt4, seed) = (f_new, pt4_new, next);
+        if moved <= tol || (moved <= JOINT_TABLE && moved >= before) { return Ok((f, pt4, p)) }
+        before = moved;
+    }
+    Err(Abort(format!("rung-112: the charged steady point did not settle at Tt4={tt4}")))
 }
 
 /// The charged engine at `(flight, Tt4)`; `uncooled` is rung 39's body on the same throats.
@@ -113,30 +158,10 @@ pub(crate) fn body(
     let pi_d = base.pi_d_max * ram_recovery(flight.m0);
     let (state0, _) = base.try_freestream_for(flight)?;
     let (tt2, pt2) = (state0.tt, pi_d * state0.pt);
-    let tol = if base.gas().hot_is_cpg() { TwoSpoolCore::TOL } else { JOINT_TABLE };
 
-    let (mut f, mut pt4) = (base.f_design, base.pi_b * base.pi_hpc_design * base.pi_lpc_design * pt2);
-    let mut seed = Seed { tt3: base.reference.station("3").tt, nu_h: 1.0, eta_hpt: base.eta_hpt, eta_lpt: base.eta_lpt };
-    let (mut settled, mut before) = (None, f64::INFINITY);
-    for _ in 0..TwoSpoolCore::FAN_MAX {
-        crate::steady_unchoked::track_pt4(base, pt4);
-        let (p, next) = try_cascade(core, base.gas(), tt2, tt4, f, seed)?;
-        let pt4_new = base.pi_b * p.map.c.pi_hpc * p.map.c.pi_lpc * pt2;
-        let f_new = base.try_solve_f(p.map.c.tt3, pt4_new, tt4)?;
-        // Settled at the bar, or at the rounding floor (rung 110's rule): inside the table gas's bar and no longer shrinking.
-        // Large re-set shares magnify the inner loop's last digits to just above the perfect gas's bar.
-        let moved = ((f_new - f).abs() / f_new).max((pt4_new - pt4).abs() / pt4_new);
-        let done = moved <= tol || (moved <= JOINT_TABLE && moved >= before);
-        before = moved;
-        (f, pt4, seed) = (f_new, pt4_new, next);
-        if done {
-            settled = Some(p);
-            break;
-        }
-    }
-    let Some(Pass { map: m, hpt, cool, q }) = settled else {
-        return Err(Abort(format!("rung-112: the charged steady point did not settle at Tt4={tt4}")));
-    };
+    let design = State { f: base.f_design, pt4: base.pi_b * base.pi_hpc_design * base.pi_lpc_design * pt2,
+                         seed: Seed { tt3: base.reference.station("3").tt, nu_h: 1.0, eta_hpt: base.eta_hpt, eta_lpt: base.eta_lpt, answer: 0.0 } };
+    let (f, pt4, Pass { map: m, hpt, cool, q }) = try_settle(core, tt2, pt2, tt4, design)?;
     if base.re_set().is_some() {
         count(cool.is_active());
         if !cool.is_active() { return uncooled() }
