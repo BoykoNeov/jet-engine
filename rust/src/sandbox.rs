@@ -1903,6 +1903,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_cutaway::cooled_check_requests());
     out.extend(crate::sandbox_cooled_slam::check_requests());
     out.extend(crate::sandbox_controls::check_cooled_requests());
+    out.extend(crate::sandbox_blades::check_cooled_requests());
     out
 }
 

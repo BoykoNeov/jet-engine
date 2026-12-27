@@ -1766,11 +1766,11 @@ fn speed_json(s: &ControlsSettings, t: Option<&Tables>) -> Json {
 }
 
 /// RUNG 112: the metal's own refusals — more air than a row may take, or no air cold enough.
-fn too_much_cooling(message: &str) -> bool {
+pub(crate) fn too_much_cooling(message: &str) -> bool {
     message.contains("rung-112: at ") || message.contains("at or below the cooling air")
 }
 
-fn cooling_words(message: &str) -> &'static str {
+pub(crate) fn cooling_words(message: &str) -> &'static str {
     if message.contains("at or below the cooling air") {
         "the compressor delivers air as hot as the turbine's metal may get, so no amount of it can cool the turbine"
     } else {

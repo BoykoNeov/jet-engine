@@ -378,6 +378,20 @@ pub struct LeverRead {
     pub tip_mach_hp: f64,
     pub tip_mach_lp_bare: f64,
     pub tip_mach_hp_bare: f64,
+    /// RUNG 112: the HP turbine's surroundings, at the lever's setting and bare.
+    pub hot: HotEnd,
+    pub hot_bare: HotEnd,
+}
+
+/// RUNG 112: what the turbine's metal reads at a point — the air it takes (none on an engine not charged), the temperature
+/// of that air and the burner's mixture.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HotEnd { pub cool: crate::turbine_cooling::TurbineCooling, pub tt3: f64, pub far: f64 }
+
+impl HotEnd {
+    fn of(r: &TwoSpoolMapResult) -> Self {
+        HotEnd { cool: crate::charged_steady::shares_of(r), tt3: r.base.station("3").tt, far: r.base.station("4").far }
+    }
 }
 
 /// What a read says about one spool's redline.
@@ -453,6 +467,7 @@ impl Machine {
                 tip_mach_hp: self.hp.tip_rel_mach(at.n_hp, at.phi_hp, vh),
                 tip_mach_lp_bare: self.lp.tip_rel_mach(bare.n_lp, bare.phi_lp, 0.0),
                 tip_mach_hp_bare: self.hp.tip_rel_mach(bare.n_hp, bare.phi_hp, 0.0),
+                hot: HotEnd::of(&at), hot_bare: HotEnd::of(&bare),
             }
         }).collect()
     }

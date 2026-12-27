@@ -35,6 +35,12 @@ use crate::sandbox::{explain, DoesNotRun};
 use crate::two_spool::{build_two_spool_turbojet, Spool, TwoSpoolEngine, TwoSpoolLosses};
 use crate::hp_vane::HpVane;
 use crate::turbine_law::TurbineLaw;
+use crate::charged_rig::RigCharge;
+use crate::flown_cooling::Shares;
+use crate::metal_temperature::{self as mt, MetalInputs, MetalLimit, Row, TECHNOLOGIES};
+use crate::sandbox_controls::{cooling_words, too_much_cooling, COOL_LOADING, COOL_PRE_SWIRL, LOADING_MAX, LOADING_MIN};
+use crate::sandbox_cooled_fly::{from_key as cooling_from_key, key as cooling_key};
+use crate::sandbox_cooling::{LIFE_MAX, LIFE_MIN, TECH_KEYS, YEAR_MAX, YEAR_MIN};
 use crate::visuals::Json;
 
 /// The two gases this view offers.
@@ -100,7 +106,22 @@ pub struct BladeSettings {
     /// RUNG 105: what sets the HP turbine vane's flow (`hp_vane`: the old choked vane — the default — or `rows` with a
     /// `reaction`).
     pub hp_vane: HpVane,
+    /// RUNG 112: the turbine's cooling air CHARGED, as the *Controls* view's (`cooling`: off — the default — `reset` or
+    /// `fixed`): the engine is sized on its cooled design, and the metal — its technology, year and life — sets the air.
+    /// These six are written to a reply only off their defaults.
+    pub cooling: Option<Shares>,
+    pub cool_loading: f64,
+    pub cool_pre_swirl: f64,
+    /// Index into [`TECH_KEYS`].
+    pub metal_tech: usize,
+    pub metal_year: f64,
+    pub metal_life: f64,
 }
+
+/// The metal's defaults: the *Controls* view's (film cooling, 1985, a 10 000 h life).
+pub const METAL_TECH: usize = 2;
+pub const METAL_YEAR: f64 = 1985.0;
+pub const METAL_LIFE: f64 = 10_000.0;
 
 impl BladeSettings {
     /// Rung 85's rig, at the default knobs.
@@ -108,11 +129,26 @@ impl BladeSettings {
         BladeSettings { gas: BladeGas::Perfect, pi_lpc: 3.0, pi_hpc: 6.0, tt4: 1500.0, shape: 0,
                         lp: BladeKnobs::default(), hp: BladeKnobs::default(),
                         lever: Lever::Lumped, spool: Spool::Lp, turbine: TurbineLaw::default(),
-                        hp_vane: HpVane::default() }
+                        hp_vane: HpVane::default(),
+                        cooling: None, cool_loading: COOL_LOADING, cool_pre_swirl: COOL_PRE_SWIRL,
+                        metal_tech: METAL_TECH, metal_year: METAL_YEAR, metal_life: METAL_LIFE }
+    }
+
+    /// The metal's limits: technology, year and life.
+    pub fn limit(&self) -> MetalLimit {
+        MetalLimit::new(TECHNOLOGIES[self.metal_tech].1, mt::allowable(Row::Vane, self.metal_year, self.metal_life),
+                        mt::allowable(Row::Blade, self.metal_year, self.metal_life))
+    }
+
+    /// RUNG 112: the charge as the model takes it (`None` when off).
+    pub fn charge(&self) -> Option<RigCharge> {
+        self.cooling.map(|shares| RigCharge { limit: self.limit(), loading: self.cool_loading, pre_swirl: self.cool_pre_swirl,
+                                              shares })
     }
 
     pub fn flight(&self) -> FlightCondition { flight() }
 
+    /// The engine NOT charged ([`machine`] charges it; the *Controls* view charges this same engine itself).
     pub fn design(&self) -> TwoSpoolEngine {
         build_two_spool_turbojet(self.gas.gas(), self.pi_lpc, self.pi_hpc, self.tt4, self.flight().p0, rig_losses())
             .with_turbine_law(self.turbine)
@@ -127,6 +163,14 @@ impl BladeSettings {
         };
         self.turbine.push_json(&mut j);
         self.hp_vane.push_json(&mut j);
+        if let Json::Obj(kv) = &mut j {
+            if self.cooling.is_some() { kv.push(("cooling".into(), Json::from(cooling_key(self.cooling)))); }
+            for (k, v, d) in [("cool_loading", self.cool_loading, COOL_LOADING), ("cool_pre_swirl", self.cool_pre_swirl, COOL_PRE_SWIRL),
+                              ("metal_year", self.metal_year, METAL_YEAR), ("metal_life", self.metal_life, METAL_LIFE)] {
+                if v != d { kv.push((k.into(), Json::Float(v))); }
+            }
+            if self.metal_tech != METAL_TECH { kv.push(("metal_tech".into(), Json::from(TECH_KEYS[self.metal_tech]))); }
+        }
         j
     }
 
@@ -136,6 +180,14 @@ impl BladeSettings {
         num(j, "pi_lpc", &mut s.pi_lpc)?;
         num(j, "pi_hpc", &mut s.pi_hpc)?;
         num(j, "Tt4", &mut s.tt4)?;
+        for (k, into) in [("cool_loading", &mut s.cool_loading), ("cool_pre_swirl", &mut s.cool_pre_swirl),
+                          ("metal_year", &mut s.metal_year), ("metal_life", &mut s.metal_life)] {
+            num(j, k, into)?;
+        }
+        if let Some(t) = text(j, "cooling")? { s.cooling = cooling_from_key(&t)?; }
+        if let Some(t) = text(j, "metal_tech")? {
+            s.metal_tech = TECH_KEYS.iter().position(|k| *k == t).ok_or_else(|| format!("unknown cooling technology {t:?}"))?;
+        }
         if let Some(g) = text(j, "gas")? { s.gas = BladeGas::from_key(&g)?; }
         if let Some(sh) = text(j, "shape")? {
             s.shape = SHAPES.iter().position(|&k| k == sh).ok_or_else(|| format!("unknown map shape {sh:?}"))?;
@@ -217,7 +269,8 @@ pub const TI64_SPECIFIC: f64 = TI64_YIELD / TI64_DENSITY;
 /// [`precheck`]: crate::sandbox::precheck
 pub fn blade_precheck(s: &BladeSettings) -> Result<(), DoesNotRun> {
     let no = |m: String| Err(DoesNotRun(m));
-    let named = [("pi_lpc", s.pi_lpc), ("pi_hpc", s.pi_hpc), ("Tt4", s.tt4)];
+    let named = [("pi_lpc", s.pi_lpc), ("pi_hpc", s.pi_hpc), ("Tt4", s.tt4), ("cool_loading", s.cool_loading),
+                 ("cool_pre_swirl", s.cool_pre_swirl), ("metal_year", s.metal_year), ("metal_life", s.metal_life)];
     if let Some((k, _)) = named.iter().find(|(_, v)| !v.is_finite()) {
         return no(format!("Setting {k} is not a number."));
     }
@@ -225,6 +278,15 @@ pub fn blade_precheck(s: &BladeSettings) -> Result<(), DoesNotRun> {
     if s.pi_lpc <= 1.0 || s.pi_hpc <= 1.0 {
         return no("Both compressor pressure ratios must be above 1: at 1 a compressor does no work, \
                    so it has no blades to size.".into());
+    }
+    if s.cooling.is_some() {
+        let within = |v: f64, lo: f64, hi: f64, what: &str| {
+            if (lo..=hi).contains(&v) { Ok(()) } else { Err(DoesNotRun(format!("The {what} must be between {lo} and {hi}."))) }
+        };
+        within(s.cool_loading, LOADING_MIN, LOADING_MAX, "HP turbine's stage loading")?;
+        within(s.cool_pre_swirl, 0.0, 1.0, "pre-swirl of the blades' air")?;
+        within(s.metal_year, YEAR_MIN, YEAR_MAX, "material year")?;
+        within(s.metal_life, LIFE_MIN, LIFE_MAX, "part life in hours")?;
     }
     let d = s.design();
     let fs = Engine::new(d.gas.clone(), Vec::new(), d.eta_m);
@@ -271,6 +333,11 @@ pub fn machine(s: &BladeSettings) -> Result<Machine, DoesNotRun> {
     blade_precheck(s)?;
     let (ml, mh) = shape_maps(SHAPES[s.shape]).expect("SHAPES lists only buildable shapes");
     let design = s.design();
+    // RUNG 112: charged for its turbine's air, its throats cut to that design. The compressors' duties do not move.
+    let design = match s.charge() {
+        Some(rule) => design.try_with_charged_cooling(rule, &s.flight(), 1.0).map_err(|e| DoesNotRun(charge_words(&e.0)))?,
+        None => design,
+    };
     // Rung 103: this view's plants re-solve an unchoked throttle instead of refusing it; plan § 38: and refuse a
     // point below idle whichever path solved it.
     build(&design, s.flight(), ml, mh, s.lp, s.hp).map(Machine::for_pages).map_err(|e| {
@@ -279,6 +346,19 @@ pub fn machine(s: &BladeSettings) -> Result<Machine, DoesNotRun> {
         let lp_alone = build(&design, s.flight(), ml, mh, s.lp, s.lp).err();
         DoesNotRun(sizing_words(&e, if lp_alone == Some(e) { "low-pressure" } else { "high-pressure" }))
     })
+}
+
+/// Plain words for a design that cannot be charged for its cooling air.
+fn charge_words(message: &str) -> String {
+    if too_much_cooling(message) {
+        return format!("The engine cannot be designed with its cooling air charged: {}. Better cooling, newer metal, a shorter part \
+                        life or a cooler design needs less air.", cooling_words(message));
+    }
+    if message.contains("spinning up the blade air") {
+        return "The engine cannot be designed with its cooling air charged: spinning up the blades' air would take more work than \
+                the turbine makes. Raise the pre-swirl or the stage loading.".into();
+    }
+    explain_blades(message)
 }
 
 fn binding_key(b: Binding) -> &'static str {
@@ -325,13 +405,24 @@ fn stair(z: &Sizing, lambda: f64) -> Json {
 pub fn size_json(s: &BladeSettings) -> Result<Json, DoesNotRun> {
     let z = machine(s)?;
     let st = |sz: &Sizing| Json::List(vec![stair(sz, 0.0), stair(sz, 1.0), stair(sz, sz.knobs.lambda)]);
-    Ok(jobj! {
+    let mut j = jobj! {
         "ok" => Json::Int(1), "blades" => s.to_json(),
         "lp" => sizing_json(&z.lp), "hp" => sizing_json(&z.hp),
         "levels" => Json::List(staircase_levels().into_iter().map(Json::Float).collect()),
         "stair_lp" => st(&z.lp), "stair_hp" => st(&z.hp),
         "flight" => jobj! { "T0" => s.flight().t0, "p0" => s.flight().p0, "M0" => s.flight().m0 },
-    })
+    };
+    // Rung 112: what the design's metal takes (held air on a design cool enough to need none is not charged at all).
+    if let (Some(_), Json::Obj(kv)) = (s.cooling, &mut j) {
+        let d = z.design.charged.as_ref().map(|c| c.cooling);
+        kv.push(("cooling".into(), jobj! {
+            "shares" => cooling_key(s.cooling),
+            "design_vane" => d.map_or(0.0, |d| d.design.vane), "design_blade" => d.map_or(0.0, |d| d.design.blade),
+            "blade_speed" => d.map_or(Json::Null, |d| Json::Float(d.u2_d.sqrt())),
+            "limit_vane" => s.limit().vane, "limit_blade" => s.limit().blade,
+        }));
+    }
+    Ok(j)
 }
 
 /// The throttle grid a lever is read on: the design `Tt4` down to 60 % of it.
@@ -364,7 +455,7 @@ pub fn lever_json(s: &BladeSettings, tt4: f64) -> Result<Json, DoesNotRun> {
     let r = z.schedule(s.lever, s.spool, &[tt4])[0];
     let moved = match s.spool { Spool::Lp => &z.lp, Spool::Hp => &z.hp };
     let deg = |v: f64| ((moved.v_d + v) / moved.knobs.phi_d).atan().to_degrees();
-    Ok(jobj! {
+    let mut j = jobj! {
         "ok" => Json::Int(1), "Tt4" => r.tt4, "reached" => Json::Int(r.reached as i64),
         "travel" => r.vsv_star, "vane_deg" => deg(r.vsv_star), "vane_deg_design" => deg(0.0),
         "n_lp" => r.n_lp, "n_hp" => r.n_hp, "n_lp_bare" => r.n_lp_bare, "n_hp_bare" => r.n_hp_bare,
@@ -372,7 +463,17 @@ pub fn lever_json(s: &BladeSettings, tt4: f64) -> Result<Json, DoesNotRun> {
         "tip_mach_lp_bare" => r.tip_mach_lp_bare, "tip_mach_hp_bare" => r.tip_mach_hp_bare,
         "redline_lp" => z.lp.redline, "redline_hp" => z.hp.redline,
         "verdict_lp" => verdict_key(r.verdict(&z, Spool::Lp)), "verdict_hp" => verdict_key(r.verdict(&z, Spool::Hp)),
-    })
+    };
+    // Rung 112: the air each row takes here, and its metal, at the lever's setting and with the lever at design.
+    if let (Some(_), Json::Obj(kv)) = (s.cooling, &mut j) {
+        for (tail, h) in [("", r.hot), ("_bare", r.hot_bare)] {
+            let m = mt::read(&MetalInputs::of_shares(&z.design.gas, tt4, h.tt3, h.far, 0.0, h.cool), &s.limit());
+            for (k, v) in [("cool_vane", h.cool.vane), ("cool_blade", h.cool.blade), ("metal_vane", m.vane), ("metal_blade", m.blade)] {
+                kv.push((format!("{k}{tail}"), Json::Float(v)));
+            }
+        }
+    }
+    Ok(j)
 }
 
 /// Plain words for the lever-at-design match's own refusals — at a THROTTLE, so each says what the
@@ -386,6 +487,14 @@ pub fn lever_json(s: &BladeSettings, tt4: f64) -> Result<Json, DoesNotRun> {
 ///   (`TwoSpoolMatcher::try_tau_of`, the one chain `gas::try_solve` documents): a turbine expanding
 ///   past the bottom of the gas tables.
 pub fn lever_words(message: &str) -> String {
+    // Rung 112: a charged engine's own refusals.
+    if too_much_cooling(message) {
+        return format!("At this throttle {}. Better cooling, newer metal or a shorter part life needs less air.", cooling_words(message));
+    }
+    if message.contains("rung-112: the charged steady") || message.contains("rung-112: at Tt4=") || message.contains("rung-112: a trial") {
+        return "At this throttle the cooled engine has no running point the model can find: with the air the turbine's metal takes, \
+                the turbines cannot drive the compressors. Raise the throttle.".to_string();
+    }
     // Rung 103: the view's engine re-solves an unchoked throttle, so two new refusals reach it.
     // Plan § 38: the below-idle floor refuses a CHOKED point too — the jet still leaves at the speed of sound, but its
     // push no longer pays for the air the engine takes in.
@@ -477,6 +586,40 @@ pub fn check_requests() -> Vec<String> {
     out
 }
 
+/// RUNG 112: the blade requests with the cooling air charged — appended LAST to the whole list, as the *Controls* view's. Both
+/// ways of holding the air, both gases, each lever, the knobs, a throttle that takes none, and two refusals.
+pub fn check_cooled_requests() -> Vec<String> {
+    let size = |b: BladeSettings| jobj! { "op" => "blade_size", "blades" => b.to_json() }.dump_compact();
+    let lever = |b: BladeSettings, tt4: f64| jobj! { "op" => "blade_lever", "blades" => b.to_json(), "Tt4" => tt4 }.dump_compact();
+    let d = BladeSettings { cooling: Some(Shares::ReSet), ..BladeSettings::defaults() };
+    let fixed = BladeSettings { cooling: Some(Shares::Fixed), ..d };
+    let table = BladeSettings { gas: BladeGas::ThermallyPerfect, ..d };
+    let poor = BladeSettings { metal_tech: 0, metal_year: YEAR_MIN, metal_life: LIFE_MAX, ..d };
+    vec![
+        size(d), size(fixed), size(table),
+        size(BladeSettings { cool_loading: 1.5, cool_pre_swirl: 0.0, metal_tech: 0, ..d }),
+        lever(d, 1500.0), lever(d, 1050.0), lever(d, 900.0), lever(fixed, 1050.0), lever(fixed, 900.0),
+        lever(BladeSettings { lever: Lever::AllRows, ..d }, 1200.0),
+        lever(BladeSettings { lever: Lever::FrontRow, spool: Spool::Hp, ..fixed }, 1200.0),
+        lever(BladeSettings { shape: 3, spool: Spool::Hp, metal_year: 2000.0, metal_life: 1000.0, ..d }, 1275.0),
+        lever(table, 1200.0),
+        size(BladeSettings { cool_loading: 9.0, ..d }),
+        size(BladeSettings { tt4: 1900.0, ..poor }),
+    ]
+}
+
+/// The page's opening settings: the defaults, with rung 112's six knobs written out (a reply writes them only when moved).
+fn opening_json() -> Json {
+    let d = BladeSettings::defaults();
+    let mut j = d.to_json();
+    if let Json::Obj(kv) = &mut j {
+        kv.extend([("cooling".into(), Json::from("off")), ("cool_loading".into(), Json::Float(d.cool_loading)),
+                   ("cool_pre_swirl".into(), Json::Float(d.cool_pre_swirl)), ("metal_tech".into(), Json::from(TECH_KEYS[d.metal_tech])),
+                   ("metal_year".into(), Json::Float(d.metal_year)), ("metal_life".into(), Json::Float(d.metal_life))]);
+    }
+    j
+}
+
 /// The blade view's ops, for [`crate::sandbox::call`]. `None` = not a blade op.
 pub fn call_op(op: &str, req: &Json) -> Option<Json> {
     let refusal = |m: &str| jobj! { "ok" => Json::Int(0), "reason" => m };
@@ -485,7 +628,7 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
         BladeSettings::from_json(req.get("blades").unwrap_or(&empty))
     };
     Some(match op {
-        "blade_defaults" => jobj! { "blades" => BladeSettings::defaults().to_json(),
+        "blade_defaults" => jobj! { "blades" => opening_json(),
                                     "ti64" => TI64_SPECIFIC, "shapes" => Json::List(SHAPES.iter().map(|&s| Json::from(s)).collect()) },
         "blade_size" => match settings() {
             Err(e) => refusal(&e),

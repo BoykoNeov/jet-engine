@@ -9,7 +9,7 @@
 use turbojet::blade_speed::SHAPES;
 use turbojet::sandbox::{base64, call, unbase64, GasModel, MapShape, NozzleMode,
                         WASM_PLACEHOLDER};
-use turbojet::sandbox_blades::{lever_key, BladeGas, BladeSettings};
+use turbojet::sandbox_blades::{lever_key, BladeGas};
 use turbojet::visuals::Json;
 
 fn repo(rel: &str) -> std::path::PathBuf {
@@ -138,7 +138,7 @@ fn every_element_the_script_looks_up_is_declared() {
                 "ctl-gen-" => looked_up.extend(["off", "hp", "lp"].map(|m| format!("{id}{m}"))),
                 "ctl-genby-" => looked_up.extend(["power", "share"].map(|m| format!("{id}{m}"))),
                 // Rung 93's cooling technologies (`TECH`) and the Cool the turbine chart's quantities.
-                "ctl-mtech-" | "cl-tech-" =>
+                "ctl-mtech-" | "bl-mtech-" | "cl-tech-" =>
                     looked_up.extend(["convection", "coated", "film", "transpiration"].map(|m| format!("{id}{m}"))),
                 // Rung 94's hold toggle.
                 "ctl-hold-" => looked_up.extend(["tt4", "thrust", "speed"].map(|m| format!("{id}{m}"))),
@@ -247,8 +247,11 @@ fn numeric_keys(j: &Json) -> Vec<String> {
 #[test]
 fn every_blade_knob_is_a_blade_setting_and_every_numeric_one_has_a_knob() {
     let t = read(TEMPLATE);
-    let d = BladeSettings::defaults().to_json();
-    let mut engine: Vec<String> = js_map(&t, "BLADE_NUM").into_iter().map(|(_, k)| k).collect();
+    // What the view opens on: the `blade_defaults` reply, which carries rung 112's keys even at their defaults. The turbine
+    // part's life is a list, not a number box.
+    let d = Json::parse(&call(r#"{"op":"blade_defaults"}"#)).get("blades").unwrap().clone();
+    assert!(t.contains("id=\"bl-metal_life\"") && t.contains("id=\"bl-cooling\""));
+    let mut engine: Vec<String> = js_map(&t, "BLADE_NUM").into_iter().map(|(_, k)| k).chain(["metal_life".into()]).collect();
     engine.sort();
     assert_eq!(engine, numeric_keys(&d), "the engine knobs");
     let mut blade: Vec<String> = js_map(&t, "BLADE_KNOB").into_iter().map(|(_, k)| k).collect();
@@ -372,7 +375,8 @@ fn every_cooling_knob_is_a_cooling_setting_and_every_toggle_is_a_choice() {
         assert!(t.contains(&format!("id=\"cl-fr-{}\"", f.key())), "a toggle for framing {}", f.key());
     }
     for k in TECH_KEYS {
-        assert!(t.contains(&format!("id=\"cl-tech-{k}\"")) && t.contains(&format!("id=\"ctl-mtech-{k}\"")), "toggles for {k}");
+        assert!(t.contains(&format!("id=\"cl-tech-{k}\"")) && t.contains(&format!("id=\"ctl-mtech-{k}\""))
+                && t.contains(&format!("id=\"bl-mtech-{k}\"")), "toggles for {k}");
     }
 }
 

@@ -621,7 +621,7 @@ technology. Page prose that quotes them: the plain note `docs/notes/90-94-loads.
 stays true on rung 93's sizing) and experiment 19's table (its numbers come from the knob form on the *Fixed* engine,
 so they move with O20 and with the spin-up).
 
-***Size the blades*** gains the switch (D16) and has no cooling or metal knob to map.
+***Size the blades*** gains the switch (D16) and has no cooling or metal knob to map. (Built with the metal's three knobs: § 17.)
 
 ## 4. PREDICTIONS — written 2026-12-08, before any rung-112 code; bars FROZEN here
 
@@ -1567,7 +1567,7 @@ All 585 page-check replies are byte-identical. Tests: `sandbox_two_slam.rs`, `sa
 
 **Off is off:** all 558 earlier native replies, 42 slams among them, are byte-identical to the build of the commit before.
 
-**Not built then** (*Controls* since: § 16): an afterburner with cooling in *Fly it*, D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
+**Not built then** (*Controls* since: § 16; *Size the blades*: § 17): an afterburner with cooling in *Fly it*, D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
 turbofan's slam (rung 114). Then the score of what is left of § 4, the spec, and CLAUDE.md's row.
 
 ## 16. Part 7 — the *Controls* engine charged (D16's first half, D41; 2026-12-27)
@@ -1616,5 +1616,81 @@ A design needing over half the compressor's air was first worded by that cap; th
 
 **Browser build** (Linux, Node and headless Chrome): all 585 replies within the page's existing bars; the re-set slam took 110 ms in the worker.
 
-**Not built:** *Size the blades* (the rest of D16), *Cool the turbine* (D28, D40), an afterburner with cooling in *Fly it*, D17, and D14's
+**Not built then:** *Size the blades* (the rest of D16; since: § 17), *Cool the turbine* (D28, D40), an afterburner with cooling in *Fly it*, D17, and D14's
 switch ON, which waits for them.
+
+## 17. Part 8 — *Size the blades* charged (D16's second half; 2026-12-27)
+
+### 17.1 The equations — written before the code
+
+**The engine** is § 16's: the *Controls* rig, its throats cut to its cooled design, here with this view's own pressure ratios, design `Tt4`
+and gas. What is new is a STEADY solve that a stage-by-stage compressor (rungs 55/56) can sit in; § 16 found its steady points on the transient
+plant, which has no stages. At a throttle `(Tt4, f)`, with `ε₁, ε₂` the vane and blade air per kg of HP-compressor air:
+
+```text
+shares   re-set: ε = the metal's need at (Tt4, f, Tt3)     fixed: the design's
+gas      G = (1 − ε₁ − ε₂)(1 + f)                           the air the turbines take skips the burner
+spin-up  q = (1 − k)·U_d²·ν_H²                               the blades turn with the HP shaft
+HP shaft h3 − h25 = η_m·[(G + ε₁)(h41 − h44) − ε₂·q]
+LP shaft h25 − h2 = η_m·(G + ε₁ + ε₂)(h45 − h5)
+mixer 2  (G + ε₁)·h44 + ε₂·(h_c(Tt3) + q) = (G + ε₁ + ε₂)·h45
+face     m = A4·π_b·π·MFP4·√(Tt_face/Tt4) / ((1 + f)(1 − ε₁ − ε₂))   the vane meters burner gas; the compressor passes more
+```
+
+*Why they hold.* Two choked-throat relations and two shaft balances, each on the gas that has joined by then (rung 91), plus the rotor's bill for
+its own air. The face flow is the only place the compressor sees the cooling, so rungs 39's and 55's speed searches run unchanged on it.
+
+**The second gas.** The view offers the thermally perfect gas. Its hot section is one fixed mixture on the same enthalpy zero as the air, which
+is already how the burner balances it, so both mixers hold on it as written: enthalpy conserved, no re-reaction (D9).
+
+**Off** = today's solver. **No air at a point** (re-set, cold) = rung 39's own body on the cooled throats.
+
+### 17.2 Predictions — written before any run
+
+| # | claim | bar |
+|---|---|---|
+| Q1 | The SIZING does not move: stage counts, blade speeds and redlines, charged or not | bit for bit, both gases, all shapes |
+| Q2 | The steady solve and § 16's transient plant are two routes to one engine | 1e−7 on both speeds, thrust, shares |
+| Q3 | At part throttle (900 K) re-set, the HP shaft turns FASTER than the uncooled engine's: the air the design set aside goes back to the burner | sign, 5 map shapes |
+| Q4 | At 900 K fixed, both shafts are within 1 point of the uncooled engine's speeds (§ 16: "the uncooled engine's" stall distance) | 5 map shapes |
+| Q5 | No redline verdict on the lever chart changes with the charge at the opening settings | the opening grid, both ways |
+
+### 17.3 Results
+
+`rust/src/charged_steady.rs` (the solve), `rust/src/sandbox_blades.rs` (the view); gates `rust/tests/rung112_steady_rig.rs`,
+`rust/tests/sandbox_blades_charged.rs`. **5 of 5.**
+
+| # | result | |
+|---|---|---|
+| Q1 | bit-identical sizing, both gases, 5 shapes, both modes | holds |
+| Q2 | worst gap 7.3e−12: both modes, 3 vane-law pairs, 4 maps, 5 throttles | holds |
+| Q3 | HP shaft 74.6 → 78.2 % of design at 900 K; about 3.6 points on every shape, the LP shaft about 1.5 | holds |
+| Q4 | within 0.3 points with the vanes at design, 0.8 with the lever moved | holds |
+| Q5 | no verdict changes at the opening settings | holds |
+
+**What the view shows** (opening engine, LP lever, 900 K):
+
+| | uncooled | re-set | fixed |
+|---|---|---|---|
+| LP shaft, lever moved, % of design | 133.2 | 122.7 | 134.0 |
+| vane travel | 1.683 | 1.302 | 1.693 |
+
+The design's metal takes 3.55 % of the air for the vanes and 2.12 % for the blades. Re-set, that falls to 0.18 % at 1050 K and to nothing by
+975 K, so the HP turbine gets gas the design set aside: its shaft slows less, the LP compressor sits nearer its design flow, and the
+lever has less to undo. Fixed, the same share leaves at every throttle, and it cancels against a throat cut for it.
+
+**Q5 is about the opening settings only.** On two other shapes the LP lever's verdict does change, both re-set: at 900 K on the tilted map and
+1125 K on the steep one it goes from "passes it" to "under".
+
+**The solve, and what it met.** Two loops gave up on designs near the 25 % a row may take (found by random designs, not the grid).
+(1) Re-set, hotter cooling air asks for more of itself, which leaves the compressors less work and a cooler `Tt3`; there that answer is stronger than
+one for one, so plain passes swing for ever. The step is now divided by one minus the answer. (2) Such shares magnify the inner loop's last
+digits to just above the 1e−12 bar; the outer loop takes rung 110's rounding-floor stop. Neither moves an engine that already settled beyond its bar.
+A solve that gives up now fails the random test instead of passing as a refusal.
+
+**Refusals only when charged** (400 random designs: 34 re-set, 30 fixed): the design needs more than 25 % for a row; compressor air as hot as
+the metal's limit; too little pressure left at the design's nozzle; below idle.
+
+**Cost, native, a lever throttle:** perfect gas 3 → 22–38 ms (every row's vanes 50 → 155–225 ms); thermally perfect 37–117 → 160–585 ms.
+
+**Not built:** *Cool the turbine* (D28, D40), an afterburner with cooling in *Fly it*, D17, and D14's switch ON.

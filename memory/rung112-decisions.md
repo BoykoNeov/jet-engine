@@ -225,3 +225,8 @@ refuse its slam. NEXT: D14, the cooled slam on the page, D17.
 **Lessons:** (1) look at the picture: every drawn-stream check passed while the streams were invisible (grey on grey). (2) A note
 written by one view's render goes stale in another view that shares its knobs. (3) Two routes to one fixed point agree to its
 tolerance, not to 1e-12.
+**2026-12-27: PART 8 BUILT** (*Size the blades*, `rust/src/charged_steady.rs`, anchor § 17), D16 done; Q1–Q5 5 of 5. NEXT: D14's switch ON,
+*Cool the turbine* (D28, D40), the afterburner with cooling in *Fly it*, D17.
+**Lessons:** (1) a random test that accepts "did not settle" as a refusal hides solver bugs: make "gave up" a failure. (2) A fixed point whose
+answer opposes itself swings near its limit: divide the step by one minus the measured response. (3) `rung104`'s r1b fails on Linux (its
+record is Windows's libm, last digits); the Windows gate decides it.

@@ -171,11 +171,19 @@ fn try_run(
     Ok((EngineResult { stations, performance, v0: bare.v0, v9: exit.v9, m9: exit.m9, t9: exit.t9, p9: exit.p9 }, u2))
 }
 
+/// Rung 3's gas: one fixed hot mixture on the air's own enthalpy zero, so mixing air in conserves enthalpy and re-reacts
+/// nothing (anchor § 17.1). *Size the blades* offers it.
+pub fn is_table_gas(gas: &Gas) -> bool {
+    let s = &gas.spec;
+    s.cp_c_coeffs.is_some() && s.cp_t_coeffs.is_some() && !s.reacting_hot && !s.fork_b && !s.equilibrium
+}
+
 impl TwoSpoolEngine {
     /// RUNG 112: the engine charged for its cooling air, sized at `flight` with `mdot` kg/s — `None` inside where a frozen
-    /// design needs no air. Refused in words where no air holds the metal. The perfect gas only (rung 91's mixers).
+    /// design needs no air. Refused in words where no air holds the metal. The perfect gas or the thermally perfect one.
     pub fn try_with_charged_cooling(mut self, rule: RigCharge, flight: &FlightCondition, mdot: f64) -> Result<Self, Abort> {
-        assert!(is_perfect_gas(&self.gas), "rung-112's rig is rung 91's: the perfect gas only");
+        assert!(is_perfect_gas(&self.gas) || is_table_gas(&self.gas),
+                "rung-112's rig: the perfect gas or the thermally perfect one; a reacting mixture would re-react at a mixer");
         assert!(self.cooling.is_none(), "rung-112: the metal sets the shares, so none may be given (D41)");
         let bare = self.run(flight, mdot);
         let (s3, s4) = (bare.station("3"), bare.station("4"));

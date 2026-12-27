@@ -398,6 +398,39 @@ try {
   const drawn13 = await ev(`[document.querySelectorAll('#bl-lever-chart .lp, #bl-lever-chart .hp, #bl-lever-chart .redline').length, document.getElementById('bl-lever-table').tBodies[0].rows.length, document.querySelectorAll('#bl-stair .steps, #bl-stair .rnow').length]`);
   check('the_lever_sweep_streams_and_its_design_point_matches_native', swept && !e13 && drawn13[0] >= 6 && drawn13[1] === 9 && drawn13[2] === 2, (e13 || '') + ' ' + JSON.stringify(drawn13));
 
+  // 13b. Rung 112 (D16): the engine charged for its turbine's cooling air, through its own dropdown. The sized blades do not
+  // move by a bit; re-set, the lever's design point is the native reply and the air falls with the throttle (the LP overspeed
+  // with it); fixed, one share everywhere and the metal cooler than its limit; off, the opening sweep again.
+  {
+  const nativeCool = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(l => /^\{"op":"blade_/.test(l) && l.includes('"cooling":"reset"'))
+    .map(l => l.split('\t')).map(([q, r]) => ({ q: JSON.parse(q), r: JSON.parse(r) }));
+  const free = await ev('window.sandbox.points()');
+  const pickAir = async m => { await ev(`window.sandbox.lever = 0; (e => { e.value = '${m}'; e.dispatchEvent(new Event('change')); })(document.getElementById('bl-cooling'))`);
+    return waitFor(`window.sandbox.state === 'ran' && ((window.sandbox.last.cooling || {}).shares || 'off') === '${m}' && window.sandbox.lever === 9
+      && window.sandbox.points().every(p => (p.cool_vane !== undefined) === (${m !== 'off'}))`, 60000); };
+  const table13 = () => ev(`[...document.getElementById('bl-lever-table').tBodies[0].rows].map(r => [...r.cells].map(c => c.textContent))`);
+  const airR = await pickAir('reset'), sizeR = await ev('window.sandbox.last'), ptsR = await ev('window.sandbox.points()'), rowsR = await table13();
+  const same = JSON.stringify([sizeR.lp, sizeR.hp]) === JSON.stringify([b0.lp, b0.hp]);
+  const nats = nativeCool.filter(x => JSON.stringify(x.q.blades) === JSON.stringify(sizeR.blades));
+  const nSize = nats.find(x => x.q.op === 'blade_size'), nLevers = nats.filter(x => x.q.op === 'blade_lever');
+  const eSize = nSize ? close(sizeR, nSize.r) : 'no native sizing';
+  const eLever = nLevers.length < 3 ? `${nLevers.length} native throttles` : nLevers.map(x => close(ptsR.find(p => p.Tt4 === x.q.Tt4), x.r)).find(Boolean);
+  const airs = ptsR.map(p => p.cool_vane + p.cool_blade), low = ptsR.reduce((a, p) => (p.Tt4 < a.Tt4 ? p : a)), was = free.find(p => p.Tt4 === low.Tt4);
+  const seen = await ev(`['bl-charge-box', 'bl-cool-line'].map(i => document.getElementById(i).hidden).concat([/vanes take [\\d.]+ %/.test(document.getElementById('bl-cool-line').textContent)])`);
+  if (process.env.SANDBOX_SHOTS) { await shot('blades-charged'); await shot('blades-charged-phone', 390); }
+  check('the_blades_engine_pays_for_its_cooling_air', airR && same && !eSize && !eLever && Math.max(...airs) > 0.05 && Math.min(...airs) === 0
+        && low.n_lp < was.n_lp - 0.03 && low.n_hp_bare > was.n_hp_bare + 0.02 && rowsR.every(r => r.length === 11) && rowsR[0][10] === 'at the limit'
+        && JSON.stringify(seen) === '[false,false,true]', JSON.stringify([airR, same, eSize, eLever, airs, seen, rowsR[0], rowsR[8]]));
+  const airF = await pickAir('fixed'), ptsF = await ev('window.sandbox.points()'), rowsF = await table13();
+  const heldF = Math.max(...ptsF.map(p => Math.abs(p.cool_vane + p.cool_blade - airs[0])));
+  const lowF = ptsF.find(p => p.Tt4 === low.Tt4);
+  const airOff = await pickAir('off');
+  const back = JSON.stringify(await ev('window.sandbox.points()')) === JSON.stringify(free) && JSON.stringify(await ev('window.sandbox.last')) === JSON.stringify(b0);
+  check('fixed_cooling_air_leaves_the_lever_where_it_was_and_the_switch_goes_off', airF && heldF < 1e-9 && Math.abs(lowF.n_lp - was.n_lp) < 0.015
+        && / below$/.test(rowsF[8][10]) && airOff && back && await ev(`document.getElementById('bl-charge-box').hidden && document.querySelector('#bl-lever-table .bl-air').hidden`),
+        JSON.stringify([airF, heldF, lowF.n_lp, was.n_lp, rowsF[8], airOff, back]));
+  }
+
   // 14. A design whose low throttles never reach the target or are not modelled: both shown in words.
   await ev(`window.sandbox.blades({pi_lpc: 4, pi_hpc: 10, Tt4: 1200})`);
   // The PREVIOUS sweep's count still reads 9 until this design's sweep starts (200 ms later): wait for

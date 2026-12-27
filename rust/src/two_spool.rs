@@ -1027,8 +1027,8 @@ impl TwoSpoolCore {
     /// RUNG 112: what a kilogram of blade air takes from the HP shaft and gives the gas, J/kg — 0 with no charge.
     pub fn blade_spin_up(&self, nu_hp: f64) -> f64 { self.charged.map_or(0.0, |c| c.spin_up(nu_hp)) }
 
-    /// RUNG 112's refusal, for the STEADY matchers: they hold given shares and no blade speed. (The *Controls* engine finds
-    /// its steady points on its own transient plant.) The uncooled ones assert it, as their other refusals.
+    /// RUNG 112's refusal, for the steady matchers other than rung 39's (which hands a charged engine to
+    /// [`crate::charged_steady`]): they hold given shares and no blade speed. The uncooled ones assert it, as their other refusals.
     pub fn refuse_charged(&self, who: &str) { self.try_refuse_charged(who).unwrap_or_else(|e| panic!("{}", e.0)) }
 
     pub fn try_refuse_charged(&self, who: &str) -> Result<(), Abort> {
@@ -2529,6 +2529,12 @@ fn r39_try_match_point(
     core: &TwoSpoolMapCore, flight: &FlightCondition, tt4: f64,
 ) -> Result<TwoSpoolMapResult, Abort> {
     // RUNG 103: behind the switch, a point the pinned body cannot finish is re-solved with the LP turbine free.
+    // RUNG 112: an engine charged for its cooling air has a steady body of its own.
+    if core.base.charged.is_some() {
+        return crate::steady_unchoked::dispatch(
+            &core.base, flight.p0, tt4, || crate::charged_steady::body(core, flight, tt4, || r39_uncooled(core, flight, tt4)),
+            |x| x.base.thrust);
+    }
     crate::steady_unchoked::dispatch(&core.base, flight.p0, tt4, || r39_body(core, flight, tt4), |x| x.base.thrust)
 }
 
@@ -2539,6 +2545,13 @@ fn r39_body(
     core.base.refuse_cooling("rung 39's map matcher");
     core.base.refuse_charged("rung 39's map matcher");
     core.base.refuse_offtake("rung 39's map matcher");
+    r39_uncooled(core, flight, tt4)
+}
+
+/// Rung 39's body past its refusals: RUNG 112 comes here at a point whose metal needs no air.
+fn r39_uncooled(
+    core: &TwoSpoolMapCore, flight: &FlightCondition, tt4: f64,
+) -> Result<TwoSpoolMapResult, Abort> {
     // RUNG 111: a turbofan flies on its fan's chart (`try_fan_chart`); on a flat one it is rung 110's textbook engine.
     let b = &core.base;
     let pi_d = b.pi_d_max * ram_recovery(flight.m0);

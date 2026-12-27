@@ -563,8 +563,15 @@ and the pre-swirl of the blades' air. The material and cooling technology are th
 engine is sized with its air. Your own vane and blade shares are greyed while it is charged. With re-set air the metal cap on the burner is
 switched off: the metal never passes its limit. The chart gains *Cooling air*, the table a row. Works beside every limiter, lever, load and governor;
 a slam whose metal needs more than 25 % of the air for one row stops and says so. Settings `cooling`, `cool_loading`, `cool_pre_swirl`,
-written only off their defaults; `rust/src/charged_rig.rs`, `rust/tests/sandbox_controls_charged.rs`, anchor § 16. *Size the blades* and
-*Cool the turbine* are not charged yet.
+written only off their defaults; `rust/src/charged_rig.rs`, `rust/tests/sandbox_controls_charged.rs`, anchor § 16.
+
+### …and on *Size the blades* (part 8, 2026-12-27)
+
+**Knobs:** the same switch (off by default; re-set at every throttle, or fixed at the design's), loading and pre-swirl, and the turbine metal's
+technology, year and life. The sized blades do not move: a compressor's blades follow from its own pressure ratio and air. The lever
+chart does: re-set, the LP lever's overspeed at 900 K falls from 133.2 to 122.7 %; fixed, it stays at 134.0 %. The lever table gains *Cooling air*
+and *Turbine metal vs limit*. Settings `cooling`, `cool_loading`, `cool_pre_swirl`, `metal_tech`, `metal_year`, `metal_life`, written only off
+their defaults; `rust/src/charged_steady.rs`, `rust/tests/sandbox_blades_charged.rs`, anchor § 17. *Cool the turbine* is not charged yet.
 
 ### …and on *Design* and *Engine* (part 5, 2026-12-24)
 
