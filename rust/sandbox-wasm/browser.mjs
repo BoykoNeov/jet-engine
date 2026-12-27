@@ -307,10 +307,11 @@ try {
   check('a_stopped_run_shows_its_points_and_says_why', st && st.fuel && st.fuel.ok === 1 && st.fuel.stop && st.fuel.stop.kind === 'fuel_cap'
         && st.fuel.s.length === 5 && /stopped at .* after 5 of \d+ points/.test(stopText) && /fuel arrived faster/.test(stopText) && /Model message/.test(stopText),
         JSON.stringify([st && st.fuel && st.fuel.stop, stopText.slice(0, 200)]));
-  // A starting throttle below idle: the run traps in its steady solve, and the words name WHICH throttle.
-  await ev(`window.sandbox.slam({from: 400, ramp: 0.5, settle: 1, mode: 'temperature'})`);
+  // A starting throttle below idle: no shaft speed balances there, and the words name WHICH throttle. (400 K stood here
+  // until 2026-12-27, but the engine turns steadily there, making drag; only a crash had stopped it.)
+  await ev(`window.sandbox.slam({from: 300, ramp: 0.5, settle: 1, mode: 'temperature'})`);
   const idleSlam = await ev(`document.getElementById('slam-stops').textContent`);
-  check('a_slam_from_below_idle_names_the_starting_throttle', /does not run\. At the starting throttle \(400 K\)/.test(idleSlam), idleSlam.slice(0, 200));
+  check('a_slam_from_below_idle_names_the_starting_throttle', /^At the starting throttle \(300 K\): No shaft speed gives a workable operating point/.test(idleSlam), idleSlam.slice(0, 200));
   // A knob moved during a slow run stops it (its worker is killed), and the new run finishes.
   const k0 = await ev('window.sandbox.kills');
   const slamGoing = await startThenMove(`window.sandbox.slam({from: 1100, settle: 10, mode: 'both'})`, `window.sandbox.slamState === 'running'`, 'slam-ramp', '0.3');

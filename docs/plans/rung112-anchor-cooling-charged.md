@@ -1551,8 +1551,9 @@ where *Fly it* runs, but for one named limit: the closures search up to 2.5 time
 the engine draws more. Those are refused in words that say it (54 of the 2 200).
 
 **Wider still** (three seeds, about 3 300 slams: ends from 180 K, all three maps, the HP vane's reaction law, every efficiency): 20 more in the first
-seed, from the same faults on the turbine's other two solves and a design whose gas reaches the nozzle too weak. Fixed; none panics now, and
-none is refused where *Fly it* runs but for the flow limit.
+seed, from the same faults on the turbine's other two solves and a design whose gas reaches the nozzle too weak. Fixed; none panics now. Beside
+the flow limit, 2 are refused where *Fly it* runs (OPEN): near 500 K at about half speed, with the vane's reaction law on, below where the slam's
+search looks. The page's own check started a slam at 400 K to see a refusal; that was this crash (the engine turns there, making drag): now 300 K.
 
 **A wrong answer found on the way, also fixed.** The two-shaft balance has a second root near a tenth of design speed, which the shafts run away
 from. Standing still it still makes a little thrust, so rung 40's search could return it and a slam started or ended there (6 of the 5 500
