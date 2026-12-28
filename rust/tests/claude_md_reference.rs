@@ -72,7 +72,9 @@
 ///   slack stays 20 B.
 /// * 2026-12-28, rung 112: 44 170 → 44 591. The rung row (338 B) plus its family label, the scope lines, the OPEN
 ///   entry's rung range and the layout's word on its modules — real one-line-per-rung growth; the slack stays 20 B.
-const MAX_BYTES: usize = 44_591;
+/// * 2026-12-28, rung 113: 44 591 → 44 951. The rung row (329 B) plus its family label, the scope lines and the layout's
+///   word on its modules — real one-line-per-rung growth; the slack stays 20 B.
+const MAX_BYTES: usize = 44_951;
 const MAX_LINES: usize = 300;
 
 /// The file, as bytes. `include_bytes!` makes cargo rebuild this test whenever `CLAUDE.md` changes.

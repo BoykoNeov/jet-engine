@@ -1609,8 +1609,9 @@ try {
   const seen113 = () => ev(`(() => { const T = document.getElementById('slam-table').textContent, C = document.getElementById('slam-chart').innerHTML; return {
     w: window.sandbox.slamRotors(), ticks: document.querySelectorAll('#slam-chart .secs').length, chart: C.includes('in seconds'), cells: (T.match(/\\d \\(\\d[\\d.]* s\\)/g) || []).length,
     note: document.getElementById('slam-clock').textContent, knobs: document.getElementById('slam-in-seconds').textContent, row: document.getElementById('slam-weights-row').hidden }; })()`);
+  // Two seconds cells, not four: this run is 1.5 τ long, and with the temperature commanded neither shaft reaches 90 % in it.
   const w1 = await seen113(), eW = natW ? close(w1.w, natW) : 'no native line';
-  check('the_slams_rotors_match_native_and_its_time_reads_in_seconds', !eW && w1.ticks >= 3 && w1.chart && w1.cells === 4 && /One τ is 0\.372 s/.test(w1.note)
+  check('the_slams_rotors_match_native_and_its_time_reads_in_seconds', !eW && w1.ticks >= 3 && w1.chart && w1.cells === 2 && /One τ is 0\.372 s/.test(w1.note)
         && /with the shaft weights set to equal/.test(w1.note) && /real engines answer more slowly/.test(w1.note) && /τ is 0\.372 s/.test(w1.knobs) && w1.row === false, JSON.stringify([eW, w1]));
   await ev(`document.getElementById('pin').click()`);
   await ev(`window.sandbox.slam({weights: 'rotors'})`, 120000);

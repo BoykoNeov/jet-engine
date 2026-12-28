@@ -65,7 +65,7 @@ Rules that apply to every task here (they are the project's own, from `CLAUDE.md
    (the split counts jet speed only and misses the pressure push), but a learner should not have to be
    told to distrust two of the six headline numbers: task A6. *Fixed 2026-11-15:* task A6.
 7. **Time has no seconds.** Every transient is in units of "the shaft's own response time", because
-   the model has no rotor weight. That is honest, but "0.14 τ" means little to a newcomer: task B2.
+   the model has no rotor weight. That is honest, but "0.14 τ" means little to a newcomer: task B2, done as rung 113 (*Controls* excepted).
 8. **Rungs 64–84 drifted away from engines.** They are a careful study of how control loops combine,
    and of the project's own solver, and they are correct — but they read as control theory, and none
    of them can be seen on the page. Nothing needs undoing. The lesson for future rungs: prefer effects
@@ -447,7 +447,7 @@ the core.
   no maps, on the two-shaft engine — model and a CLI panel, no page change). **On charts, on the page: DONE — rung 111,
   2026-12-07** (`docs/rung111-spec.md`; the fan and HP-compressor charts with a stall line each, *Fly it* switched to
   this engine for every design (two shafts at bypass 0, with the slam and the afterburner), the edge of running named).
-  Open: rung 114 (the throttle slam on a turbofan; renumbered twice on 2026-12-07 — rung 112, done, is the turbine cooling air charged; rung 113 is B2), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
+  Open: rung 114 (the throttle slam on a turbofan; renumbered twice on 2026-12-07 — rung 112, done, is the turbine cooling air charged; rung 113, done, is B2), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
   later step draws its own change there too.
 
 ### B2. Real seconds
@@ -458,8 +458,9 @@ second time axis in seconds beside τ. It ships as knobs: material density is al
 "disc thickness" factor. Published spool-up times for small turbojets give the check (a few seconds
 from idle to full thrust).
 
-- **Status: rung 113, IN PROGRESS: part 1, the rotors' weights in the model, BUILT and scored 2026-12-28 (anchor §§ 8–10; the turbine's sizing
-  rule changed, D47/D48); next part 2, the page (anchor 2026-12-07; split by the user's D19 from rung 112, the turbine
+- **Status: DONE — rung 113, 2026-12-28 (`docs/rung113-spec.md`): the rotors' weights in the model, seconds on *Fly it*'s slam, the rotors on
+  *Engine*, the shaft-weights switch. One item waits for the user (O28): how *Controls* weighs an engine whose LP turbine has no stage count.
+  (Anchor 2026-12-07; the turbine's sizing rule changed, D47/D48; split by the user's D19 from rung 112, the turbine
   cooling air charged on every page view, which is DONE since 2026-12-28: `docs/rung112-spec.md`)** — anchor
   `docs/plans/rung113-anchor-real-seconds.md`. The user's
   scope REPLACES the sketch above: the turbine is sized for the first time (hot-strength wall, stage count from

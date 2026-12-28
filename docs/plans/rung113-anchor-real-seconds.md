@@ -5,7 +5,7 @@ are written BEFORE any code. Open design choices are listed in § 7; none is set
 **CHECKED against rung 112's page 2026-12-28 (§ 8), still before any rung-113 code: D6's turbine rule cannot be built as written
 (O26), and P5–P7 name engines the page no longer opens on (O27). Both SETTLED the same day (D47, D48; the rule is § 9,
 which replaces § 3.2 and fills in §§ 3.1 and 3.3).
-P1 and P1b are SCORED, both MISS (§ 8.5). PART 1 BUILT the same day: the model, `rust/src/rotor_inertia.rs`; P2, P4–P7 scored in § 10. Next: the page.**
+P1 and P1b are SCORED, both MISS (§ 8.5). PART 1 BUILT the same day: the model, `rust/src/rotor_inertia.rs`; P2, P4–P7 scored in § 10. PART 2, the page, BUILT the same day (§§ 11–13); the record is `docs/rung113-spec.md`. OPEN: O28, *Controls*, the user's.**
 
 **Renumbered and split 2026-12-07 (D19, the user's):** this was the rung-112 anchor. The turbine cooling air it
 decided to charge (D7) became **rung 112, built first** — its decisions (D8–D10, D12–D19) and items (O7–O11) moved to
@@ -519,7 +519,7 @@ step in 0.435 τ (§ 8.5), so roughly 0.2 s: faster than real engines are measur
 **Checked by hand:** compressor work 303 kJ/kg from `U_m²K/(1+l)`; the first row's blades 3.41 kg against 3.40; the one-stage turbine's blades 9.45 kg against 9.77 from rounded radii. The disc is
 held to a direct integration of its own equilibrium equation.
 
-**NEXT, part 2, the page (§ 6):** seconds beside `τ` on the slams; masses, `τ`, blade life on the Engine view; D3's switch (off by default) on *Fly it*; *Controls*' "from the rotor sizes".
+**Then part 2, the page (§ 6; built, §§ 11–13):** seconds beside `τ` on the slams; masses, `τ`, blade life on the Engine view; D3's switch (off by default) on *Fly it*; *Controls*' "from the rotor sizes".
 Two things to carry in: **O28, OPEN:** *Controls* flies rung 93's engine, whose LP turbine has no stage count, so its rotors cannot be sized yet; D48 did not settle it,
 ask the user there. And seconds must use the `P_ref` of the plant that is marching, on that run's gas, not the *Design* view's.
 
@@ -564,3 +564,14 @@ byte as before. The weighed power is the marching plant's own to 1e−9 on four 
 **Why the HP half of W4 misses.** I reasoned that a shaft waiting on a slower partner waits longer. The plant says otherwise. Probed at one HP speed with the LP 3 % slower: at a held temperature the HP's
 rate does not move (0.0655 both ways; a colder, thinner inlet, rung 39's one-way street), and at held fuel it RISES (0.0754 → 0.0835), because a slower LP delivers less air, the same fuel burns hotter, and
 the hotter gas drives the HP turbine harder. So on metered fuel a heavy LP shaft makes the HP shaft quicker and its turbine hotter: W3 and W4's miss are one effect.
+
+## 13. PART 2b BUILT (2026-12-28) — the page
+
+*Fly it*'s slam: seconds under the time axis, in the time to 90 %, in the stop notes and beside the move's knobs; a note with the rotor's weight, § 8.5's warning, and, with the shaft weights
+equal, that the LP's own weight asks for 1.75 τ. The switch *Shaft weights* on two shafts; a pinned run keeps its own `τ` and is said to when it differs. *Engine*: the table
+*The rotors, weighed*. Three knobs, *Rotor weights*, on *Design* and *Engine*. Checked in a browser against the native replies, a shared link, reset and the refusals included.
+
+**A sentence I nearly shipped was wrong.** I would have told the reader that a higher stage loading lengthens the HP blade's 4 hours. Run first: loading 1.2 / 2 / 3 leaves it at 448–451 MPa and 4 h; the exit Mach
+0.35 → 0.5 takes it to 337 MPa and 29 h. The annulus the gas needs sets the pull (`σ ∝ A·ω²`), not the blade speed (`tests/rung113.rs`, `no_radius_relieves_a_turbine_blade`, already said so).
+
+**Left open:** O28 (*Controls*), the user's. The computed turbine sizes do not reach the drawing.

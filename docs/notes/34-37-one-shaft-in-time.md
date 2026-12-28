@@ -12,7 +12,7 @@ themselves: that is where engines overheat and where compressors stall.
 A word on the clock. The model knows the engine's power but not the weight of its rotor, so it cannot say how
 many seconds a change takes. It measures time instead in **shaft response times**: the time the shaft's own
 inertia takes to respond to a power imbalance. The page writes this unit as **τ** (the Greek letter tau).
-"0.5 τ" means half a shaft response time. (Roadmap item B2 would turn it into seconds.)
+"0.5 τ" means half a shaft response time. (Later: rung 113 weighs the rotor and says how many seconds one τ is.)
 
 ---
 
