@@ -1311,6 +1311,8 @@ try {
   // measures that the three designs move every one of those, so a drawn constant cannot pass all three.
   const natLines = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(l => l.startsWith('{"op":"cutaway'))
     .map(l => l.split('\t')).map(([q, r]) => [JSON.parse(q), JSON.parse(r)]);
+  const natFind = pred => { const l = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).map(x => x.split('\t')).find(([q]) => { try { return pred(JSON.parse(q)); } catch { return false; } });
+    return l ? JSON.parse(l[1]) : null; };
   const opening = first.settings;
   const pageDefaults = await ev(`(async () => (await model.ask(JSON.stringify({ op: 'defaults' }))).reply)()`);
   const natFor = (op, d, ideal = false) => {
@@ -1354,6 +1356,24 @@ try {
   const ei = ri.state !== 'ran' ? `state ${ri.state}` : !ni ? 'no native line' : close(ri.cut, ni);
   check('every_loss_at_ideal_draws_the_native_ideal_design', !ei && ri.drawn.rows === ri.cut.compressor.stages
         && rel(ri.drawn.flameT, ri.flame.t) && await ev(`document.getElementById('eng-ideal').getAttribute('aria-pressed')`) === 'true', ei || JSON.stringify(ri.drawn));
+  // RUNG 113: the rotors, weighed: the native reply for the opening design on two shafts and on one and with the three
+  // knobs moved; never the ideal twin's; and the model's own words where there is nothing to weigh.
+  const rotorsNow = () => ev(`(() => { const h = i => document.getElementById(i).hidden; return { w: window.sandbox.engRotors(), box: h('eng-rotors-box'), why: h('eng-rotors-why'),
+    text: document.getElementById('eng-rotors-why').textContent, cols: document.querySelectorAll('#eng-rotors thead th').length, rows: document.querySelectorAll('#eng-rotors tbody tr').length, body: document.getElementById('eng-rotors').textContent }; })()`);
+  const idealR = await rotorsNow();
+  const natR = d => natFind(q => q.op === 'rotors' && q.settings && ['cooling', 'pi_f', 'alpha', 'rotor_exit_mach', 'rotor_hub_tip', 'rotor_safety']
+    .every(k => (q.settings[k] ?? pageDefaults[k]) === ({ ...pageDefaults, cooling: 1, ...d }[k])));
+  const offR = [];
+  for (const [d, cols, nrows] of [[{}, 3, 10], [{ pi_f: 1 }, 2, 12], [{ rotor_exit_mach: 0.5, rotor_hub_tip: 0.8, rotor_safety: 1.5 }, 3, 10]]) {
+    await ev(`window.sandbox.engine(${JSON.stringify({ cooling: 1, ...d })})`, 60000);
+    const q = await rotorsNow(), n = natR(d), e = n ? close(q.w, n) : 'no native line';
+    if (e || q.box || !q.why || q.cols !== cols || q.rows !== nrows || /NaN|undefined/.test(q.body)) offR.push([d, e, q]);
+  }
+  check('the_engines_rotors_are_the_native_ones_on_one_shaft_and_two', offR.length === 0, JSON.stringify(offR));
+  await ev(`window.sandbox.engine({cooling: 0})`, 60000); const uncooledR = await rotorsNow();
+  await ev(`window.sandbox.engine({cooling: 1, alpha: 6})`, 60000); const fanR = await rotorsNow();
+  check('an_engine_that_cannot_be_weighed_is_drawn_and_says_why', idealR.box && /ideal twin/.test(idealR.text) && uncooledR.box && /no stages to weigh/.test(uncooledR.text)
+        && fanR.box && /fan is not weighed yet/.test(fanR.text) && await ev(`window.sandbox.state === 'ran' && !document.getElementById('eng-card').hidden`), JSON.stringify([idealR.text, uncooledR.text, fanR.text]));
   // A flame request that fails INSIDE the model (the equilibrium burner, on a design whose own gas runs -- the first such
   // case of tests/sandbox_cutaway.rs's survey): the engine is still drawn, with no flame and the reason in words.
   const engRf = await ev(`window.sandbox.engine({gas: 'perfect', pi_c: 1.5, Tt4: 2400, M0: 0, mdot: 1})`, 60000);
@@ -1582,6 +1602,28 @@ try {
   check('the_cooled_two_shaft_slam_matches_native_and_shows_its_air_and_metal', JSON.stringify(slam2) === '[null,null,true,true,true]' && JSON.stringify(slamCard) === '[false,false,true,false,true,true]',
         JSON.stringify([slam2, slamCard]));
   if (process.env.SANDBOX_SHOTS) { await shot('slam-cooled'); await shot('slam-cooled-phone', 390); }
+  // RUNG 113: the rotors of the engine that slam marched, against the native reply; one τ in seconds on the axis, in the
+  // table and in words; the shaft weights set to each its own (the native run at the derived ratio); a pin keeps its own τ.
+  const isTwoF = f => f && f.gas === 'thermally_perfect' && f.design.pi_f === undefined;
+  const natW = natFind(q => q.op === 'rotors' && isTwoF(q.fly) && q.fly.cooling === 'reset');
+  const seen113 = () => ev(`(() => { const T = document.getElementById('slam-table').textContent, C = document.getElementById('slam-chart').innerHTML; return {
+    w: window.sandbox.slamRotors(), ticks: document.querySelectorAll('#slam-chart .secs').length, chart: C.includes('in seconds'), cells: (T.match(/\\d \\(\\d[\\d.]* s\\)/g) || []).length,
+    note: document.getElementById('slam-clock').textContent, knobs: document.getElementById('slam-in-seconds').textContent, row: document.getElementById('slam-weights-row').hidden }; })()`);
+  const w1 = await seen113(), eW = natW ? close(w1.w, natW) : 'no native line';
+  check('the_slams_rotors_match_native_and_its_time_reads_in_seconds', !eW && w1.ticks >= 3 && w1.chart && w1.cells === 4 && /One τ is 0\.372 s/.test(w1.note)
+        && /with the shaft weights set to equal/.test(w1.note) && /real engines answer more slowly/.test(w1.note) && /τ is 0\.372 s/.test(w1.knobs) && w1.row === false, JSON.stringify([eW, w1]));
+  await ev(`document.getElementById('pin').click()`);
+  await ev(`window.sandbox.slam({weights: 'rotors'})`, 120000);
+  const ownRuns = await ev('window.sandbox.slamRuns()');
+  const natOwn = m => natFind(q => q.op === 'slam' && q.slam.weights === 'rotors' && isTwoF(q.slam.fly) && q.slam.fly.cooling === 'reset' && (q.slam.mode ?? 'temperature') === m);
+  const eOwn = ['temperature', 'fuel'].map(m => { const n = natOwn(m); return n ? close(ownRuns[m], n) : 'no native line'; });
+  const w2 = await seen113();
+  check('the_shaft_weights_switch_runs_each_shaft_at_its_own_and_matches_native', JSON.stringify(eOwn) === '[null,null]' && ownRuns.fuel.two.rho === w1.w.rho && ownRuns.fuel.two.rho > 1.7
+        && /runs at its own weight/.test(w2.note) && await ev(`document.getElementById('slam-weights').value === 'rotors' && window.sandbox.pins().slam.clock === window.sandbox.slamRotors().clock
+          && document.getElementById('slam-chart').innerHTML.includes("low-pressure shaft's: 1.75 τ")`), JSON.stringify([eOwn, ownRuns.fuel.two && ownRuns.fuel.two.rho, w2.note]));
+  if (process.env.SANDBOX_SHOTS) { await shot('slam-weights'); await shot('slam-weights-phone', 390); }
+  await ev(`document.getElementById('unpin').click()`);
+  await ev(`window.sandbox.slam({weights: 'equal'})`, 120000);
   await ev(`window.sandbox.fly({cooling: 'off'})`, 60000);
   check('the_cooling_quantities_leave_with_the_switch', await ev(`document.getElementById('q-air').hidden && document.getElementById('q-over').hidden && document.getElementById('slam-cool-note').hidden
     && document.getElementById('q-Tt4').getAttribute('aria-pressed') === 'true'`), 'still shown');

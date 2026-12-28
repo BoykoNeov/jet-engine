@@ -12,8 +12,8 @@
 //!   two endpoints' steady fuel flows, and the temperature is an OUTPUT. On a slam the spool cannot
 //!   pump the extra air yet, so the temperature OVERSHOOTS.
 //!
-//! **Time is in spool time constants** (`τ_spool = I·ω_d²/P_ref`, rung 34) — the model has no rotor
-//! inertia, and rung 34's finding is the RATIO of the ramp to that time (plan § 12.8 Q4). The march
+//! **Time is in spool time constants** (`τ_spool = I·ω_d²/P_ref`, rung 34): rung 34's finding is the RATIO of the
+//! ramp to that time (plan § 12.8 Q4). What one is in seconds is rung 113's (`sandbox_seconds.rs`). The march
 //! step is the rungs' own, [`DS`].
 //!
 //! **A run that stops early is a RESULT.** Rung 34's marcher `break`s when an evaluation leaves the

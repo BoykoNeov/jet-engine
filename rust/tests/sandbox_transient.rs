@@ -23,7 +23,7 @@ fn one() -> SlamSettings { SlamSettings { fly: FlySettings::one_shaft(), ..SlamS
 
 fn slam_on(gas: GasModel, mode: ThrottleMode, from: f64, to: f64, ramp: f64, settle: f64) -> SlamSettings {
     let d = one();
-    SlamSettings { fly: FlySettings { gas, ..d.fly }, from, to, ramp, settle, mode }
+    SlamSettings { fly: FlySettings { gas, ..d.fly }, from, to, ramp, settle, mode, weights: false }
 }
 
 /// The four gases the slam offers (equilibrium is refused — plan § 12.4).

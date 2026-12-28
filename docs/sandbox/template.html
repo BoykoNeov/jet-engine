@@ -104,6 +104,7 @@ legend { font-weight: 600; font-size: 12px; text-transform: uppercase; letter-sp
 .chart .pinl { fill: none; stroke: var(--pin); stroke-width: 1.4; stroke-dasharray: 2 3; }
 .chart .redline { fill: none; stroke: var(--s-red); stroke-width: 1.4; stroke-dasharray: 7 4; }
 .chart .redl { fill: var(--s-red); font-size: 10px; }
+.chart .secs { fill: var(--muted); font-size: 10px; }
 .chart .dot-lp { fill: var(--s-blue); } .chart .dot-hp { fill: var(--s-aqua); }
 .chart .open { fill: var(--surface); stroke-width: 1.8; }
 .chart .open.dot-lp { stroke: var(--s-blue); } .chart .open.dot-hp { stroke: var(--s-aqua); }
@@ -397,7 +398,13 @@ footer h2.sec { margin: 8px 0 4px; }
         <input type="range" id="slam-ramp-r" min="0.02" max="5" step="0.02" aria-label="Move length slider"></div>
       <div class="knob"><label for="slam-settle">Then keep running for <small>τ</small></label><input type="number" id="slam-settle" step="0.5">
         <input type="range" id="slam-settle-r" min="0.5" max="10" step="0.5" aria-label="Settling time slider">
-        <div class="derived">τ is the shaft's own response time (on two shafts, the high-pressure shaft's; both are given the same one). The model has no rotor weight, so it cannot give seconds; what matters is how long the move takes compared with τ.</div></div>
+        <div class="derived">τ is the shaft's own response time (on two shafts, the high-pressure shaft's). What matters is how long the move takes compared with τ.</div>
+        <div class="derived" id="slam-in-seconds"></div></div>
+      <div class="knob" id="slam-weights-row" hidden><label for="slam-weights">Shaft weights <small>rung 113</small></label>
+        <select id="slam-weights" style="grid-column: 1 / -1">
+          <option value="equal">Equal: both shafts answer equally fast</option>
+          <option value="rotors">Each its own, from its rotor's size</option>
+        </select></div>
       <div class="toggle" role="group" aria-label="How the throttle moves">
         <button type="button" id="slam-both" aria-pressed="true">Both</button>
         <button type="button" id="slam-temperature" aria-pressed="false">Temperature commanded</button>
@@ -560,7 +567,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <input type="range" id="ctl-ramp-r" min="0.02" max="3" step="0.02" aria-label="Move length slider"></div>
       <div class="knob"><label for="ctl-settle">Then keep running for <small>τ</small></label><input type="number" id="ctl-settle" step="0.1">
         <input type="range" id="ctl-settle-r" min="0.5" max="9" step="0.1" aria-label="Settling time slider">
-        <div class="derived">τ is the high-pressure shaft's own response time; the model has no rotor weight, so it cannot give seconds.</div></div>
+        <div class="derived">τ is the high-pressure shaft's own response time; it stays without seconds here: this engine's low-pressure turbine has no stage count, so its rotors cannot be weighed. <b>Fly it</b>'s slam shows seconds.</div></div>
       <div class="knob"><label for="ctl-rho">LP shaft response time <small>× the HP's</small></label><input type="number" id="ctl-rho" step="0.1">
         <input type="range" id="ctl-rho-r" min="0.2" max="5" step="0.1" aria-label="LP response time slider">
         <div class="derived">Above 1 the low-pressure shaft is the slower one (a heavier fan and booster).</div></div>
@@ -1207,6 +1214,20 @@ footer h2.sec { margin: 8px 0 4px; }
           one turbine stage drives the high-pressure compressor, the others the low-pressure one and the fan.</p>
       </div>
     </fieldset>
+    <!-- Rung 113: what the rotors' weights are built from, beside the design itself (Design and Engine). -->
+    <fieldset id="rotor-set">
+      <legend>Rotor weights <small>rung 113</small></legend>
+      <div class="knob"><label for="rotor_exit_mach">Gas speed leaving the turbine <small>Mach, along the shaft</small></label><input type="number" id="rotor_exit_mach" step="0.01">
+        <input type="range" id="rotor_exit_mach-r" min="0.2" max="0.6" step="0.01" aria-label="Turbine exit Mach number slider"></div>
+      <div class="knob"><label for="rotor_hub_tip">Least hub-to-tip ratio of the turbine</label><input type="number" id="rotor_hub_tip" step="0.01">
+        <input type="range" id="rotor_hub_tip-r" min="0.5" max="0.85" step="0.01" aria-label="Turbine hub-to-tip slider"></div>
+      <div class="knob"><label for="rotor_safety">Disc safety factor</label><input type="number" id="rotor_safety" step="0.05">
+        <input type="range" id="rotor_safety-r" min="1" max="2" step="0.05" aria-label="Disc safety factor slider"></div>
+      <p class="note">These move no result of the design itself. They set how big and heavy its rotors are, and so what one response
+        time is in seconds: see <b>Engine</b> (with the cooling air charged) and <b>Fly it</b>'s throttle slam. Faster gas needs a
+        smaller turbine; a larger hub-to-tip ratio makes its blades shorter on a bigger disc; a higher safety factor makes every disc thicker.
+        The turbine's stages and their loading, above, count too.</p>
+    </fieldset>
     <div class="actions">
       <button type="button" id="pin">Pin this design</button>
       <button type="button" id="unpin" hidden>Clear pin</button>
@@ -1382,12 +1403,22 @@ footer h2.sec { margin: 8px 0 4px; }
         <div><div class="eng-grad" id="eng-cbar"></div><div class="eng-ticks"><span>250 K</span><span>600 K</span><span>1000 K</span><span>1500 K</span><span>2200 K and up</span></div></div></div>
       <h2 class="sec" style="margin-top:14px">Computed for this design</h2>
       <div class="scroll"><table id="eng-computed"><thead><tr><th>What is drawn</th><th>Value</th><th>Where it comes from</th></tr></thead><tbody></tbody></table></div>
+      <h2 class="sec" style="margin-top:14px">The rotors, weighed</h2>
+      <p class="note" id="eng-rotors-why" hidden></p>
+      <div class="scroll" id="eng-rotors-box" hidden><table id="eng-rotors"><thead></thead><tbody></tbody></table></div>
+      <p class="note" id="eng-rotors-note" hidden>Every row's blades, and under each the disc that holds them at full speed. Shafts, seals,
+        casings and bearings are left out, so a real rotor is heavier. The response time is twice the time the
+        turbine's full power alone would take to spin the rotor up from rest; the throttle slam in <b>Fly it</b> counts in it, for the engine flown there, which can differ a little.
+        A blade's life is how long its metal lasts at its root's stress and temperature, on test data for B-1900, a cast alloy of the 1960s. The
+        limits on the metal (film-cooled 1985 metals) are set for a part's life on Gauntner's scale, so the two need not agree. A life of a few hours means this alloy could not do
+        that stage's job. A faster gas leaving the turbine helps: a smaller turbine pulls less on its blades. Stage loading hardly does.</p>
       <h2 class="sec" style="margin-top:14px">Drawn, not computed</h2>
       <ul class="eng-drawn" id="eng-drawn">
         <li data-drawn="geometry">All the geometry: the casing, the hub, the burner's liner, the nozzle's shape and every length.
           The compressor keeps one length; its rows are spaced to fit the computed stage count.</li>
         <li data-drawn="turbine">The size and spacing of the turbine's <span id="eng-nturb">2</span> stages. With the cooling air
-          not charged, their number too: that turbine has no stages in the model. Charged, the number is the design's own.</li>
+          not charged, their number too: that turbine has no stages in the model. Charged, the number is the design's own, and
+          each row has a computed size (it is what the weights above are worked out from), but the drawing keeps its own shape.</li>
         <li data-drawn="cool-streams">With the cooling air charged: the way each stream takes. Air tapped from a compressor stage
           is drawn outside the casing; air from the compressor's exit goes past the burner to the vanes, or through the hub to
           the rotor blades. So is the pace of the dashes. A stream's width follows its computed share of the air (the thinnest
@@ -1510,6 +1541,7 @@ footer h2.sec { margin: 8px 0 4px; }
       <div class="legend"><span><span class="sw tcmd"></span>temperature commanded</span><span><span class="sw tfuel"></span>fuel metered</span>
         <span><span class="sw steady"></span>steady before / after</span><span id="slam-pin-legend" hidden><span class="sw pin"></span>pinned</span>
         <span>shaded: the move</span><span>thin dashed: nozzle unchoked</span><span>×: the run stopped</span><span id="slam-progress"></span></div>
+      <p class="note" id="slam-clock"></p>
       <div id="slam-stops"></div>
       <div class="scroll"><table id="slam-table"><thead><tr><th>Quantity</th><th>Temperature commanded</th><th>Fuel metered</th></tr></thead><tbody></tbody></table></div>
       <p class="note"><b>Temperature commanded</b> makes the turbine-inlet temperature follow the move exactly, as textbooks do.
@@ -1660,13 +1692,18 @@ footer h2.sec { margin: 8px 0 4px; }
   <p data-views="fly"><b>Slam the throttle.</b> The project's rungs 34 and 35: the shaft speed becomes something that changes in time,
   driven by the gap between the turbine's power and the compressor's, and the engine is stepped forward in small
   time steps. Time is counted in the shaft's own response time τ (its rotor inertia times the design speed squared,
-  over the design shaft power); the model has no rotor inertia, so it cannot give seconds, and its findings are about
-  how long the move takes compared with τ. A move must last a whole number of the model's 0.02 τ steps: one that ends
+  over the design shaft power), and the findings are about how long the move takes compared with τ. Since rung 113 the
+  rotors are weighed, so τ is given in seconds too: every compressor and turbine row's blades, and the disc each needs to
+  hold them at speed. Shafts, seals, casings and bearings are left out. Read the seconds as the rotor's share only: an
+  engine of the 1950s with the same rotor weight answered a small fuel step 1.8 to 2.8 times slower than this
+  model does, for reasons the model does not have. A move must last a whole number of the model's 0.02 τ steps: one that ends
   between steps makes the peak temperature depend on the step size. When a run cannot continue, the page shows the
   points it has and why it stopped (some stops are limits of the model, said as such). The equilibrium gas is not
   offered here: the model cannot meter fuel on it. On two shafts (rungs 40 and 43, as the <b>Controls</b> view runs
-  them, on the engine you fly) both shaft speeds change in time. They are given the same response time (the model
-  has no rotor inertias to tell them apart), so time is counted in the high-pressure shaft's τ. The chart and the map
+  them, on the engine you fly) both shaft speeds change in time. Unless you choose
+  otherwise they are given the same response time, and time is counted in the high-pressure shaft's τ. With <b>Shaft
+  weights</b> set to each its own, the low-pressure shaft gets its own rotor's: at the opening settings 1.75 times as long. It
+  then lags, passes less air, and with the fuel metered the turbine runs a little hotter. The chart and the map
   show the shaft and compressor you pick; the stall line is that compressor's own. With the turbine's cooling air charged
   (rung 112) the slam runs on the cooled engine, one shaft or two; the fuel then moves between the cooled engine's own two
   steady fuel flows, and the chart can show the air taken and the hottest metal against its limit. With an afterburner fitted
@@ -1846,7 +1883,8 @@ async function makeModel() {
 let model = null, S = null, DEFAULTS = null, last = null, pinned = null, gen = 0;
 const NUM = ["T0", "p0", "M0", "pi_c", "Tt4", "mdot", "pi_d_max", "eta_c", "e_c", "eta_b", "pi_b",
              "eta_t", "e_t", "eta_m", "pi_n", "p_exit", "Tt7", "eta_ab", "pi_fh", "M6",
-             "alpha", "pi_f", "eta_f", "e_f", "pi_fn", "cool_stages", "cool_loading", "cool_pre_swirl"];
+             "alpha", "pi_f", "eta_f", "e_f", "pi_fn", "cool_stages", "cool_loading", "cool_pre_swirl",
+             "rotor_exit_mach", "rotor_hub_tip", "rotor_safety"];
 // Rung 112 (D14): whether the page OPENS with the turbine's cooling air charged, on every view that can charge it -- 0 or 1,
 // this one number. The model's own defaults stay off. A shared link always names its switch, and one without it was made
 // when the page opened with the switch off, so it reads as off.
@@ -1860,6 +1898,11 @@ const FLIGHT = ["T0", "p0", "M0"];
 // ends at the fly throttle F.Tt4. Each run is computed on its OWN worker, killed when a knob moves, so a
 // slow run (seconds on the table gases) never holds up the fly point.
 let SL = null, SLAM_DEFAULTS = null, slamRuns = { temperature: null, fuel: null }, slamPinned = null, slamQ = "Tt4";
+// Rung 113: the rotors of the engine the slam marches (the `rotors` reply, or why it cannot be weighed). Its `clock` is the
+// seconds in one τ, for EVERY column of a run: the march counts the high-pressure shaft's time constants on two shafts.
+let slamRotors = null;
+const slamClock = () => (slamRotors && slamRotors.ok === 1 ? slamRotors.clock : null);
+const secs = (s, sig = 3, c = slamClock()) => (c === null ? "" : ` (${fmt(s * c, sig)} s)`);
 const SLAM_NUM = { "slam-from": "from", "slam-ramp": "ramp", "slam-settle": "settle" };
 const SLOW = ["equilibrium"];                 // ~1 s a point: run when a slider is let go
 const GAS_WORDS = { perfect: "perfect gas", thermally_perfect: "thermally perfect gas", reacting: "reacting-products gas",
@@ -2113,6 +2156,7 @@ function showSettings() {
       if (document.activeElement !== $(id)) $(id).value = +SL[k].toPrecision(8);
       $(id + "-r").value = SL[k];
     }
+    $("slam-weights").value = SL.weights; $("slam-weights-row").hidden = !twoF();
     for (const m of ["both", "temperature", "fuel"]) $("slam-" + m).setAttribute("aria-pressed", String(SL.mode === m));
     if (!cooledF() && SLAM_Q[slamQ].cool) slamQ = "Tt4";
     for (const id of ["q-air", "q-over", "slam-cool-note"]) $(id).hidden = !cooledF();
@@ -2125,7 +2169,7 @@ function showSettings() {
   // The Engine view draws the Design view's engine: the same knobs, shown beside it.
   const designKnobs = mode === "design" || engine;
   $("cycle-set").hidden = !designKnobs && !burner;
-  for (const id of ["components-set", "nozzle-set", "ab-set", "fan-set", "cool-air-set"]) $(id).hidden = !designKnobs;
+  for (const id of ["components-set", "nozzle-set", "ab-set", "fan-set", "cool-air-set", "rotor-set"]) $(id).hidden = !designKnobs;
   $("eng-card").hidden = !engine;
   if (engine) { if (S.alpha > 0) $("pi_f-note").textContent = ""; else splitNote(); }     // no Design run lands here to write it
   $("pin").hidden = engine;
@@ -2784,14 +2828,19 @@ async function whereTrapped(trap, req) {
 async function runSlam() {
   if (mode !== "fly" || !SL) return;
   const req = { fly: F, from: SL.from, to: F.Tt4, ramp: SL.ramp, settle: SL.settle };
+  if (twoF() && SL.weights !== "equal") req.weights = SL.weights;      // rung 113: one shaft has no ratio to set
   const key = JSON.stringify([req, SL.mode]);
   if (key === slamKey) return;
   stopSlam(); slamKey = key;
   const my = slamGen;
   const modes = SL.mode === "both" ? ["temperature", "fuel"] : [SL.mode];
-  slamRuns = { temperature: null, fuel: null };
+  slamRuns = { temperature: null, fuel: null }; slamRotors = null;
   window.sandbox.slamState = "running";
   drawSlam();
+  // The engine this slam marches, weighed first (a few ms), so its seconds stand on the first curve.
+  const w = await slamAsk(JSON.stringify({ op: "rotors", fly: F }));
+  if (my !== slamGen || w.killed) return;
+  slamRotors = w.trap ? { ok: 0, reason: "The rotors cannot be weighed. " + w.trap.plain } : w.reply;
   const took = [];
   for (const m of modes) {
     $("slam-progress").textContent = `computing the ${MODE_WORDS[m]} run…`;
@@ -2827,6 +2876,24 @@ const slamEnd = (r, which, q) => (SLAM_Q[q].cool ? (r.cooling ? r.cooling[which]
 const slamAt = (pt, q) => (pt.two && slamKey2(q) ? pt.two[slamKey2(q)] : pt[SLAM_Q[q].st]);
 const slamSurge = r => (r.two ? r.two[mapWhich === "fan" ? "phi_surge_fan" : "phi_surge_hp"] : r.phi_surge);
 const shaftWord = () => (mapWhich === "fan" ? "low-pressure" : "high-pressure");
+// What one τ is on this engine, in seconds, beside the run (rung 113), with what the seconds do not say.
+const SHAFT_NAME = { one: "rotor", hp: "high-pressure rotor", lp: "low-pressure rotor" };
+function slamClockNote(any) {
+  const c = slamClock(), n = $("slam-clock"), k = $("slam-in-seconds");
+  n.hidden = !slamRotors || !any; k.textContent = c === null || !SL ? "" :
+    `On this engine τ is ${fmt(c, 3)} s: the move takes ${fmt(SL.ramp * c, 3)} s, then ${fmt(SL.settle * c, 3)} s more.`;
+  if (n.hidden) return;
+  if (c === null) { n.textContent = slamRotors.reason + " So this run is in τ only."; return; }
+  const of = q => `its ${SHAFT_NAME[q.shaft]} has ${fmt(q.mass, 3)} kg of blades and discs, turning at ${fmt(q.rpm)} rpm`;
+  const h = slamRotors.shafts.find(q => q.shaft !== "lp"), rho = slamRotors.rho, own = !!(any.two && any.two.rho !== 1);
+  const pc = slamPinned && ["temperature", "fuel"].some(m => ran(slamPinned[m])) ? slamPinned.clock : null;
+  n.innerHTML = `<b>One τ is ${fmt(c, 3)} s</b> on the engine flown here: ${of(h)}.`
+    + (rho === null ? "" : own
+      ? ` The low-pressure shaft runs at its own weight: its response time is ${fmt(rho, 3)} τ, ${fmt(rho * c, 3)} s.`
+      : ` The low-pressure rotor's own weight asks for ${fmt(rho, 3)} τ; with the shaft weights set to equal, this run gives it 1 τ. <b>Shaft weights</b>, beside the throttle knobs, changes that.`)
+    + (pc != null && Math.abs(pc / c - 1) > 0.005 ? ` The pinned run's τ was ${fmt(pc, 3)} s: it is drawn in its own τ, so read the seconds under the axis for the current run only.` : "")
+    + " The seconds are the rotor's share only: real engines answer more slowly, and a right rotor weight does not make up for what this model leaves out.";
+}
 function drawSlam() {
   const svg = $("slam-chart"), q = SLAM_Q[slamQ];
   const runs = [["temperature", "tcmd"], ["fuel", "tfuel"]].filter(([m]) => ran(slamRuns[m]));
@@ -2839,14 +2906,17 @@ function drawSlam() {
   for (const m of pins) for (const p of series(slamPinned[m])) { ys.push(p[1]); xs.push(p[0]); }
   // Metal held at its limit sits within mK of it: at least ±20 K, never a zoom on the solver's own rounding.
   if (any) { ys.push(q.f(slamEnd(any, "start", slamQ)), q.f(slamEnd(any, "end", slamQ))); if (slamQ === "over") ys.push(-20, 20); if (slamQ === "phi") ys.push(slamSurge(any)); }
+  slamClockNote(any);
   if (!ys.length) { svg.innerHTML = ""; slamTable(); return; }
   const x0 = 0, x1 = Math.max(...xs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys); const py = (y1 - y0) * 0.1 || Math.abs(y1) * 0.05 || 1; y0 -= py; y1 += py;
   const two = !!(any && any.two);
   const ylab = two && SLAM_TWO[slamQ] ? `${shaftWord()} ${q.label}` : q.label;
-  const xlab = two ? "time, in the high-pressure shaft's response times τ (the low-pressure shaft's equal)" : "time, in shaft response times τ";
-  const { X, Y, g: g0 } = frame(x0, x1, y0, y1, { L: 62, R: 16, T: 14, B: 54, W: 640, H: 340 }, xlab, ylab);
-  let g = `<rect class="ramp" x="${X(0)}" y="14" width="${Math.max(1, X(SL.ramp) - X(0))}" height="${340 - 54 - 14}"/>` + g0;
+  const clock = slamClock(), insec = clock === null ? "" : ", and in seconds", B = clock === null ? 54 : 68;
+  const lpTau = two ? (any.two.rho === 1 ? "the low-pressure shaft's equal" : `the low-pressure shaft's: ${fmt(any.two.rho, 3)} τ`) : "";
+  const xlab = two ? `time, in the high-pressure shaft's response times τ${insec} (${lpTau})` : `time, in shaft response times τ${insec}`;
+  const { X, Y, g: g0 } = frame(x0, x1, y0, y1, { L: 62, R: 16, T: 14, B, W: 640, H: 340, clock }, xlab, ylab);
+  let g = `<rect class="ramp" x="${X(0)}" y="14" width="${Math.max(1, X(SL.ramp) - X(0))}" height="${340 - B - 14}"/>` + g0;
   if (any) {
     for (const v of [slamEnd(any, "start", slamQ), slamEnd(any, "end", slamQ)]) g += `<line class="steady" x1="62" x2="624" y1="${Y(q.f(v))}" y2="${Y(q.f(v))}"/>`;
     const su = slamSurge(any);
@@ -2881,7 +2951,7 @@ function slamTable() {
     if (r.ok === 0 && r.reason) { if (!refusals.has(r.reason)) { refusals.add(r.reason); note(r.reason); } continue; }
     if (r.ok === 0 && r.trap) { note(`The ${MODE_WORDS[m]} run does not run. ${r.trap.plain}`, r.trap.message); continue; }
     if (r.stop) {
-      const at = r.stop.s === null ? "" : ` at ${fmt(r.stop.s, 3)} τ`;
+      const at = r.stop.s === null ? "" : ` at ${fmt(r.stop.s, 3)} τ${secs(r.stop.s)}`;
       note(`The ${MODE_WORDS[m]} run stopped${at}, after ${r.s.length} of ${r.expected_points} points. ${r.stop.words}`, r.stop.message);
     }
   }
@@ -2890,6 +2960,7 @@ function slamTable() {
   const two = ["temperature", "fuel"].some(m => ran(slamRuns[m]) && slamRuns[m].two);
   const t90 = (v, a, b, s) => { const d = b - a; if (Math.abs(d) < 1e-9) return NaN;
     const i = v.findIndex(x => (x - a) / d >= 0.9); return i < 0 ? NaN : s[i]; };
+  const inS = v => (isFinite(v) ? fmt(v, 3) + secs(v) : v);      // rung 113: in τ, with the seconds behind
   const last1 = v => v[v.length - 1];
   const rows = two ? [
     ["Peak turbine inlet temperature (K)", r => Math.max(...r.Tt4), 5],
@@ -2897,8 +2968,8 @@ function slamTable() {
     ["Highest overall pressure ratio", r => Math.max(...r.two.pi_lpc.map((x, i) => x * r.two.pi_hpc[i])), 4],
     ["Lowest low-pressure flow coefficient (its stall line is on the chart)", r => Math.min(...r.two.phi_lp), 4],
     ["Lowest high-pressure flow coefficient (its stall line is on the chart)", r => Math.min(...r.two.phi_hp), 4],
-    ["Time to 90 % of the HP shaft-speed change (τ)", r => t90(r.two.nu_hp, r.start.two.nu_hp, r.end.two.nu_hp, r.s), 3],
-    ["Time to 90 % of the LP shaft-speed change (τ)", r => t90(r.two.nu_lp, r.start.two.nu_lp, r.end.two.nu_lp, r.s), 3],
+    ["Time to 90 % of the HP shaft-speed change (τ)", r => inS(t90(r.two.nu_hp, r.start.two.nu_hp, r.end.two.nu_hp, r.s))],
+    ["Time to 90 % of the LP shaft-speed change (τ)", r => inS(t90(r.two.nu_lp, r.start.two.nu_lp, r.end.two.nu_lp, r.s))],
     ["LP shaft speed at the end (% of design)", r => last1(r.two.nu_lp) * 100, 4],
     ["HP shaft speed at the end (% of design)", r => last1(r.two.nu_hp) * 100, 4],
     ["Thrust at the end (kN)", r => last1(r.thrust) / 1e3, 4],
@@ -2908,9 +2979,7 @@ function slamTable() {
     ["Overshoot above the final setting (K)", r => Math.max(...r.Tt4) - r.end.Tt4, 3],
     ["Highest compressor pressure ratio", r => Math.max(...r.pi_c), 4],
     ["Lowest flow coefficient (the stall line you set is on the chart)", r => Math.min(...r.phi), 4],
-    ["Time to 90 % of the shaft-speed change (τ)", r => {
-      const d = r.end.nu - r.start.nu; if (Math.abs(d) < 1e-9) return NaN;
-      const i = r.nu.findIndex(v => (v - r.start.nu) / d >= 0.9); return i < 0 ? NaN : r.s[i]; }, 3],
+    ["Time to 90 % of the shaft-speed change (τ)", r => inS(t90(r.nu, r.start.nu, r.end.nu, r.s))],
     ["Shaft speed at the end (% of design)", r => r.nu[r.nu.length - 1] * 100, 4],
     ["Thrust at the end (kN)", r => r.thrust[r.thrust.length - 1] / 1e3, 4],
     ["Points computed", r => `${r.s.length} of ${r.expected_points}`],
@@ -3958,9 +4027,10 @@ function frame(x0, x1, y0, y1, box, xlab, ylab) {
   const ticks = (a, b, n) => { const st = Math.pow(10, Math.floor(Math.log10((b - a) / n))); const m = [1, 2, 5, 10].find(k => (b - a) / (st * k) <= n) * st; const out = []; for (let v = Math.ceil(a / m) * m; v <= b + 1e-12; v += m) out.push(+v.toPrecision(6)); return out; };
   let g = "";
   for (const v of ticks(y0, y1, box.ny || 6)) g += `<line class="gridl" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`;
-  if (xlab !== null) for (const v of ticks(x0, x1, 7)) g += `<line class="gridl" y1="${T}" y2="${H - Bm}" x1="${X(v)}" x2="${X(v)}"/><text x="${X(v)}" y="${H - Bm + 16}" text-anchor="middle">${v}</text>`;
+  if (xlab !== null) for (const v of ticks(x0, x1, 7)) g += `<line class="gridl" y1="${T}" y2="${H - Bm}" x1="${X(v)}" x2="${X(v)}"/><text x="${X(v)}" y="${H - Bm + 16}" text-anchor="middle">${v}</text>`
+    + (box.clock ? `<text class="secs" x="${X(v)}" y="${H - Bm + 30}" text-anchor="middle">${v === 0 ? 0 : fmt(v * box.clock, 2)} s</text>` : "");
   g += `<line class="axis" x1="${L}" x2="${W - R}" y1="${H - Bm}" y2="${H - Bm}"/><line class="axis" x1="${L}" x2="${L}" y1="${T}" y2="${H - Bm}"/>`;
-  if (xlab) g += `<text x="${(L + W - R) / 2}" y="${H - Bm + 34}" text-anchor="middle">${xlab}</text>`;
+  if (xlab) g += `<text x="${(L + W - R) / 2}" y="${H - Bm + (box.clock ? 48 : 34)}" text-anchor="middle">${xlab}</text>`;
   g += `<text transform="translate(14 ${(T + H - Bm) / 2}) rotate(-90)" text-anchor="middle">${ylab}</text>`;
   return { X, Y, g };
 }
@@ -4440,6 +4510,7 @@ function wire() {
     $(id).addEventListener("input", () => { const v = parseFloat($(id).value); put(v); if (isFinite(v)) $(id + "-r").value = v; });
     $(id + "-r").addEventListener("input", () => { $(id).value = $(id + "-r").value; put(parseFloat($(id + "-r").value)); });
   }
+  $("slam-weights").addEventListener("change", () => { SL.weights = $("slam-weights").value; showSettings(); scheduleSlam(); });   // rung 113
   for (const m of ["both", "temperature", "fuel"]) $("slam-" + m).addEventListener("click", () => { SL.mode = m; showSettings(); scheduleSlam(); });
   for (const q of Object.keys(SLAM_Q)) $("q-" + q).addEventListener("click", () => { slamQ = q; showSettings(); drawSlam(); });
   $("fly-gas").addEventListener("change", () => { F.gas = $("fly-gas").value; showSettings(); change(); });
@@ -4553,7 +4624,7 @@ function wire() {
     }
     if (mode === "blades") { if (!blast) return; bpinned = blast; bpinnedLever = leverPts.slice(); $("unpin").hidden = false; renderBlades(); return; }
     if (!last) return; pinned = last; $("unpin").hidden = false; $("pin-legend").hidden = false;
-    if (mode === "fly") { slamPinned = clone(slamRuns); drawSlam(); }
+    if (mode === "fly") { slamPinned = { ...clone(slamRuns), clock: slamClock() }; drawSlam(); }
     render();
   });
   $("unpin").addEventListener("click", () => {
@@ -5297,6 +5368,7 @@ const ENG = (() => {
 // The Engine view's runs: the design and its ideal twin, each with its flame (a flame request that fails inside the
 // model -- the Burner view's own failure on a design whose gas runs where the equilibrium gas does not -- leaves the
 // engine drawn without a flame, the reason said).
+let engRotors = null;      // rung 113: the design's rotors, weighed (never its ideal twin's)
 let engCut = { real: null, ideal: null }, engFlame = { real: null, ideal: null }, engCase = "real", engKey = null, engGen = 0;
 function enterEngine() {
   if (mode === "engine") return;
@@ -5334,14 +5406,37 @@ async function runEngine() {
     return;
   }
   const ti = await ask("cutaway", true), f = await ask("cutaway_flame", false), fi = await ask("cutaway_flame", true);
+  const w = await ask("rotors", false);
   if (my !== engGen) return;
   const flame = x => x.trap ? { t: null, why: x.trap.plain } : x.reply.ok ? { t: x.reply.t, why: null } : { t: null, why: x.reply.reason };
   engCut = { real: t.reply, ideal: !ti.trap && ti.reply.ok ? ti.reply : null };
   engFlame = { real: flame(f), ideal: flame(fi) };
+  engRotors = w.trap ? { ok: 0, reason: "The rotors cannot be weighed. " + w.trap.plain } : w.reply;
   $("bad").classList.remove("show"); $("eng-card").classList.remove("stale"); $("eng-card").hidden = false;
   $("status").textContent = "Drawing: " + $("gas").selectedOptions[0].textContent + ".";
   showEngine();
   window.sandbox.state = "ran"; window.sandbox.trap = null; window.sandbox.engState = "done";
+}
+// Rung 113: one column per shaft, a turbine stage's stress and life a row each.
+function showRotors() {
+  const w = engRotors, own = engCase === "real", on = own && !!w && w.ok === 1;
+  $("eng-rotors-box").hidden = $("eng-rotors-note").hidden = !on; $("eng-rotors-why").hidden = on;
+  if (!on) { $("eng-rotors-why").textContent = !own ? "Only your design's rotors are weighed, not those of its ideal twin." : w ? w.reason : ""; return; }
+  const sh = [...w.shafts].reverse(), n = Math.max(...sh.map(q => q.turbine.length));      // the high-pressure shaft first
+  const life = q => (q.beyond === "longer" ? "longer than the data reach" : q.beyond === "shorter" ? "shorter than the data reach" : `${fmt(q.hours, 2)} h`);
+  const rows = [
+    ["Blades and discs, kg", q => fmt(q.mass, 3)],
+    ["Moment of inertia, kg·m²", q => fmt(q.inertia, 3)],
+    ["The turbine's part of it", q => `${fmt(100 * q.turbine_share, 3)} %`],
+    ["Full speed, rpm", q => fmt(q.rpm)],
+    ["Response time τ, s", q => fmt(q.tau, 3)],
+    ["Turbine blade speed at mid-height, m/s", q => fmt(q.turbine_speed)],
+    ...Array.from({ length: n }, (_, i) => [
+      [n > 1 ? `Turbine stage ${i + 1} on the shaft: blade` : "Turbine blade", q => (q.turbine[i] ? `${fmt(q.turbine[i].stress / 1e6, 3)} MPa at the root, metal ${fmt(q.turbine[i].metal)} K, ${q.turbine[i].hollow ? "hollow" : "solid"}` : "–")],
+      [n > 1 ? `Turbine stage ${i + 1} on the shaft: blade life` : "Turbine blade life", q => (q.turbine[i] ? life(q.turbine[i]) : "–")]]).flat(),
+  ];
+  $("eng-rotors").tHead.innerHTML = "<tr><th>Rotor</th>" + sh.map(q => `<th>${{ one: "The one shaft", hp: "High-pressure shaft", lp: "Low-pressure shaft" }[q.shaft]}</th>`).join("") + "</tr>";
+  $("eng-rotors").tBodies[0].innerHTML = rows.map(([a, f]) => `<tr><td>${a}</td>${sh.map(q => `<td style="white-space:normal">${f(q)}</td>`).join("")}</tr>`).join("");
 }
 function showEngine() {
   if (engCase === "ideal" && !engCut.ideal) engCase = "real";
@@ -5350,7 +5445,7 @@ function showEngine() {
   $("eng-ideal").disabled = !engCut.ideal;
   const c = engCut[engCase], f = engFlame[engCase];
   if (!c) return;
-  ENG.set(c, f.t);
+  ENG.set(c, f.t); showRotors();
   $("eng-note").hidden = f.t !== null;
   $("eng-note").textContent = f.t === null ? "No separate flame is drawn: " + f.why : "";
   // Rung 112: `lp` the low-pressure compressor where the charged design has two; then `cp` is the high-pressure one.
@@ -5428,7 +5523,7 @@ window.sandbox = {
     Object.assign(SL, patch || {}); showSettings(); clearTimeout(slamTimer); slamKey = null;
     await runSlam(); return slamRuns;
   },
-  slamRuns: () => slamRuns, slamState: null,
+  slamRuns: () => slamRuns, slamState: null, slamRotors: () => slamRotors, engRotors: () => engRotors,      // rung 113
   // Controls (slice 4 B): `patch` sets Controls settings; resolves with the run once it is in.
   controls: async patch => {
     if (mode !== "controls") enterControls();
@@ -5479,7 +5574,7 @@ window.sandbox = {
     DEFAULTS = { ...(await model.ask(JSON.stringify({ op: "defaults" }))).reply, cooling: COOLING_OPENS };
     FLY_DEFAULTS = (await model.ask(JSON.stringify({ op: "fly_defaults" }))).reply;
     const sd = (await model.ask(JSON.stringify({ op: "slam_defaults" }))).reply.slam;
-    SLAM_DEFAULTS = { from: sd.from, ramp: sd.ramp, settle: sd.settle, mode: "both" };
+    SLAM_DEFAULTS = { from: sd.from, ramp: sd.ramp, settle: sd.settle, mode: "both", weights: sd.weights };
     const bd = (await model.ask(JSON.stringify({ op: "blade_defaults" }))).reply;
     B_DEFAULTS = { ...bd.blades, cooling: COOL_WORD }; TI64 = bd.ti64; B = clone(B_DEFAULTS);
     const cd = (await model.ask(JSON.stringify({ op: "controls_defaults" }))).reply;

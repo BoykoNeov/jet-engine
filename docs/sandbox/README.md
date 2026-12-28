@@ -124,7 +124,7 @@ temperature follows the move by fiat) and **fuel metered** (rung 35 — the fuel
 temperature is an output and overshoots on a slam).
 
 **Knobs:** the starting throttle, how long the move takes and how long the run continues afterwards
-(in τ, the shaft's own response time — the model has no rotor inertia, so no seconds), which mode(s).
+(in τ, the shaft's own response time; rung 113, below, says what that is in seconds), which mode(s).
 The move must last a whole number of the march's 0.02 τ steps (measured: one ending between steps, or
 an instant step, moves the peak temperature by 20–70 K with the step size).
 
@@ -607,3 +607,16 @@ The cooling air skips the burner, so its grams of NO per kilogram of fuel, its q
 fuel and NOx flows fall by the turbine's share (op `burner_air`), and *Through the nozzle* reads the cooled engine's jet, before any
 afterburner. If the cooled design does not run, the burner's own numbers stand and those two say why. With bypass air the reading is now of the
 turbofan's own core nozzle, cooled or not (it was the plain turbojet's). Anchor § 20.
+
+## Rung 113 — real seconds: the rotors get a weight (2026-12-28)
+
+**On *Engine*:** a table *The rotors, weighed*, one column per shaft: blades and discs in kg, inertia, response time τ in seconds, and each
+turbine stage's blade stress and life. It needs the cooling air charged, because only then has the turbine stages. **On *Fly it*'s slam:** the
+time axis reads in τ and in seconds, and so do the times to 90 % and a stop; the engine weighed is the one that marches. **Knobs:** the gas speed
+leaving the turbine, its least hub-to-tip ratio, the discs' safety factor (*Design* and *Engine*), and on two shafts *Shaft weights*: equal (the
+default, and every earlier result) or each its own. A pinned run keeps its own τ.
+
+One request, `rotors`, with `"settings"` or `"fly"` (`rust/src/sandbox_seconds.rs`, `rust/tests/sandbox_seconds.rs`); no other reply
+gained a key. Refused in words: a turbofan (its fan is not weighed), an uncooled design on *Engine*, and with each its own a ratio outside 0.2
+to 5. *Controls* stays in τ: its low-pressure turbine has no stage count (the anchor's O28). **The seconds are the rotors' share
+only:** engines measured in the 1950s answered 1.8 to 2.8 times slower than this model does with their own rotor weight.

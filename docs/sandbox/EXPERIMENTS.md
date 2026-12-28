@@ -17,7 +17,7 @@ model change that moves a number further fails the tests until this guide is upd
 
 Units used on the page: thrust in kN; "fuel per thrust" (TSFC) in grams of fuel per kN of thrust per
 second — lower is better; τ is the shaft's own response time (on two shafts, the high-pressure
-shaft's; the model has no rotor weight, so it cannot give seconds).
+shaft's). *Fly it* also shows how many seconds one τ is on your engine, from the weight of its rotors.
 
 ---
 
@@ -170,7 +170,7 @@ turbine, drives the shafts harder, and so they slow less.
 ### 10. Slam the throttle: the temperature overshoots
 
 In *Slam the throttle*, keep **Both**: the move from 1100 K to 1500 K in half a shaft response time.
-Both shafts are given the same response time: the model has no rotor weights to tell them apart.
+Both shafts are given the same response time unless you set **Shaft weights** to each its own.
 
 | The move takes | Peak turbine inlet, temperature commanded | Peak, fuel metered |
 |---|---|---|

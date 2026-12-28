@@ -642,8 +642,8 @@ fn the_engine_view_lists_what_it_draws() {
                  "fan-blades", "fan-shaft", "fan-duct", "fan-speeds", "ab-hardware", "cool-streams", "two-compressors"] {
         assert!(listed.contains(&item), "the Engine view's \"Drawn, not computed\" list lacks {item:?}: {listed:?}");
     }
-    // The two requests the view sends (built as `ask(op, …)`, so the `op: "…"` scan above cannot see them).
-    for op in ["cutaway", "cutaway_flame"] {
+    // The three requests the view sends (built as `ask(op, …)`, so the `op: "…"` scan above cannot see them).
+    for op in ["cutaway", "cutaway_flame", "rotors"] {
         assert!(t.contains(&format!("ask(\"{op}\"")), "the Engine view no longer sends {op}");
         assert!(!call(&format!(r#"{{"op":"{op}"}}"#)).contains("unknown op"), "`sandbox::call` does not answer {op}");
     }
