@@ -1616,7 +1616,7 @@ A design needing over half the compressor's air was first worded by that cap; th
 
 **Browser build** (Linux, Node and headless Chrome): all 585 replies within the page's existing bars; the re-set slam took 110 ms in the worker.
 
-**Not built then:** *Size the blades* (the rest of D16; since: § 17), *Cool the turbine* (D28, D40), an afterburner with cooling in *Fly it*, D17, and D14's
+**Not built then:** *Size the blades* (the rest of D16; since: § 17), *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it*, D17, and D14's
 switch ON, which waits for them.
 
 ## 17. Part 8 — *Size the blades* charged (D16's second half; 2026-12-27)
@@ -1696,4 +1696,63 @@ compressor air as hot as the metal's limit, or too little pressure left at the n
 
 **Cost, native, a lever throttle:** perfect gas 3 → 22–38 ms (every row's vanes 50 → 155–225 ms); thermally perfect 37–117 → 160–585 ms.
 
-**Not built:** *Cool the turbine* (D28, D40), an afterburner with cooling in *Fly it*, D17, and D14's switch ON.
+**Not built then:** *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it*, D17, and D14's switch ON.
+
+## 18. Part 9 — *Cool the turbine* charged (D28, D40; 2026-12-27)
+
+### 18.1 The equations — written before the code
+
+No new balance: § 17.1's engine, with the shares set three ways. This view always charged its cooling air (rung 93); what it left out is the
+power that brings the blades' air up to the wheel's speed (D28), and it cut its throats for an engine that needed no air (D40).
+
+```text
+the sweep       ε = the metal's need at (Tt4, f, Tt3)       re-set at each burner temperature
+the knob form   ε = yours, held; the hottest Tt4 at which both metals hold
+the bare engine ε = 0 on the SAME throats
+redesigned      § 16.1's cooled design at each Tt4: its throats are cut to itself
+spin-up         q = (1 − k)·U_d²·ν_H²,   U_d² = Δh_HP/ψ
+```
+
+**Which design sets `U_d`** (nothing above said): the one the throats were cut to, because the blades are the same hardware as the vanes.
+- *Sized cooled at design* (the default): the 1500 K design whose metal sits at its limit. Your own shares fly on it; they do not re-cut it.
+- *Sized uncooled* (rung 93): the uncooled 1500 K design, `Δh_HP = (h3 − h25)/(η_m(1 + f))`.
+
+*Consequence, to be said on the page:* sized cooled, the technology, the year and the life now cut the engine as well as setting its metal's limit.
+
+**Reduce, by dispatch:** `k = 1` with rung 93's sizing calls rung 93's own functions, bit for bit; redesigned engines at `k = 1` likewise. The
+new path at `k = 1` is checked against rung 93 separately, or the dispatch could hide a jump.
+
+### 18.2 Predictions — written before any run
+
+P5's 24 cells (§ 4.2, frozen 2026-12-08), and:
+
+| # | claim | bar |
+|---|---|---|
+| S1 | On the default settings, the new sizing and the spin-up move experiment 19's hottest burner temperatures only a little | each of the 4 technologies, and no air at all, by < 25 K; the order kept |
+| S2 | The spin-up RAISES the hottest burner your cooling allows: the metal is held on `Tt3` (D26), and an HP shaft that also spins up its blades' air compresses less, so its cooling air arrives cooler | sign, 4 technologies, on the uncooled sizing, `k` 0 against 1 |
+
+### 18.3 Results
+
+**Code:** `rust/src/charged_fixed.rs`, `rust/src/sandbox_cooling.rs`, the step in `rust/src/charged_steady.rs`. **Tests:** `rung112_fixed_rig.rs` (7),
+`sandbox_cooling.rs` (16), 15 requests on the check list, 2 checks in `browser.mjs`.
+
+**Reduce.** 574 replies (every technology, map shape, turbine law, framing) with uncooled throats and `k = 1` are the old ones byte for byte. The new path
+forced there instead: 1.2e-12 from rung 93. The default engine is *Controls*' charged one to 1e-7 at both ends of its move.
+
+**P5: 21 of 24.** (a) all 18, (c) and three of (d)'s four technologies hold. Missed: (b) convection at 1400 K (−0.156 %) and 1600 K (+0.237 %), which go the way
+film goes; (d) coated crosses at 1931 K, not 1875 (+56 K). *Why:* the air gap between this engine and a fresh one follows the cooling air's temperature,
+and every crossing is where the two `Tt3` are equal. A fresh design's is always 709.8 K. An engine cut with its air starts level with it at 1500 K and
+heats its own coolant as it runs hotter, whatever the technology. Cut uncooled it starts far cooler, so it crosses late: the
+prediction read a slope off one sizing and used it on the other. The spin-up lowers `Tt3` by ~4 K, and coated's climbs only ~6 K per 100 K there, hence 56 K.
+
+**S1 and S2 hold.** Hottest burner at 5 % / 3 % air, rung 93 → this view: convection 1421.9 → 1399.9 K, coated 1512.0 → 1488.2, film 1637.6 → 1614.2,
+transpiration 1709.5 → 1686.9, no air 991.0 → 996.3. The full spin-up alone, on uncooled throats: +1.50, +2.14, +3.16, +3.87 K.
+
+**The solve gave up on an engine that runs** (16.2 % / 13.5 % air held on uncooled throats at 1911.9 K, found by a hunt over random knobs). `Tt3`'s own step used a response measured from two passes, in which the
+shaft's speed and the efficiencies had moved too. Misread once, it crawled for all 200 passes. Rules bolted onto the scalar step fixed that
+engine and lost others, so the step is now Broyden's on all four numbers together. The stop test is the old one: no other view's reply
+moved by more than 1.5e-11. 13 000 random points and 800 knob forms on fresh seeds: no give-up, every refusal is "more than a quarter for one row".
+
+**The knob form's end.** Throats cut for a heavily cooled engine have no point for a bare one far past its design; the search now stops at the hottest burner it solves at.
+
+**Not built:** an afterburner with cooling in *Fly it*, D17, and D14's switch ON, which no view waits for any more.

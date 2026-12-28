@@ -457,8 +457,7 @@ footer h2.sec { margin: 8px 0 4px; }
           design's share. The LP turbine is not cooled here.</p>
         <div class="knob"><label for="bl-cool_loading">HP turbine stage loading <small>work per blade speed squared</small></label><input type="number" id="bl-cool_loading" step="0.1">
           <input type="range" id="bl-cool_loading-r" min="1" max="4" step="0.1" aria-label="HP turbine stage loading slider">
-          <div class="derived">A lower loading means faster turbine blades: they feel cooler gas, but spend more work spinning up
-            their own cooling air.</div></div>
+          <div class="derived">A lower loading means faster turbine blades, which spend more work spinning up their own cooling air.</div></div>
         <div class="knob"><label for="bl-cool_pre_swirl">Pre-swirl of the blades' air <small>0 none, 1 full blade speed</small></label><input type="number" id="bl-cool_pre_swirl" step="0.05">
           <input type="range" id="bl-cool_pre_swirl-r" min="0" max="1" step="0.05" aria-label="Pre-swirl slider"></div>
         <div class="toggle" role="group" aria-label="How the turbine blades are cooled">
@@ -592,8 +591,8 @@ footer h2.sec { margin: 8px 0 4px; }
       <div id="ctl-charge-box" hidden>
         <div class="knob"><label for="ctl-cool_loading">HP turbine stage loading <small>work per blade speed squared</small></label><input type="number" id="ctl-cool_loading" step="0.1">
           <input type="range" id="ctl-cool_loading-r" min="1" max="4" step="0.1" aria-label="HP turbine stage loading slider">
-          <div class="derived">Sets how fast the blades move: a lower loading means faster blades, which feel cooler gas but spend more
-            work spinning up their own cooling air.</div></div>
+          <div class="derived">Sets how fast the blades move: a lower loading means faster blades, which spend more work spinning up
+            their own cooling air.</div></div>
         <div class="knob"><label for="ctl-cool_pre_swirl">Pre-swirl of the blades' air <small>0 none, 1 full blade speed</small></label><input type="number" id="ctl-cool_pre_swirl" step="0.05">
           <input type="range" id="ctl-cool_pre_swirl-r" min="0" max="1" step="0.05" aria-label="Pre-swirl slider">
           <div class="derived">Air already turning with the rotor costs the shaft less to spin up.</div></div>
@@ -875,7 +874,7 @@ footer h2.sec { margin: 8px 0 4px; }
       <p class="frozen">The two-shaft engine of <b>Controls</b> (pressure ratios 3 and 6, designed at 1500 K, perfect gas,
         250 K, 50 kPa, Mach 0.85). Its turbine's metal has a temperature limit; air from the high-pressure compressor
         cools it. The chart sweeps the burner temperature and shows the cooling that holds both metals exactly at their
-        limits, and what that costs.</p>
+        limits, and what that costs: the air skips the burner, and the rotor must spin the blades' share up to its own speed.</p>
       <div class="toggle" role="group" aria-label="Which engine the sweep uses">
         <button type="button" id="cl-fr-fixed" aria-pressed="true">This engine, run hotter</button>
         <button type="button" id="cl-fr-fresh" aria-pressed="false">Redesigned at each temperature</button></div>
@@ -887,6 +886,17 @@ footer h2.sec { margin: 8px 0 4px; }
         <button type="button" id="cl-tech-transpiration" aria-pressed="false">Transpiration</button></div>
       <p class="note">How much air a row needs for a given cooling job: internal convection needs twice what full-coverage
         film cooling does, a thermal-barrier coating 1.5 times, transpiration 0.8 times (Gauntner 1980).</p>
+      <div class="knob" id="cl-sizing-row"><label for="cl-sizing">This engine's throats are cut for <small>rung 112</small></label>
+        <select id="cl-sizing" style="grid-column: 1 / -1">
+          <option value="cooled">Its 1500 K design with its cooling air</option>
+          <option value="uncooled">Its 1500 K design with no cooling air (rung 93)</option></select>
+        <div class="derived" id="cl-design"></div></div>
+      <div class="knob"><label for="cl-loading">HP turbine stage loading <small>work per blade speed squared</small></label><input type="number" id="cl-loading" step="0.1">
+        <input type="range" id="cl-loading-r" min="1" max="4" step="0.1" aria-label="HP turbine stage loading slider">
+        <div class="derived">A lower loading means faster turbine blades, which spend more work spinning up their own cooling air.</div></div>
+      <div class="knob"><label for="cl-pre_swirl">Pre-swirl of the blades' air <small>0 none, 1 full blade speed</small></label><input type="number" id="cl-pre_swirl" step="0.05">
+        <input type="range" id="cl-pre_swirl-r" min="0" max="1" step="0.05" aria-label="Pre-swirl slider">
+        <div class="derived">Air already turning with the rotor costs the shaft less to spin up.</div></div>
       <div class="knob"><label for="cl-year">Material year</label><input type="number" id="cl-year" step="1">
         <input type="range" id="cl-year-r" min="1950" max="2030" step="1" aria-label="Material year slider"></div>
       <div class="knob"><label for="cl-life">Part life</label>
@@ -1289,9 +1299,10 @@ footer h2.sec { margin: 8px 0 4px; }
         and the rotor blades, which see gas the vane air has already cooled. The gas each row sees includes Gauntner's hot
         spot and safety margin. "Uncooled" is the same engine (or the same fresh design) at the same burner temperature with
         no cooling at all, its metal far past the limit: it shows what the cooling costs, not an engine anyone could run.
-        On this engine, cooling slows the high-pressure shaft and so cools its own cooling air; a fresh design's
-        compressor delivers the same air temperature at every burner temperature. No efficiency loss from cooling is
-        counted, and the engine's hardware was sized with no cooling.</p>
+        On this engine the compressors squeeze harder as the burner gets hotter, so the cooling air arrives hotter
+        and the metal needs more of it; a fresh design's compressor delivers the same air temperature at every burner
+        temperature. Whichever of the two has the cooler air needs less of it. The metal is read on that delivery
+        temperature, and no efficiency loss from cooling is counted.</p>
     </div>
     <div id="bn-out" hidden>
       <div class="tiles">
@@ -1700,7 +1711,7 @@ footer h2.sec { margin: 8px 0 4px; }
   relation, and the air from the high-pressure compressor that cools them (rung 91's vane and blade air) is sized by
   Gauntner's correlation: a row needs more air the hotter the gas it sees and the colder the metal must stay, scaled by
   the cooling technology. The sweep finds, at each burner temperature, the cooling that holds both metals exactly at their
-  limits, on this engine run hotter or on an engine redesigned at that temperature. The knob form takes your cooling and
+  limits, on this engine run hotter or on an engine redesigned at that temperature. The air skips the burner, and the rotor spends power bringing the blades' share up to its own speed (rung 112). The knob form takes your cooling and
   finds the hottest burner temperature the metal allows on this engine. The correlation is a fit to engines of its time:
   read the trends and the comparisons, not the last kelvin.</p>
   <p data-views="design fly"><b>Efficiencies.</b> Overall efficiency is thrust power per fuel power, split into a thermal part (how much of
@@ -1929,7 +1940,7 @@ const CTL_VIEW = ["ctl-set", "ctl-sw-set", "ctl-lever-set", "ctl-out", "ctl-card
 // the sweep streams one burner temperature at a time, both on the view's OWN worker, killed when a knob moves.
 let CL = null, CL_DEFAULTS = null, CL_GRID = [], clPts = [], clKnob = null, clPinned = null, clQ = "air";
 const CL_VIEW = ["cool-set", "cool-knob-set", "cool-out", "cool-card"];
-const CL_NUM = { "cl-year": "year", "cl-vane": "vane", "cl-blade": "blade" };
+const CL_NUM = { "cl-year": "year", "cl-vane": "vane", "cl-blade": "blade", "cl-loading": "loading", "cl-pre_swirl": "pre_swirl" };
 const TECH = ["convection", "coated", "film", "transpiration"];
 // The burner (slice 5, turbojet::sandbox_burner): BK holds its knobs; it reads the Design engine S. BN_NUM maps
 // a knob's id to [setting, display scale, slider kind] ("log": the slider moves log10 of the displayed value).
@@ -2007,7 +2018,9 @@ const EXPERIMENTS = /* JSON */ [
   {"view": "cooling", "title": "No cooling air at all", "patch": {"vane": 0, "blade": 0},
    "text": "With no cooling air, the same metal allows a far cooler burner. Turbine blades run in gas hotter than their own melting point; they survive on air bled from the compressor."},
   {"view": "cooling", "title": "More cooling air", "patch": {"vane": 0.08, "blade": 0.05},
-   "text": "More air to the vanes and the blades: the limit climbs. But that air skipped the burner, so it is not free; in Controls, give the vanes and blades cooling air and watch what it does to the run."}
+   "text": "More air to the vanes and the blades: the limit climbs. But that air skipped the burner, so it is not free: the chart's Thrust button shows what it costs. In Controls, charge the engine for its cooling air and watch what it does to a run."},
+  {"view": "cooling", "title": "Cooled as an afterthought", "patch": {"sizing": "uncooled"},
+   "text": "The same engine, its throats cut as if it needed no cooling, then cooled. The extra gas crowds those throats, so the compressors deliver less pressure and cooler air; the metal needs less of it, and the hottest burner climbs a little. It is not a free gain: at the same burner temperature this engine burns more fuel for each unit of thrust (the chart's Fuel per unit thrust button)."}
 ]; // end EXPERIMENTS
 function setKnob(k, v) { if (linked) { B.lp[k] = v; B.hp[k] = v; } else B[editSpool][k] = v; }
 const STATION = { "0": "0 · outside air", "2": "2 · compressor face", "3": "3 · compressor exit",
@@ -2234,6 +2247,13 @@ function showSettings() {
     for (const t of TECH) press("cl-tech-" + t, CL.tech === t);
     $("cl-life").value = String(CL.life); $("cl-shape").value = CL.shape;
     $("cl-shape-row").hidden = CL.framing !== "fixed";
+    // Rung 112: the design this engine's throats and blades are cut to.
+    $("cl-sizing").value = CL.sizing; $("cl-sizing-row").hidden = CL.framing !== "fixed";
+    const cut = clKnob && clKnob.design;
+    $("cl-design").textContent = CL.sizing === "cooled"
+      ? "The engine Controls flies when it is charged for its cooling air. The technology, the material and its life set that air, so they cut the engine as well as setting its limit."
+        + (cut ? ` Now ${fmt(cut.vane * 100, 3)} % vane and ${fmt(cut.blade * 100, 3)} % blade air, the blades moving at ${fmt(cut.blade_speed, 3)} m/s.` : "")
+      : "Rung 93's engine: built as if it needed no air, then cooled. The added gas crowds throats that were not cut for it, so the compressors deliver less pressure and cooler air.";
     $("cl-turbine").value = CL.turbine || "ellipse"; $("cl-turbine-row").hidden = CL.framing !== "fixed";
     hpSync("cl", CL, CL.framing === "fixed");
     for (const q of ["air", "st", "tsfc", "tt3", "speed"]) press("clq-" + q, clQ === q);
@@ -2242,7 +2262,7 @@ function showSettings() {
       ? `Limits: vane ${fmt(clKnob.limit_vane, 5)} K, blade ${fmt(clKnob.limit_blade, 5)} K (Gauntner: the blade runs 56 K below the vane).`
       : "";
     $("cl-fr-note").textContent = CL.framing === "fixed"
-      ? "The hardware stays as built: turbine and nozzle throats sized with no cooling at 1500 K. Above that the shafts spin faster than design and the compressors move onto the invented maps' far reaches; read those points as trends."
+      ? "The hardware stays as built for 1500 K. Above that the shafts spin faster than design and the compressors move onto the invented maps' far reaches; read those points as trends."
       : "At each burner temperature a new engine is designed with the same pressure ratios and efficiencies, its turbines cooled from the start. Its compressor delivers the same cooling air temperature at every point.";
   }
   if (B) {
@@ -4473,6 +4493,7 @@ function wire() {
   for (const t of TECH) lclick("cl-tech-" + t, () => { CL.tech = t; });
   $("cl-life").addEventListener("change", () => { CL.life = +$("cl-life").value; scheduleCool(); });
   $("cl-shape").addEventListener("change", () => { CL.shape = $("cl-shape").value; scheduleCool(); });
+  $("cl-sizing").addEventListener("change", () => { CL.sizing = $("cl-sizing").value; showSettings(); scheduleCool(); });      // rung 112
   $("cl-turbine").addEventListener("change", () => { CL.turbine = $("cl-turbine").value; scheduleCool(); });
   hpWire("cl", () => CL, () => scheduleCool());
   for (const q of Object.keys(CL_Q)) $("clq-" + q).addEventListener("click", () => { clQ = q; showSettings(); drawCool(); });

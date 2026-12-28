@@ -231,3 +231,8 @@ tolerance, not to 1e-12.
 a physical-sounding refusal too: one came from an overshooting trial pass (the advisor's catch). (2) A fixed point whose
 answer opposes itself swings near its limit: divide the step by one minus the measured response. (3) `rung104`'s r1b fails on Linux (its
 record is Windows's libm, last digits); the Windows gate decides it.
+**2026-12-27: PART 9 BUILT** (*Cool the turbine*, `rust/src/charged_fixed.rs`, anchor § 18), D28 and D40 done; P5 21 of 24, S1 and S2 hold.
+Every view is charged now. NEXT: D14's switch ON, the afterburner with cooling in *Fly it*, D17.
+**Lessons:** (1) a slope measured on one sizing does not carry to another: this engine and a fresh one cross where their `Tt3` are equal, so
+predict from that. (2) A solve that needs a second special rule needs a better step: rules on the scalar step fixed one engine and
+lost others, Broyden on all the moving numbers fixed them all. (3) Hunt every form of a view: the knob form gave up where the sweep never did.

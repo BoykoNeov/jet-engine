@@ -1,15 +1,21 @@
 //! The sandbox's rung-93 joints (`docs/plans/sandbox-plan.md` § 22): the *Cool the turbine* view IS rung 93's
 //! `FixedEngine` / `try_limited_design` / `try_max_tt4`, bit for bit, on a rig built HERE from literal numbers;
-//! its refusals are words; and the Controls view's metal readout reads rung 93's correlation at the march's own
+//! with no spin-up to pay and rung 93's throats (rung 112's reduce); by default it is the *Controls* engine charged for its
+//! cooling air (`charged_fixed`); its refusals are words; and the Controls view's metal readout reads rung 93's correlation at the march's own
 //! instants without touching the march.
 
+use turbojet::charged_fixed::{try_fresh, HotterEngine, Sizing};
+use turbojet::charged_rig::RigCharge;
 use turbojet::engine::FlightCondition;
+use turbojet::flown_cooling::Shares;
 use turbojet::gas::{Gas, GasSpec};
 use turbojet::map::ComponentMap;
 use turbojet::metal_temperature::{self as mt, FixedEngine, MetalInputs, MetalLimit, Row};
 use turbojet::sandbox::call;
 use turbojet::sandbox_controls::{self as sc, ControlsSettings, CustomerMode};
 use turbojet::sandbox_cooling::{self as sk, CoolingSettings, Framing};
+use turbojet::hp_vane::HpVane;
+use turbojet::turbine_law::TurbineLaw;
 use turbojet::turbine_cooling::{TurbineCooling, TurbineCoolingMatcher};
 use turbojet::two_spool::{build_two_spool_turbojet, TwoSpoolEngine, TwoSpoolLosses};
 use turbojet::visuals::Json;
@@ -33,6 +39,9 @@ fn lim(year: f64, factor: f64) -> MetalLimit {
     MetalLimit::new(factor, mt::allowable(Row::Vane, year, 1e4), mt::allowable(Row::Blade, year, 1e4))
 }
 
+/// Rung 93's view: throats cut for the uncooled engine, no spin-up to pay.
+fn rung93() -> CoolingSettings { CoolingSettings { sizing: Sizing::Uncooled, pre_swirl: 1.0, ..CoolingSettings::defaults() } }
+
 fn ask(req: &str) -> Json { Json::parse(&call(req)) }
 fn f(j: &Json, k: &str) -> f64 {
     match j.get(k) { Some(Json::Float(x)) => *x, Some(Json::Int(n)) => *n as f64, o => panic!("{k}: {o:?}") }
@@ -55,7 +64,7 @@ fn the_view_opens_on_film_cooling_1985_materials_and_its_grid() {
 #[test]
 fn a_fixed_point_is_rung93s_fixed_engine_bit_for_bit() {
     for (shape, tech, t) in [("flow/press", 2, 1500.0), ("tilted", 0, 2000.0), ("flat-lp", 3, 1300.0)] {
-        let s = CoolingSettings { shape: sc::CONTROL_SHAPES.iter().position(|&k| k == shape).unwrap(), tech, ..CoolingSettings::defaults() };
+        let s = CoolingSettings { shape: sc::CONTROL_SHAPES.iter().position(|&k| k == shape).unwrap(), tech, ..rung93() };
         let j = point(&s, t);
         let (ml, mh) = maps(shape);
         let fe = FixedEngine::new(design(), flight(), 1.0, ml, mh);
@@ -74,7 +83,7 @@ fn a_fixed_point_is_rung93s_fixed_engine_bit_for_bit() {
 
 #[test]
 fn a_fresh_point_is_rung93s_cooled_design_bit_for_bit() {
-    let s = CoolingSettings { framing: Framing::Fresh, tech: 1, year: 2000.0, ..CoolingSettings::defaults() };
+    let s = CoolingSettings { framing: Framing::Fresh, tech: 1, year: 2000.0, ..rung93() };
     let j = point(&s, 1800.0);
     let want = mt::try_limited_design(&cpg(), 3.0, 6.0, 1800.0, 50_000.0, REAL, &lim(2000.0, 1.5), &flight(), 1.0).unwrap();
     for (key, w) in [("vane", want.vane), ("blade", want.blade), ("st", want.run.st_inlet), ("tsfc", want.run.tsfc_inlet)] {
@@ -88,7 +97,7 @@ fn design_at(t: f64) -> TwoSpoolEngine { build_two_spool_turbojet(cpg(), 3.0, 6.
 
 #[test]
 fn the_knob_is_rung93s_hottest_burner_bit_for_bit() {
-    let s = CoolingSettings::defaults();
+    let s = rung93();
     let j = ask(&format!(r#"{{"op":"cooling_knob","cooling":{}}}"#, s.to_json().dump_compact()));
     let (ml, mh) = maps("flow/press");
     let fe = FixedEngine::new(design(), flight(), 1.0, ml, mh);
@@ -107,7 +116,7 @@ fn heavy_cooling_starts_the_knobs_search_where_the_engine_solves() {
     // refused; the view starts at the coolest 50 K step the engine solves at, and finds the hottest burner above it.
     // Since rung 103 the view's engine re-solves the unchoked 700 K, so its search starts at the floor itself; the
     // library default (switch off) still refuses there.
-    let s = CoolingSettings { vane: 0.135, blade: 0.185, ..CoolingSettings::defaults() };
+    let s = CoolingSettings { vane: 0.135, blade: 0.185, ..rung93() };
     let j = ask(&format!(r#"{{"op":"cooling_knob","cooling":{}}}"#, s.to_json().dump_compact()));
     let y = j.get("yours").unwrap();
     let (ml, mh) = maps("flow/press");
@@ -132,11 +141,13 @@ fn heavy_cooling_starts_the_knobs_search_where_the_engine_solves() {
 /// uncooled body, which keeps no booking) — at 900 K on the defaults, and at 700–850 K once rung 103 re-solved them.
 #[test]
 fn a_point_needing_no_cooling_reads_the_bare_engine() {
-    for t in [700.0, 800.0, 900.0] {
-        let r = point(&CoolingSettings::defaults(), t);
-        assert_eq!(r.get("ok"), Some(&Json::Int(1)), "{t}: {}", r.dump_compact());
-        assert_eq!((f(&r, "vane"), f(&r, "blade")), (0.0, 0.0));
-        assert_eq!(f(&r, "st").to_bits(), f(&r, "st_bare").to_bits(), "{t}: no cooling, so the bare engine's thrust");
+    for s in [CoolingSettings::defaults(), rung93()] {
+        for t in [700.0, 800.0, 900.0] {
+            let r = point(&s, t);
+            assert_eq!(r.get("ok"), Some(&Json::Int(1)), "{t}: {}", r.dump_compact());
+            assert_eq!((f(&r, "vane"), f(&r, "blade")), (0.0, 0.0));
+            assert_eq!(f(&r, "st").to_bits(), f(&r, "st_bare").to_bits(), "{t}: no cooling, so the bare engine's thrust");
+        }
     }
 }
 
@@ -158,16 +169,132 @@ fn refusals_are_words() {
     let r = point(&CoolingSettings { vane: 0.25, ..d }, 1500.0);
     assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("below 0.25")));
     // 1950 materials at 10^6 h: the blade limit (867 K) is below the 2200 K engine's own cooling air.
-    let r = point(&CoolingSettings { year: 1950.0, life: 1e6, tech: 0, ..d }, 2200.0);
+    let r = point(&CoolingSettings { year: 1950.0, life: 1e6, tech: 0, ..rung93() }, 2200.0);
     assert_eq!(r.get("ok"), Some(&Json::Int(0)), "{}", r.dump_compact());
     assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("below the cooling air")), "{}", r.dump_compact());
     // 1950 materials (10 000 h), plain convection, a fresh design at 2200 K: the vanes need ~27 % (by hand: y = 5.3,
     // w = 0.47 of the gas) — past the quarter a stream may take. (1960's 23.7 % stays inside it, measured.)
-    let r = point(&CoolingSettings { year: 1950.0, tech: 0, framing: Framing::Fresh, ..d }, 2200.0);
+    let r = point(&CoolingSettings { year: 1950.0, tech: 0, framing: Framing::Fresh, ..rung93() }, 2200.0);
     assert_eq!(r.get("ok"), Some(&Json::Int(0)), "{}", r.dump_compact());
     assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("quarter")), "{}", r.dump_compact());
+    // The charged engine: the weakest metal the knobs reach still leaves a 1500 K design to fly; hotter, a row asks too much.
+    let poor = CoolingSettings { year: sk::YEAR_MIN, life: sk::LIFE_MAX, tech: 0, ..d };
+    assert_eq!(point(&poor, 1500.0).get("ok"), Some(&Json::Int(1)));
+    let r = point(&poor, 2200.0);
+    assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("At 2200 K") && m.contains("quarter")), "{}", r.dump_compact());
+    let r = point(&CoolingSettings { year: 1950.0, tech: 0, framing: Framing::Fresh, ..d }, 2200.0);
+    assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("At 2200 K") && m.contains("quarter")), "{}", r.dump_compact());
+    let r = point(&CoolingSettings { loading: 0.5, ..d }, 1500.0);
+    assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("stage loading")));
+    let r = point(&CoolingSettings { pre_swirl: 1.5, ..d }, 1500.0);
+    assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("pre-swirl")));
+    let r = ask(r#"{"op":"cooling_point","cooling":{"sizing":"big"},"Tt4":1500}"#);
+    assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("unknown sizing")));
     let r = ask(r#"{"op":"cooling_point","cooling":{"tech":"steam"},"Tt4":1500}"#);
     assert!(matches!(r.get("reason"), Some(Json::Str(m)) if m.contains("unknown cooling technology")));
+}
+
+// ---------------------------------------------------------------------------- rung 112: the air charged
+
+/// The view on its default sizing, and on rung 93's with the spin-up, IS `charged_fixed`, on a rig built here.
+#[test]
+fn the_charged_view_is_the_charged_engine_bit_for_bit() {
+    for (sizing, shape, tech, loading, k) in [(Sizing::Cooled, "flow/press", 2, 2.0, 0.5), (Sizing::Uncooled, "tilted", 1, 1.5, 0.0),
+                                              (Sizing::Cooled, "flat-lp", 3, 3.0, 1.0)] {
+        let s = CoolingSettings { shape: sc::CONTROL_SHAPES.iter().position(|&x| x == shape).unwrap(), tech, sizing, loading,
+                                  pre_swirl: k, ..CoolingSettings::defaults() };
+        let l = lim(1985.0, mt::TECHNOLOGIES[tech].1);
+        let e = HotterEngine::try_new(design(), sizing, l, loading, k, flight(), 1.0, maps(shape)).unwrap();
+        for t in [1300.0, 1900.0] {
+            let (j, p) = (point(&s, t), e.try_limited(&flight(), t).unwrap());
+            let bare = e.try_held(TurbineCooling::new(0.0, 0.0), &flight(), t).unwrap();
+            for (key, w) in [("vane", p.cool.vane), ("blade", p.cool.blade), ("st", p.run.base.thrust / p.run.base.mdot_air),
+                             ("tsfc", p.run.base.performance.tsfc), ("Tt3", p.inputs.tt3), ("n_lp", p.run.n_lp_ratio),
+                             ("st_bare", bare.run.base.thrust / bare.run.base.mdot_air)] {
+                assert_eq!(f(&j, key).to_bits(), w.to_bits(), "{shape} {t} {key}");
+            }
+        }
+        let j = ask(&format!(r#"{{"op":"cooling_knob","cooling":{}}}"#, s.to_json().dump_compact()));
+        let want = e.try_hottest(TurbineCooling::new(s.vane, s.blade), &flight(), sk::KNOB_LO, sk::KNOB_HI).unwrap().0;
+        assert_eq!(f(j.get("yours").unwrap(), "Tt4").to_bits(), want.to_bits());
+        assert_eq!(f(j.get("design").unwrap(), "vane").to_bits(), e.cooling().design.vane.to_bits());
+        if k < 1.0 {
+            let rule = RigCharge { limit: l, loading, pre_swirl: k, shares: Shares::ReSet };
+            let (run, cool) = try_fresh(design_at(1800.0), rule, &flight(), 1.0).unwrap();
+            let r = point(&CoolingSettings { framing: Framing::Fresh, ..s }, 1800.0);
+            assert_eq!((f(&r, "blade").to_bits(), f(&r, "st").to_bits()), (cool.blade.to_bits(), run.performance.specific_thrust.to_bits()));
+        }
+    }
+}
+
+/// Sized cooled, the two framings are one engine at 1500 K; sized uncooled they are not.
+#[test]
+fn the_two_framings_meet_at_the_design_temperature() {
+    for (sizing, one) in [(Sizing::Cooled, true), (Sizing::Uncooled, false)] {
+        let s = CoolingSettings { sizing, ..CoolingSettings::defaults() };
+        let (a, b) = (point(&s, 1500.0), point(&CoolingSettings { framing: Framing::Fresh, ..s }, 1500.0));
+        for k in ["vane", "blade", "st", "tsfc", "Tt3"] {
+            assert_eq!((f(&a, k) / f(&b, k) - 1.0).abs() < 1e-9, one, "{sizing:?} {k}: {} {}", f(&a, k), f(&b, k));
+        }
+    }
+}
+
+#[test]
+fn rung112s_knobs_round_trip_and_stay_out_of_a_default_reply() {
+    let s = CoolingSettings { sizing: Sizing::Uncooled, loading: 1.5, pre_swirl: 0.25, ..CoolingSettings::defaults() };
+    assert_eq!(CoolingSettings::from_json(&s.to_json()).unwrap(), s);
+    let d = CoolingSettings::defaults().to_json();
+    assert!(["sizing", "loading", "pre_swirl"].iter().all(|k| d.get(k).is_none()));
+    let o = ask(r#"{"op":"cooling_defaults"}"#);
+    assert_eq!(o.get("cooling").unwrap().get("sizing"), Some(&Json::from("cooled")));
+}
+
+/// Random settings, every burner temperature of the sweep: a refusal is one of four things, each true of the engine: a row past
+/// a quarter of the air (rung 93's engine asks for about as much), a metal limit below the cooling air, more drag than
+/// thrust, a nozzle that cannot pass the flow. "The model found nothing" is a failure.
+#[test]
+fn a_refused_point_is_never_the_solver_giving_up() {
+    let mut x = 0x9E37_79B9_7F4A_7C15u64;
+    let mut u = || { x ^= x << 13; x ^= x >> 7; x ^= x << 17; (x >> 11) as f64 / (1u64 << 53) as f64 };
+    let (mut ran, mut told) = (0, [0; 3]);
+    for i in 0..400 {
+        // Two draws in three from the weakest metals and cooling, where the refusals are.
+        let poor = i % 3 > 0;
+        let s = CoolingSettings {
+            tech: (u() * if poor { 2.0 } else { 4.0 }) as usize, year: 1950.0 + if poor { 15.0 } else { 80.0 } * u(),
+            life: 10f64.powf(if poor { 4.5 + 1.5 * u() } else { 2.0 + 4.0 * u() }), shape: (u() * 4.0) as usize,
+            sizing: if u() < 0.7 { Sizing::Cooled } else { Sizing::Uncooled }, loading: 1.0 + 3.0 * u(), pre_swirl: u(),
+            framing: if u() < 0.8 { Framing::Fixed } else { Framing::Fresh },
+            turbine: [TurbineLaw::default(), TurbineLaw::Pin][(u() * 2.0) as usize],
+            hp_vane: if u() < 0.3 { HpVane::Rows { reaction: 0.1 + 0.4 * u() } } else { HpVane::Pin },
+            vane: 0.24 * u(), blade: 0.24 * u(), ..CoolingSettings::defaults()
+        };
+        // The knob form, one draw in eight: a temperature, or a reason that names what the metal does.
+        if i % 8 == 0 {
+            let k = ask(&format!(r#"{{"op":"cooling_knob","cooling":{}}}"#, s.to_json().dump_compact()));
+            for side in ["yours", "bare"] {
+                let y = k.get(side).unwrap_or_else(|| panic!("{}", k.dump_compact()));
+                let said = matches!(y.get("reason"), Some(Json::Str(m)) if m.contains("holds all the way") || m.contains("over its limit"));
+                assert!(y.get("ok") == Some(&Json::Int(1)) || said, "{side} {}: {}", s.to_json().dump_compact(), y.dump_compact());
+            }
+        }
+        for _ in 0..4 {
+            let t = 1300.0 + 900.0 * u();
+            let r = point(&s, t);
+            if r.get("ok") == Some(&Json::Int(1)) { ran += 1; continue }
+            let Some(Json::Str(m)) = r.get("reason") else { panic!("{}", r.dump_compact()) };
+            let k = ["more than a quarter", "as hot as the turbine's metal", "below the cooling air"].iter().position(|w| m.contains(w));
+            let Some(k) = k else { panic!("{t} {}: {m}", s.to_json().dump_compact()) };
+            told[k] += 1;
+            // Rung 93's engine, asked the same: within reach of the cap too, unless the metal refused it as well.
+            let old = point(&CoolingSettings { sizing: Sizing::Uncooled, pre_swirl: 1.0, ..s }, t);
+            if m.starts_with("At ") && old.get("ok") == Some(&Json::Int(1)) {
+                assert!(f(&old, "vane").max(f(&old, "blade")) > 0.17 || k > 0, "{t} {}: {m} / {}", s.to_json().dump_compact(), old.dump_compact());
+            }
+        }
+    }
+    println!("ran {ran}, refused {told:?}");
+    assert!(ran > 1000 && told[0] > 50);
 }
 
 // ---------------------------------------------------------------------------- the Controls readout

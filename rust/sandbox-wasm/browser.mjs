@@ -1081,6 +1081,16 @@ try {
   const kpc = await ev(`[document.getElementById('d-clmax').textContent, document.getElementById('cool-pin-legend').hidden]`);
   check('pin_and_compare_shows_the_coolings_change', /^[−+]/.test(kpc[0]) && kpc[1] === false, JSON.stringify(kpc));
   await ev(`document.getElementById('unpin').click()`);
+  // Rung 112: the engine is charged for its air. The line names the design it is cut to; the switch gives rung 93's sizing, whose
+  // hottest burner sits higher; both new knobs reach the model.
+  const cut = await ev(`[document.getElementById('cl-sizing').value, document.getElementById('cl-design').textContent]`);
+  check('the_cooling_view_names_the_design_it_is_cut_to', cut[0] === 'cooled' && /vane and .* blade air, the blades moving at \d+ m\/s/.test(cut[1]), JSON.stringify(cut));
+  const t112 = await ev(`(async () => { const t = []; const s = document.getElementById('cl-sizing');
+    for (const v of [{tech: 'film'}, {sizing: 'uncooled'}, {sizing: 'cooled', pre_swirl: 0}, {pre_swirl: 0.5, loading: 1}, {loading: 2}]) {
+      const r = await window.sandbox.cooling(v); t.push(r.state === 'ran' ? r.knob.yours.Tt4 : r.state); }
+    return [t, s.value]; })()`);
+  check('the_sizing_the_loading_and_the_pre_swirl_reach_the_model', t112[0].every(v => typeof v === 'number') && t112[0][1] > t112[0][0]
+        && t112[0][2] !== t112[0][0] && t112[0][3] !== t112[0][0] && t112[0][4] === t112[0][0] && t112[1] === 'cooled', JSON.stringify(t112));
   // The redesigned framing sweeps every point, and the shaft-speed button hides (a fresh design has no off-design speeds).
   const fr = await ev(`window.sandbox.cooling({framing: 'fresh', tech: 'film'}).then(r => [r.state, r.points.length, r.points.every(p => p.ok === 1), document.getElementById('clq-speed').hidden])`);
   check('the_redesigned_framing_sweeps', fr[0] === 'ran' && fr[1] === 19 && fr[2] && fr[3], JSON.stringify(fr));

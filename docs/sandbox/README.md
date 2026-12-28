@@ -276,7 +276,7 @@ each have plain words, found by a crash map and driven by a test.
 ## Cool the turbine — rung 93 (shipped 2026-10-16)
 
 Press **Cooling** (cool the turbine): the *Controls* engine's turbine given a metal limit — vanes and rotor blades, each cooled
-by its own stream of HP-compressor air (rung 91's) — sized by Gauntner's 1980 NASA correlation
+by its own stream of HP-compressor air (rung 91's; its spin-up charged since rung 112, below) — sized by Gauntner's 1980 NASA correlation
 (`sandbox_cooling.rs`, plan § 22).
 
 **Knobs:** *this engine, run hotter* (the hardware fixed) or *redesigned at each temperature* (a fresh cooled
@@ -571,7 +571,16 @@ written only off their defaults; `rust/src/charged_rig.rs`, `rust/tests/sandbox_
 technology, year and life. The sized blades do not move: a compressor's blades follow from its own pressure ratio and air. The lever
 chart does: re-set, the LP lever's overspeed at 900 K falls from 133.2 to 122.7 %; fixed, it stays at 134.0 %. The lever table gains *Cooling air*
 and *Turbine metal vs limit*. Settings `cooling`, `cool_loading`, `cool_pre_swirl`, `metal_tech`, `metal_year`, `metal_life`, written only off
-their defaults; `rust/src/charged_steady.rs`, `rust/tests/sandbox_blades_charged.rs`, anchor § 17. *Cool the turbine* is not charged yet.
+their defaults; `rust/src/charged_steady.rs`, `rust/tests/sandbox_blades_charged.rs`, anchor § 17.
+
+### …and on *Cool the turbine* (part 9, 2026-12-27)
+
+No switch: this view always took its cooling air from the compressor. New: the rotor also spends power spinning the blades' air up to its own speed.
+**Knobs:** *This engine's throats are cut for* its 1500 K design with its cooling air (default: the engine *Controls* flies when charged) or with none
+(rung 93's), on *this engine, run hotter* only; the HP turbine's stage loading and the pre-swirl, on both framings. A line names the design's air and
+blade speed; cut cooled, the technology, the year and the life re-cut the engine too. Uncooled throats with full pre-swirl give rung 93's
+replies byte for byte. Settings `sizing`, `loading`, `pre_swirl`, written only off their defaults; `rust/src/charged_fixed.rs`,
+`rust/tests/rung112_fixed_rig.rs`, `rust/tests/sandbox_cooling.rs`, anchor § 18.
 
 ### …and on *Design* and *Engine* (part 5, 2026-12-24)
 

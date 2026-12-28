@@ -10,7 +10,7 @@
 //!
 //! # Reduce — by dispatch
 //!
-//! No charge ⇒ never entered ([`crate::two_spool`]'s rung-39 match). No row takes air at the answer ⇒ rung 39's own body on
+//! No charge ⇒ never entered ([`crate::two_spool`]'s rung-39 match). No row takes air at the answer, or none is held ⇒ rung 39's own body on
 //! these throats, counted ([`crate::charged_rig::counts`]).
 
 use crate::charged_rig::{blade_air, check_root, count, Trial};
@@ -26,15 +26,30 @@ const TOL_TABLE: f64 = 1e-10;
 /// The joint loop's stop on the table gas (rung 110's reason and bar); the perfect gas keeps rung 38's.
 const JOINT_TABLE: f64 = 1e-10;
 
-/// What one pass hands the next; `answer` is how far `Tt3` answers against itself (see [`try_cascade`]).
+/// A step this small says nothing of the response: it is the gas inversions' last digits.
+const STEP_MIN: f64 = 1e-8;
+
+/// What one pass hands the next: `x` = `Tt3` over the design's, the HP shaft's speed, the two turbine efficiencies; and `h`, how
+/// far to move them per unit of what the pass left open (see [`try_cascade`]).
 #[derive(Clone, Copy)]
-struct Seed { tt3: f64, nu_h: f64, eta_hpt: f64, eta_lpt: f64, answer: f64 }
+struct Seed { x: [f64; 4], h: [[f64; 4]; 4] }
+
+fn times(h: &[[f64; 4]; 4], v: [f64; 4]) -> [f64; 4] { std::array::from_fn(|i| (0..4).map(|j| h[i][j] * v[j]).sum()) }
+fn less(a: [f64; 4], b: [f64; 4]) -> [f64; 4] { std::array::from_fn(|i| a[i] - b[i]) }
 
 impl Seed {
-    fn halfway(self, to: Seed) -> Seed {
-        let mid = |a: f64, b: f64| 0.5 * (a + b);
-        Seed { tt3: mid(self.tt3, to.tt3), nu_h: mid(self.nu_h, to.nu_h), eta_hpt: mid(self.eta_hpt, to.eta_hpt),
-               eta_lpt: mid(self.eta_lpt, to.eta_lpt), answer: to.answer }
+    /// At a point, with nothing measured: the plain step.
+    fn plain(x: [f64; 4]) -> Seed { Seed { x, h: std::array::from_fn(|i| std::array::from_fn(|j| (i == j) as u8 as f64)) } }
+
+    /// Broyden's update: `h` made to agree with the step `dx` that closed `dy` of what was open.
+    fn learn(&mut self, dx: [f64; 4], dy: [f64; 4]) {
+        let hy = times(&self.h, dy);
+        let dot: f64 = (0..4).map(|i| dx[i] * hy[i]).sum();
+        let size: f64 = dx.iter().map(|d| d * d).sum();
+        // The formula divides by `dot`: near nothing, or no step worth reading, teaches nothing.
+        if size.sqrt() < STEP_MIN || dot.abs() < 0.05 * size { return }
+        let row: [f64; 4] = std::array::from_fn(|j| (0..4).map(|i| dx[i] * self.h[i][j]).sum());
+        for i in 0..4 { for j in 0..4 { self.h[i][j] += (dx[i] - hy[i]) * row[j] / dot } }
     }
 }
 
@@ -51,25 +66,29 @@ fn shares(core: &TwoSpoolMapCore, gas: &Gas, tt4: f64, f: f64, tt3: f64) -> Resu
 /// Both turbines and both compressors at one `(Tt4, f)`: a fixed point on `Tt3`, the HP speed and the two turbine efficiencies.
 ///
 /// Re-set, `Tt3` answers AGAINST itself: hotter air means more of it, less gas for the turbines, a cooler `Tt3`. Near the most
-/// a row may take that response is stronger than one for one, and plain passes swing for ever. So the step is divided by
-/// `1 − (the response)`, measured off the last two passes; the stop test reads the plain step, so the answer is the same.
+/// a row may take that response is stronger than one for one, and plain passes swing for ever; the shaft's speed moves with it
+/// (the spin-up). So the step is Broyden's, which learns the four numbers' responses together from the passes themselves. The
+/// stop test reads what the pass left open, so the answer is the plain loop's.
 /// A trial that cannot be worked out (its hot `Tt3` past the metal's limit, say) says nothing of the engine: the step to it is
 /// halved, and it is an error only when no step from the last good pass works.
 fn try_cascade(core: &TwoSpoolMapCore, gas: &Gas, tt2: f64, tt4: f64, f: f64, mut s: Seed) -> Result<(Pass, Seed), Abort> {
     let base = &core.base;
     let tol = if gas.hot_is_cpg() { TOL_PERFECT } else { TOL_TABLE };
     let mfp4_pin = try_choked_mfp(gas, tt4, f)?;
-    let pass = |s: Seed| -> Result<(CascadeMap, CooledHpt, TurbineCooling, f64, Seed), Abort> {
-        let cool = shares(core, gas, tt4, f, s.tt3)?;
+    let tt3_d = base.reference.station("3").tt;
+    let pass = |x: [f64; 4]| -> Result<(CascadeMap, CooledHpt, TurbineCooling, f64, [f64; 4]), Abort> {
+        let [t, nu_h, eta_hpt, eta_lpt] = x;
+        let tt3_in = t * tt3_d;
+        let cool = shares(core, gas, tt4, f, tt3_in)?;
         let (e1, e2, eps) = (cool.vane, cool.blade, cool.total());
         let burner = 1.0 - eps;
         if !(burner > 0.0) {
             return Err(Abort("rung-112: a trial whose cooling air would leave the burner none.".into()));
         }
-        let q = base.blade_spin_up(s.nu_h);
-        let air = Coolant { vane: s.tt3, blade: blade_air(gas, s.tt3, q) };
-        let (hpt, (pi_lpt, tau_lpt, tt5)) = try_cooled_pair(base, gas, tt4, f, burner, e1, e2, air, s.eta_hpt, |tt45, f45, pi| {
-            Ok((crate::steady_unchoked::try_lp_steady(base, gas, tt45, f45, s.eta_lpt, pi)?, s.eta_lpt))
+        let q = base.blade_spin_up(nu_h);
+        let air = Coolant { vane: tt3_in, blade: blade_air(gas, tt3_in, q) };
+        let (hpt, (pi_lpt, tau_lpt, tt5)) = try_cooled_pair(base, gas, tt4, f, burner, e1, e2, air, eta_hpt, |tt45, f45, pi| {
+            Ok((crate::steady_unchoked::try_lp_steady(base, gas, tt45, f45, eta_lpt, pi)?, eta_lpt))
         })?;
         let g = burner * (1.0 + f);
         let dh_l = base.eta_m * (g + eps) * (gas.h_t(hpt.tt45, hpt.f45) - gas.h_t(tt5, hpt.f45));
@@ -87,38 +106,36 @@ fn try_cascade(core: &TwoSpoolMapCore, gas: &Gas, tt2: f64, tt4: f64, f: f64, mu
         let nh = hp.n * powp(tt25 / core.tt25_d, 0.5);
         let nu_hpt = nh * powp(core.tt4_d / hpt.tt41, 0.5);
         let nu_lpt = nl * powp(core.tt45_d / hpt.tt45, 0.5);
-        let next = Seed { tt3, nu_h: nh, eta_hpt: core.map_hp().eta_t_at(base.eta_hpt, nu_hpt),
-                          eta_lpt: core.map_lp().eta_t_at(base.eta_lpt, nu_lpt), answer: s.answer };
+        let next = [tt3 / tt3_d, nh, core.map_hp().eta_t_at(base.eta_hpt, nu_hpt), core.map_lp().eta_t_at(base.eta_lpt, nu_lpt)];
         let map = CascadeMap {
             c: Cascade { pi_hpt: hpt.pi_hpt, tau_hpt: hpt.tau_rotor, tt45: hpt.tt45, pi_lpt, tau_lpt, tt5, pi_lpc: lp.pi, tt25,
                          pi_hpc: hp.pi, tt3, a4: hpt.a4 },
-            eta_lpc: lp.eta, eta_hpc: hp.eta, eta_hpt: s.eta_hpt, eta_lpt: s.eta_lpt,
+            eta_lpc: lp.eta, eta_hpc: hp.eta, eta_hpt, eta_lpt,
             m_l: lp.m, m_h: hp.m, n_l: lp.n, n_h: hp.n, nl, nh, phi_l: lp.m / lp.n, phi_h: hp.m / hp.n, nu_hpt, nu_lpt,
             slip: nl / nh,
         };
         Ok((map, hpt, cool, q, next))
     };
-    // The last good pass: what it was given, and the `Tt3` it answered with.
-    let mut good = None::<(Seed, f64)>;
+    // The last good pass: what it was given, and what it left open.
+    let mut good = None::<([f64; 4], [f64; 4])>;
     for _ in 0..TwoSpoolCore::MAX {
-        let (map, hpt, cool, q, next) = match (pass(s), good) {
+        let (map, hpt, cool, q, next) = match (pass(s.x), good) {
             (Ok(p), _) => p,
-            (Err(_), Some((from, _))) if (s.tt3 - from.tt3).abs() > tol * from.tt3 => {
-                s = from.halfway(s);
+            (Err(_), Some((from, _))) if (s.x[0] - from[0]).abs() > tol * from[0] => {
+                s.x = std::array::from_fn(|i| 0.5 * (from[i] + s.x[i]));
                 continue;
             }
             (Err(e), _) => return Err(e),
         };
-        if (next.eta_hpt - s.eta_hpt).abs() <= TwoSpoolMapCore::ETA_TOL.max(tol)
-            && (next.eta_lpt - s.eta_lpt).abs() <= TwoSpoolMapCore::ETA_TOL.max(tol)
-            && (next.tt3 - s.tt3).abs() <= tol * next.tt3 && (next.nu_h - s.nu_h).abs() <= tol * next.nu_h
+        let open = less(next, s.x);
+        if open[2].abs().max(open[3].abs()) <= TwoSpoolMapCore::ETA_TOL.max(tol)
+            && open[0].abs() <= tol * next[0] && open[1].abs() <= tol * next[1]
         {
-            return Ok((Pass { map, hpt, cool, q }, next));
+            return Ok((Pass { map, hpt, cool, q }, Seed { x: next, h: s.h }));
         }
-        if let Some((from, to)) = good.replace((s, next.tt3)) {
-            if (s.tt3 - from.tt3).abs() > 1e-8 * next.tt3 { s.answer = ((next.tt3 - to) / (s.tt3 - from.tt3)).min(0.0) }
-        }
-        s = Seed { tt3: s.tt3 + (next.tt3 - s.tt3) / (1.0 - s.answer), answer: s.answer, ..next };
+        if let Some((from, was)) = good.replace((s.x, open)) { s.learn(less(s.x, from), less(was, open)) }
+        let step = times(&s.h, open);
+        s.x = std::array::from_fn(|i| s.x[i] + step[i]);
     }
     Err(Abort(format!("rung-112: the charged steady cascade did not settle at Tt4={tt4}")))
 }
@@ -155,12 +172,17 @@ pub(crate) fn body(
     core.base.refuse_fan("rung 112's steady match");
     assert!(core.bleed == 0.0, "rung-112: the steady match takes no interstage bleed");
     let base = &core.base;
+    if base.re_set().is_none() && !base.cooling_active() {
+        // Held shares of none ([`crate::charged_fixed`]'s bare engine): rung 39's body, on these throats.
+        count(false);
+        return uncooled();
+    }
     let pi_d = base.pi_d_max * ram_recovery(flight.m0);
     let (state0, _) = base.try_freestream_for(flight)?;
     let (tt2, pt2) = (state0.tt, pi_d * state0.pt);
 
     let design = State { f: base.f_design, pt4: base.pi_b * base.pi_hpc_design * base.pi_lpc_design * pt2,
-                         seed: Seed { tt3: base.reference.station("3").tt, nu_h: 1.0, eta_hpt: base.eta_hpt, eta_lpt: base.eta_lpt, answer: 0.0 } };
+                         seed: Seed::plain([1.0, 1.0, base.eta_hpt, base.eta_lpt]) };
     let (f, pt4, Pass { map: m, hpt, cool, q }) = try_settle(core, tt2, pt2, tt4, design)?;
     if base.re_set().is_some() {
         count(cool.is_active());

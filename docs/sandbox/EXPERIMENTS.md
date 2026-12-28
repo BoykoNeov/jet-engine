@@ -286,13 +286,17 @@ opening cooling air: 5 % to the vanes, 3 % to the blades).
 
 | Technology | Convection | Coated | Film | Transpiration |
 |---|---|---|---|---|
-| Hottest turbine inlet, K | 1422 | 1512 | 1638 | 1709 |
+| Hottest turbine inlet, K | 1400 | 1488 | 1614 | 1687 |
 | What limits it | vanes | vanes | blades | blades |
 
-With no cooling air at all the same metal allows only 991 K. Raise the air to 8 % and 5 % (film) and
-the limit climbs to 1886 K.
+With no cooling air at all the same metal allows only 996 K. Raise the air to 8 % and 5 % (film) and
+the limit climbs to 1849 K.
 
 **Why.** Turbine blades run in gas hotter than their own melting point; they survive on air bled from
 the compressor. Each generation of cooling let the same air protect the metal from hotter gas — and by
 experiment 2, hotter gas is thrust. But that air skipped the burner, so it is not free: go back to
-*Controls*, give the vanes and blades cooling air, and watch what it does to the run.
+*Controls*, charge the engine for its cooling air, and watch what it does to the run.
+
+This engine's throats are cut for its cooling air. An engine built with no cooling in mind (**This engine's
+throats are cut for**, the second choice) is different: cooled afterwards, its compressors deliver cooler
+air and its limits sit a little higher.

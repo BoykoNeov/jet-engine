@@ -216,6 +216,13 @@ impl MetalInputs {
     /// Off a cooled design run.
     pub fn of_design(d: &CooledDesign) -> Self { inputs_from(&d.stations, d.mdot_vane, d.mdot_blade) }
 
+    /// Off a rung-112 steady point's stations, or its design run's: each stream is what its mixer added.
+    pub fn of_stations(stations: &[(&'static str, FlowState)]) -> Self {
+        let m = |l: &str| stations.iter().find(|(x, _)| *x == l).map(|(_, s)| s.mdot);
+        let added = |out: Option<f64>, into: Option<f64>| out.zip(into).map_or(0.0, |(a, b)| a - b);
+        inputs_from(stations, added(m("41"), m("4")), added(m("45"), m("44")))
+    }
+
     /// From the temperatures and SHARES alone — for a point that carries no station table (a transient
     /// instant): per HPC air the burner gets `1 − c − ε`, its gas is `G = (1 − c − ε)(1+f)`, and the
     /// rotor's inlet is rung 91's mixer 1 on those flows. On a steady point it agrees with
@@ -293,6 +300,32 @@ const TRIAL_MAX: f64 = TurbineCooling::SHARE_MAX * (1.0 - 1e-9);
 pub const MAX_PASSES: usize = 200;
 pub const SHARE_TOL: f64 = 1e-12;
 
+/// The hottest `Tt4` in `[lo, hi]` at which both metals hold, for any engine `at` runs: bisected on the hotter row's excess.
+/// Refused in words when the metal holds across the whole range, or nowhere in it.
+pub fn try_hottest<P>(
+    lo: f64, hi: f64, at: impl Fn(f64) -> Result<(P, MetalReading), Abort>,
+) -> Result<(f64, P, MetalReading), Abort> {
+    let (glo, ghi) = (at(lo)?.1.over(), at(hi)?.1.over());
+    if !(glo < 0.0) {
+        return Err(Abort(format!(
+            "rung-93: even at {lo:.0} K the metal is {glo:.1} K over its limit with this cooling.")));
+    }
+    if !(ghi > 0.0) {
+        return Err(Abort(format!(
+            "rung-93: the metal holds all the way to {hi:.0} K with this cooling.")));
+    }
+    let (mut a, mut b) = (lo, hi);
+    for _ in 0..MAX_PASSES {
+        let mid = 0.5 * (a + b);
+        if at(mid)?.1.over() < 0.0 { a = mid; } else { b = mid; }
+        if b - a <= 1e-9 {
+            break;
+        }
+    }
+    let (point, reading) = at(a)?;
+    Ok((a, point, reading))
+}
+
 // =========================================================================================
 // FRAMING B — THE SAME ENGINE RUN HOTTER
 // =========================================================================================
@@ -369,30 +402,12 @@ impl FixedEngine {
         &self, cool: TurbineCooling, lim: &MetalLimit, flight: &FlightCondition, lo: f64, hi: f64,
     ) -> Result<MaxTt4, Abort> {
         let m = self.matcher(cool);
-        let at = |t: f64| -> Result<(f64, CooledResult, MetalReading), Abort> {
+        let (tt4, point, reading) = try_hottest(lo, hi, |t| {
             let p = m.try_match_point(flight, t)?;
             let r = read(&MetalInputs::of_cooled(&p), lim);
-            Ok((r.over(), p, r))
-        };
-        let (glo, ghi) = (at(lo)?.0, at(hi)?.0);
-        if !(glo < 0.0) {
-            return Err(Abort(format!(
-                "rung-93: even at {lo:.0} K the metal is {glo:.1} K over its limit with this cooling.")));
-        }
-        if !(ghi > 0.0) {
-            return Err(Abort(format!(
-                "rung-93: the metal holds all the way to {hi:.0} K with this cooling.")));
-        }
-        let (mut a, mut b) = (lo, hi);
-        for _ in 0..MAX_PASSES {
-            let mid = 0.5 * (a + b);
-            if at(mid)?.0 < 0.0 { a = mid; } else { b = mid; }
-            if b - a <= 1e-9 {
-                break;
-            }
-        }
-        let (_, point, reading) = at(a)?;
-        Ok(MaxTt4 { tt4: a, binding: reading.binding(), reading, point })
+            Ok((p, r))
+        })?;
+        Ok(MaxTt4 { tt4, binding: reading.binding(), reading, point })
     }
 
     /// The shares that put BOTH metals at their limits at `tt4`: a fixed point through the plant

@@ -578,7 +578,7 @@ fn r10_the_setting_reaches_each_views_engine() {
     for law in TurbineLaw::ALL {
         assert_eq!(BladeSettings { turbine: law, ..BladeSettings::defaults() }.design().turbine_law, law);
         let cs = turbojet::sandbox_cooling::CoolingSettings { turbine: law, ..turbojet::sandbox_cooling::CoolingSettings::defaults() };
-        assert_eq!(cs.fixed().design.turbine_law, law, "Cooling");
+        assert_eq!(cs.design_at(1500.0).turbine_law, law, "Cooling");
         let back = ControlsSettings::from_json(&ControlsSettings { turbine: law, ..ControlsSettings::defaults() }.to_json()).unwrap();
         assert_eq!(back.turbine, law);
     }

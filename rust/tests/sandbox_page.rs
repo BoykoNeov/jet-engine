@@ -359,9 +359,10 @@ fn the_selects_offer_exactly_the_models_choices() {
 
 #[test]
 fn every_cooling_knob_is_a_cooling_setting_and_every_toggle_is_a_choice() {
-    use turbojet::sandbox_cooling::{CoolingSettings, Framing, TECH_KEYS};
+    use turbojet::sandbox_cooling::{Framing, TECH_KEYS};
     let t = read(TEMPLATE);
-    let d = CoolingSettings::defaults().to_json();
+    // The opening reply, not to_json: that leaves rung 112's three out at their defaults.
+    let d = Json::parse(&turbojet::sandbox::call(r#"{"op":"cooling_defaults"}"#)).get("cooling").unwrap().clone();
     let mut knobs: Vec<String> = js_map(&t, "CL_NUM").into_iter().map(|(_, k)| k).collect();
     knobs.push("life".to_string());   // a dropdown of preset lives
     knobs.sort();
@@ -373,6 +374,10 @@ fn every_cooling_knob_is_a_cooling_setting_and_every_toggle_is_a_choice() {
     assert_eq!(tech, want, "the technology toggles are the model's technologies");
     for f in Framing::ALL {
         assert!(t.contains(&format!("id=\"cl-fr-{}\"", f.key())), "a toggle for framing {}", f.key());
+    }
+    let sizing = spans(&t, "<select id=\"cl-sizing\"", "</select>");
+    for k in ["cooled", "uncooled"] {
+        assert!(sizing[0].contains(&format!("value=\"{k}\"")), "a choice for the engine cut {k}");
     }
     for k in TECH_KEYS {
         assert!(t.contains(&format!("id=\"cl-tech-{k}\"")) && t.contains(&format!("id=\"ctl-mtech-{k}\""))
