@@ -1,6 +1,8 @@
 //! RUNG 112, part 7 on the page — the *Controls* view with the turbine's cooling air charged (anchor § 3.6, § 16). The rig's
 //! own gates are `tests/rung112_rig.rs`.
 
+use std::io::Write;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
 use turbojet::burner_hold::Hold;
@@ -14,6 +16,11 @@ use turbojet::sandbox_controls::{
 };
 use turbojet::two_spool::Spool;
 use turbojet::two_spool_transient::counters;
+
+/// One test of this program at a time. One of them is a stopwatch: the re-set march allocates far more than the held one, and on
+/// Windows, beside the others on the same heap, it read 18.8-20.8 times the held one's time (GitHub, 2026-12-28) against 5 alone on Linux.
+static TURN: Mutex<()> = Mutex::new(());
+fn turn() -> MutexGuard<'static, ()> { TURN.lock().unwrap_or_else(PoisonError::into_inner) }
 
 fn on(shares: Shares) -> ControlsSettings { ControlsSettings { cooling: Some(shares), ..ControlsSettings::defaults() } }
 fn col(j: &Json, k: &str) -> Vec<f64> {
@@ -36,6 +43,7 @@ fn total(j: &Json) -> Vec<f64> {
 /// gas; held, the air never moves and the metal passes its limit in the overshoot. P9 is scored in the anchor (§ 16).
 #[test]
 fn the_opening_slam_holds_the_metal_or_the_air() {
+    let _turn = turn();
     for shape in 0..CONTROL_SHAPES.len() {
         let j = reply(&ControlsSettings { shape, ..on(Shares::ReSet) });
         assert_eq!(j.get("stopped"), Some(&Json::Int(0)), "{}", CONTROL_SHAPES[shape]);
@@ -59,13 +67,15 @@ fn the_opening_slam_holds_the_metal_or_the_air() {
 /// P11(a): the re-set slam against the held one, native. The frozen bar (8×) is scored in the anchor; the gate is looser.
 #[test]
 fn the_re_set_slam_costs_a_few_times_the_held_one() {
+    let _turn = turn();
     for shape in 0..CONTROL_SHAPES.len() {
         let time = |s: Shares| {
             let sv = build(&ControlsSettings { shape, ..on(s) }).unwrap();
             (0..5).map(|_| { let t = Instant::now(); sv.march_marked(); t.elapsed().as_secs_f64() }).fold(f64::MAX, f64::min)
         };
         let (r, f) = (time(Shares::ReSet), time(Shares::Fixed));
-        println!("P11a {}: re-set {:.1} ms, held {:.1} ms, x{:.2}", CONTROL_SHAPES[shape], 1e3 * r, 1e3 * f, r / f);
+        // Straight to the log, so a passing run shows its number too.
+        let _ = writeln!(std::io::stderr(), "P11a {}: re-set {:.1} ms, held {:.1} ms, x{:.2}", CONTROL_SHAPES[shape], 1e3 * r, 1e3 * f, r / f);
         assert!(r < 20.0 * f);
     }
 }
@@ -74,6 +84,7 @@ fn the_re_set_slam_costs_a_few_times_the_held_one() {
 /// never the model's own panic — and no charged run is stopped for a cause this view cannot name.
 #[test]
 fn every_switch_of_the_view_runs_beside_the_charged_air() {
+    let _turn = turn();
     let d = on(Shares::ReSet);
     let valve = ControlsSettings { lever: LeverChoice::Bleed, bleed_mode: BleedMode::Valve, ..d };
     let gov = ControlsSettings { govern: true, hold: Hold::Thrust, ..d };
@@ -135,6 +146,7 @@ fn every_switch_of_the_view_runs_beside_the_charged_air() {
 /// re-set before the model is asked anything (counted), and works with it held; a default reply carries none of the keys.
 #[test]
 fn the_metal_knobs_mean_what_the_anchor_says() {
+    let _turn = turn();
     let d = on(Shares::ReSet);
     let (a, b) = (reply(&d), reply(&ControlsSettings { cool_vane: 0.9, cool_blade: 0.1, ..d }));
     assert_eq!(col(&a, "thrust"), col(&b, "thrust"));
@@ -158,6 +170,7 @@ fn the_metal_knobs_mean_what_the_anchor_says() {
 /// The page's own list: every request answers in words or numbers, and says which it should.
 #[test]
 fn the_check_requests_run_stop_and_refuse_as_written() {
+    let _turn = turn();
     let r: Vec<Json> = check_cooled_requests().iter().map(|q| Json::parse(&call(q))).collect();
     let ok: Vec<bool> = r.iter().map(|j| j.get("ok") == Some(&Json::Int(1))).collect();
     for (k, j) in r.iter().enumerate() {
