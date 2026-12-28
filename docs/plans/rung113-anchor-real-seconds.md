@@ -3,7 +3,8 @@
 **Status: SKELETON, 2026-12-07.** The sources, the time-scale definition and the pre-registered predictions (§ 4)
 are written BEFORE any code. Open design choices are listed in § 7; none is settled by measuring.
 **CHECKED against rung 112's page 2026-12-28 (§ 8), still before any rung-113 code: D6's turbine rule cannot be built as written
-(O12), and P5–P7 name engines the page no longer opens on (O13). Both are open; read § 8 before §§ 3.2 and 4.
+(O12), and P5–P7 name engines the page no longer opens on (O13). Both SETTLED the same day (D47, D48; the rule is § 9,
+which replaces § 3.2 and fills in §§ 3.1 and 3.3).
 P1 and P1b are SCORED, both MISS (§ 8.5).**
 
 **Renumbered and split 2026-12-07 (D19, the user's):** this was the rung-112 anchor. The turbine cooling air it
@@ -23,6 +24,8 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D5 disc sizing (O4) | **1.2 × DESIGN speed, minimum yield, safety factor 1** — delegated by the user to my recommendation, then CONFIRMED by the user over the redline option (2026-12-07), § 3.3 |
 | D6 turbine size (O6) | **STAGE COUNT A KNOB, default 1**; the turbine is the SMALLEST that does its work at that count within `ψ_max` and whose blades reach the 10 000 h rupture life; the blade life is also shown as a READING (user, 2026-12-07; replaces D1's "blade speed from a hot-strength wall") |
 | D7 blade temperature (O1) | **CHARGE THE COOLING AIR** — the blade is cooled to Gauntner's 1985 limit by rungs 91/93's cooled design, and the engine pays for that air (user, 2026-12-07, over my "cap, do not charge"); its reach is O7 — **the charge is now RUNG 112** (D8–D10, D12–D19, O7–O11 in `docs/plans/rung112-anchor-cooling-charged.md`); this rung reads the cooled engine it leaves |
+| D47 turbine size (O12) | **BLADE LIFE A READING** (user, 2026-12-28, as recommended; replaces D6's rule) — the exit axial Mach a knob, which sets the blade length; the radius the larger of the loading wall and a hub/tip floor (a knob); life shown, never enforced (§ 9.1) |
+| D48 stage count (O13) | **RUNG 112's KNOB** (user, 2026-12-28, as recommended; D6's own count lapses) — the turbine that is cooled and drawn is the one weighed; opens at 3. Bars written for one stage are scored at one, the 3-stage result beside them |
 | D11 blade metal (O7.5) | **HOLLOW WHEN COOLED, SOLID WHEN NOT** (user, 2026-12-07, as recommended) — a cooled row at CR-165608's metal share (0.45 / 0.53 / 0.54 of the outline, root / mean / tip); kept HERE (it sets the blade's MASS); its O7 is in the rung-112 anchor |
 
 ## 0. What it adds, in one paragraph
@@ -331,7 +334,7 @@ Script and output: `docs/plans/scratch-archive/rung113/which_engine.*`. It compu
 so no bar of P1 or P4–P7 has had its answer seen. One disclosure on P2: a first run printed the page compressor's rpm for P2's
 cycle at tip Mach 1.4 and 20 kg/s (not P2's registered 1.0 and airflow); P2's rpm bar stays as it was.
 
-### 8.1 D6's rule is mis-posed (O12, OPEN: the user's)
+### 8.1 D6's rule is mis-posed (O12, SETTLED as D47)
 
 D6: the smallest turbine that does its work within `ψ_max` AND whose blades last 10 000 h. O6 called both walls lower bounds on the
 radius. That algebra moved the radius with `ψ` HELD. D6 fixes the stage count, so the work per stage `Δh` is what is held, and
@@ -367,7 +370,7 @@ and a hub/tip floor; blade life a READING. The stator angle becomes an output. (
 defaults) the opening engine gets an HP turbine at 0.82 of its compressor's tip radius with 10^1.7 h, and an LP turbine at 0.54 with 10^3.7 and 10^3.5 h.
 Both defaults must be sourced before P5–P7 are scored.
 
-### 8.2 The page already has a turbine (O13, OPEN: the user's)
+### 8.2 The page already has a turbine (O13, SETTLED as D48)
 
 D6 (2026-12-07) set a stage-count knob, default **1**. The same night D21, then D23, gave rung 112 its own stage knob, default **3**, with `ψ` 2,
 one HP + `n − 1` LP stages on two shafts (D42), a blade speed from them, and the Engine view draws that count. One page cannot have two
@@ -433,3 +436,47 @@ page's cruise engine keeps its nozzle choked throughout and nearly follows the R
 **What it means for the rung.** `τ = I·ω²/P_ref` still converts `τ` into seconds exactly (§ 1). But a model engine with an RM engine's own
 inertia would answer a small fuel step 1.8 to 2.8 times faster than that engine was measured to. The page must say so beside its seconds: a right
 rotor weight does not make the model's response time right. P2's `τ` bar compares `I·ω²/P`, so it is not touched.
+
+## 9. THE RULE AS BUILT, AND THE CELLS — frozen 2026-12-28, before any rung-113 code and before any `I` or `τ`
+
+### 9.0 Three sources added (read on the page images)
+
+- **NASA CR-168290** (GE/NASA E3 LP turbine, scaled rig; NTRS 19900019247), Table II p. 9: stage-exit AXIAL Mach at the pitch line 0.283 (stage 1), 0.272 (stage 2).
+- **NASA CR-167973** (P&W E3 LP turbine; NTRS 19840020720), Tables 4.2.4-I/-II pp. 21–22: the last blade's trailing-edge hub/tip **0.684** (0.820 on the first LP stage);
+  the gas behind it, Mach 0.441 at 50.1° from the wheel's plane, so axial 0.338. *From CR-165608* (§ 2) Fig. 4.2.2-9: the E3 HP blade's mean
+  section leaves at relative Mach 1.217 and foil angle 16.80°, so axial **0.352** (the foil's angle taken as the gas's); its hub/tip is 34.742/41.018 = 0.847.
+- **Donachie, *Selection of Superalloys for Design*** (ch. 10), Table 5 p. 302: cast **B-1900, 8.22 g/cm³**.
+
+### 9.1 The turbine (D47, D48)
+
+`n`, `ψ` and each stage's gas come from rung 112's design run, on each shaft. At each rotor's exit, axial flow with no swirl:
+1. **Annulus** `A_j = ṁ_j/(ρ_j·V_xj)` at axial Mach `M_x`. *Continuity.* Knob, default **0.35** (0.27–0.35 in the three real turbines above).
+2. **Radius**, one mean radius per shaft: `r_m = max(U₀/ω, ½(1+f)·√(A_max/(π(1−f²))))`, `U₀ = √(Δh_s/ψ)`. *The loading limit is a least speed; a blade
+   cannot reach past the hub.* Knob `f`, default **0.68**. Blade height `A/(2πr_m)`.
+3. **Blades:** the diagram gives `tan β₂ = U/V_x`, `ΔV_u = Δh_s/U`; Zweifel gives the axial solidity `σ_x = 2cos²β₂·(ΔV_u/V_x)/0.9`. The section is the E3 blade's
+   (§ 7 O3) scaled by the axial chord `c_x = height/AR_x`: outline area over `c_x²` = 0.4529 / 0.3162 / 0.2183 (root / mean / tip), `AR_x` = 6.276/2.946 = **2.13**, a
+   knob. Metal share 0.45 / 0.53 / 0.54 hollow, 1 solid (D11). Material B-1900.
+4. **Life, a reading:** root pull over the root's metal area at design speed, through § 7 O1's curve at the row's metal temperature (switch off or uncooled: the
+   lower of hot spot and limit, § 8.3). Outside the data (`P` 23.8–31.1) it is reported as outside, not extrapolated.
+
+### 9.2 The compressor (§ 3.1)
+
+Rung 85's sizing for `ω`, `K` and the front row. Row `i` enters at the stage split's total state, `V_x = Φ_d·U_m` throughout; mean radius constant (knob: tip or hub instead).
+Blades: Rotor 37's (§ 7 O3), solidity 1.471 at mid-span, `t/c` 0.081 / 0.054 / 0.031 (root / mean / tip), section `⅔·c·t`, aspect ratio 1.19, Ti-6Al-4V.
+
+### 9.3 Discs and the sum
+
+One uniform-stress disc under each rotor row, § 3.3's closed forms, `r_h` the row's hub, the rim pull the row's own blades' at 1.2 × design speed; Ti-6Al-4V (827.4 MPa) under
+the compressor, IN 718 (861.8 MPa, its 1200 °F minimum) under the turbine. Blade pull and inertia integrate the tapered section, `F = ω²∫ρ·a(r)·r dr`,
+`I = ∫ρ·a(r)·r² dr` (§ 3.3's untapered forms are its special case). `I = Σ`; `τ = I·ω²/P_ref`, `P_ref = ṁ·Δh_c` of the shaft's compressor.
+
+**What it leaves out or bends:** no shaft, drum, bore, dovetails or seals (all make `I` lower); a disc as wide at the rim as its blades' pull needs, no wider; the E3 blade is a
+cooled one, too thick for an uncooled row (`I` higher), and too short-chorded or long for an LP row (real LP aspect ratios run 3.5 to 6.3, so `I` higher).
+
+### 9.4 The cells (bars are § 4's, untouched)
+
+- **P2, P4:** sea-level static, `π_c` 5, 1100 K, tip Mach 1.0, one turbine stage, no cooling air, solid blades, the page's losses, thermally perfect gas (as P1), `ṁ = P/Δh_c`. `π_c` 4 and 6 beside.
+- **P5, P6:** the opening design at fan ratio 1, cooling charged, **one** stage scored, three beside.
+- **P7:** the opening design (two shafts, cooling charged) at the page's 3 stages, 2 beside.
+- **Gates:** `τ ∝ √ṁ`; the disc against a direct integration and its flat limit; hub/tip never below the floor; loading never above `ψ`; no `I` moves a
+  cycle number (nothing in the model calls this module).
