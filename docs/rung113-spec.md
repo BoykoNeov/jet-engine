@@ -8,7 +8,7 @@
 Since rung 34 every run in time has been counted in `τ`, the shaft's own response time, because the model had no rotor weight. The findings needed only the
 ratio of a move to `τ`. A reader could not tell whether `0.5 τ` was a blink or a minute.
 
-> **THE HEADLINE — a rotor's weight sets the UNIT, not the answer.** `τ = I·ω²/P_ref` turns every run into seconds exactly, and moves no result: at the
+> **THE HEADLINE — one rotor's weight sets the UNIT; only the RATIO of two moves the answer.** `τ = I·ω²/P_ref` turns every run into seconds exactly, and by itself moves no result: at the
 > opening settings one `τ` is **0.372 s**. But given a 1952 engine's own inertia, this model would answer a small fuel step **1.8 to 2.8 times faster** than
 > that engine was measured to (§ 8.5). Its compressor's torque climbs more than twice as fast with speed as those engines' responses implied. So the
 > seconds are the rotor's share only, and the page says so beside them. **DISCHARGES 34's "no inertia"; BOUNDS every number of seconds.**
@@ -64,7 +64,8 @@ P4 (three published engines' spread) was settled by construction and gets no cre
 
 * **34 — its concession DISCHARGED:** `τ` has a length. Its finding, the ratio, stands.
 * **40, 43, 44, 45 — CONFIRMED** at a ratio an engine really has: the peak temperature rises with `ρ`, the lowest flow coefficients barely move.
-* **39 — the HP shaft hears the LP only through the burner.** With the temperature held its rate does not move at all.
+* **39 — the HP shaft hears the LP mostly through the burner.** With the temperature held its time to 90 % barely moves (1.90 → 1.88 τ).
+  The reason was probed on the uncooled plant, at one speed (§ 12); the times are the cooled engine's.
 * **112 — its blade spin-up is charged at too low a speed** by up to 0.8 % of the LP shaft's work (§ 10): disclosed, not re-solved.
 
 ## Concessions

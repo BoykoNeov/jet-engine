@@ -2888,6 +2888,7 @@ function slamClockNote(any) {
   const h = slamRotors.shafts.find(q => q.shaft !== "lp"), rho = slamRotors.rho, own = !!(any.two && any.two.rho !== 1);
   const pc = slamPinned && ["temperature", "fuel"].some(m => ran(slamPinned[m])) ? slamPinned.clock : null;
   n.innerHTML = `<b>One τ is ${fmt(c, 3)} s</b> on the engine flown here: ${of(h)}.`
+    + (cooledF() ? "" : ` With the cooling air not charged, the turbine is weighed as if it were cooled for free, with the Design view's stage count (${F.design.cool_stages ?? DEFAULTS.cool_stages}).`)
     + (rho === null ? "" : own
       ? ` The low-pressure shaft runs at its own weight: its response time is ${fmt(rho, 3)} τ, ${fmt(rho * c, 3)} s.`
       : ` The low-pressure rotor's own weight asks for ${fmt(rho, 3)} τ; with the shaft weights set to equal, this run gives it 1 τ. <b>Shaft weights</b>, beside the throttle knobs, changes that.`)

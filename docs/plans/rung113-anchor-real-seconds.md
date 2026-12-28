@@ -561,8 +561,8 @@ byte as before. The weighed power is the marching plant's own to 1e−9 on four 
 | W4 LP time to 90 % | 1.2 to 1.75× | 1.94 → 2.62 τ (1.35×); fuel 1.44 → 2.08 (1.44×) | 2 of 2 |
 | W4 HP time to 90 % | longer, under 1.3× | 1.90 → 1.88 τ; fuel 1.46 → **1.38** | **0 of 2** |
 
-**Why the HP half of W4 misses.** I reasoned that a shaft waiting on a slower partner waits longer. The plant says otherwise. Probed at one HP speed with the LP 3 % slower: at a held temperature the HP's
-rate does not move (0.0655 both ways; a colder, thinner inlet, rung 39's one-way street), and at held fuel it RISES (0.0754 → 0.0835), because a slower LP delivers less air, the same fuel burns hotter, and
+**Why the HP half of W4 misses.** I reasoned that a shaft waiting on a slower partner waits longer. The plant says otherwise. Probed at one HP speed with the LP 3 % slower, on the UNCOOLED plant (W1–W4 ran on the cooled one): at a held temperature the HP's
+rate does not move to three digits (0.0655 both ways; a colder, thinner inlet, rung 39's one-way street), and at held fuel it RISES (0.0754 → 0.0835), because a slower LP delivers less air, the same fuel burns hotter, and
 the hotter gas drives the HP turbine harder. So on metered fuel a heavy LP shaft makes the HP shaft quicker and its turbine hotter: W3 and W4's miss are one effect.
 
 ## 13. PART 2b BUILT (2026-12-28) — the page
