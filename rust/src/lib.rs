@@ -186,6 +186,7 @@ pub mod panels;
 pub mod pyfmt;
 pub mod reference_split;
 pub mod residual_gauge;
+pub mod rotor_inertia;
 pub mod sandbox;
 pub mod sandbox_blades;
 pub mod sandbox_burner;

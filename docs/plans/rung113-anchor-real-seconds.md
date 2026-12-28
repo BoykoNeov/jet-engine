@@ -5,7 +5,7 @@ are written BEFORE any code. Open design choices are listed in § 7; none is set
 **CHECKED against rung 112's page 2026-12-28 (§ 8), still before any rung-113 code: D6's turbine rule cannot be built as written
 (O12), and P5–P7 name engines the page no longer opens on (O13). Both SETTLED the same day (D47, D48; the rule is § 9,
 which replaces § 3.2 and fills in §§ 3.1 and 3.3).
-P1 and P1b are SCORED, both MISS (§ 8.5).**
+P1 and P1b are SCORED, both MISS (§ 8.5). PART 1 BUILT the same day: the model, `rust/src/rotor_inertia.rs`; P2, P4–P7 scored in § 10. Next: the page.**
 
 **Renumbered and split 2026-12-07 (D19, the user's):** this was the rung-112 anchor. The turbine cooling air it
 decided to charge (D7) became **rung 112, built first** — its decisions (D8–D10, D12–D19) and items (O7–O11) moved to
@@ -480,3 +480,39 @@ cooled one, too thick for an uncooled row (`I` higher), and too short-chorded or
 - **P7:** the opening design (two shafts, cooling charged) at the page's 3 stages, 2 beside.
 - **Gates:** `τ ∝ √ṁ`; the disc against a direct integration and its flat limit; hub/tip never below the floor; loading never above `ψ`; no `I` moves a
   cycle number (nothing in the model calls this module).
+
+## 10. PART 1 BUILT (2026-12-28) — the rotors' weights, and the predictions scored
+
+`rust/src/rotor_inertia.rs`, `rust/tests/rung113.rs` (9 gates; every number below is pinned there and printed with `-- --nocapture`). It reads a finished design; nothing in
+the model calls it, so no earlier number moves. Not on the page yet.
+
+| | bar (§ 4) | measured on § 9.4's cell | score |
+|---|---|---|---|
+| P2 rpm | within ±30 % | A −4.1 %, B −4.5 %, C −23.7 % | 3 of 3 |
+| P2 `I/I_pub` | [0.3, 1.0] | A **1.04**, B 0.69, C **1.41** | **1 of 3** |
+| P2 `τ` | [0.7, 2.2] s | 1.43 / 0.89 / 1.22 s (published 1.49 / 1.43 / 1.48) | 3 of 3 |
+| P4 spread of the three `τ` | ≥ 1.2 | 1.596 | by construction, no credit |
+| P5 `τ`, opening design on one shaft | [0.4, 2.0] s | **0.441 s** (3 stages: 0.334 s) | hit, near the low end |
+| P6 turbine's share of `I` | 40–70 % | **76.0 %** (3 stages: 68.3 %) | **MISS** |
+| P7 `ρ = τ_L/τ_H`, opening design | [1, 3] | **1.75** (0.651 / 0.372 s); 2 stages 1.80 | hit |
+
+**P2's sensitivity is large.** From `π_c` 4 to 6, `τ` falls about 42 % (A 1.92 → 1.11 s) and `I/I_pub` more than halves. The rebuilt engines are the right size, not a test of the model to 10 %.
+
+**Why P2's inertia misses.** I called the bar one-sided because every omission lightens the rotor. The blade does not: § 9.1 uses the E3's blade shape, thick to hold
+its cooling passages, as SOLID metal on an uncooled 1952 row (disclosed in § 9.3 before the run). The turbine is 85 % of the rebuilt engine's inertia, so that one assumption decides the
+score. Engine C misses on speed too: it turns nearly as fast as B on 1.85 times the power, which one scaling rule cannot give.
+
+**Why P6 misses.** One hot row at the loading limit is large and heavy (22 kg of 30), and its blades outweigh what I had put on the compressor's five thin titanium rows, whose masses fall
+fast to the rear. Three smaller stages share the work on shorter blades and land inside the bar.
+
+**What the opening engine shows, as readings.** Its HP turbine's blades would last about **4 hours** at the design point (448 MPa at 1172 K), the LP's 512 and 330 hours. The rule is
+harsh (§ 8.1), but the direction is real: this engine's HP annulus times speed squared is about 1.5 times the E3's. The hub/tip floor sets the size of both its turbines, so their blades run
+faster than the speed rung 112 charged the spin-up at (§ 8.2): LP 304 m/s against 107, HP 424 against 363. **§ 8.2's 0.3 % was worked out at 199 m/s and is too low**: the missing spin-up grows with speed squared.
+To be measured before the page quotes both.
+
+**Seconds are not the engine's response time** (§ 8.5): the opening one-shaft design has `τ` 0.44 s and answers a small fuel step in 0.435 τ, about 0.19 s, faster than real engines are measured to.
+
+**Checked by hand:** compressor work 303 kJ/kg from `U_m²K/(1+l)`; the first row's blades 3.41 kg against 3.40; the one-stage turbine's blades 9.45 kg against 9.77 from rounded radii. The disc is
+held to a direct integration of its own equilibrium equation.
+
+**NEXT, part 2, the page (§ 6):** seconds beside `τ` on the slams; masses, `τ`, blade life on the Engine view; D3's switch (off by default) on *Fly it*; *Controls*' "from the rotor sizes".
