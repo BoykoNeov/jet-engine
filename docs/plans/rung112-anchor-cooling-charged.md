@@ -1828,3 +1828,43 @@ common reason, and the extra air taken on two shafts is what outweighs it.
 
 **Not built:** D17, and D14's switch ON, which waits for it (§ 16). Refused as before: an afterburner beside a fan or the vane law, and on two shafts the equilibrium
 gas with one.
+
+## 20. Part 11 — the *Burner* view's nozzle reading on the cooled engine (D17; 2026-12-28)
+
+### 20.1 What the reading is of
+
+Rung 14's bracket: the gas leaving the turbine expanded through the nozzle twice, frozen and re-reacting, and the burner's NO held against its
+equilibrium at the exit. With the switch on, the engine in front of that nozzle is the *Design* view's cooled one (one shaft, or two by the
+same rule), on the equilibrium gas as this view always is, before any afterburner.
+
+**The burner itself does not change.** It sees `Tt3`, `Tt4`, `pt4` and `f`; the cooling air skips it. So the emission index, the front zone, the
+quench path and the sweeps are today's, bit for bit, whatever the switch says. A cooled design that is refused takes only the readings below
+with it.
+
+### 20.2 Equations (`ε` = the turbine's air over the compressor's; per kg of compressor air)
+
+- **Flows.** Only `1 − ε` of the air reaches the burner, at the same `f`: `fuel = f·(1 − ε)·ṁ`, `NOx = EI·fuel`. The share does not depend on the
+  route the NO took.
+- **The gas at the nozzle.** Fuel-air ratio `f₉ = f·(1 − ε)` (every stream is back). Its mixture is the last mixer's (D18: each mixer re-balances
+  the chemistry, then freezes it), so the bracket starts from `eq(f₉, T_mix, p_mix)`, never from station 4's.
+- **The NO.** It is not one of the mixers' species; rung 27 showed it does not react this side of the burner. Its MOLES are kept while the gas is
+  diluted: `x₉ = x₄·(1 − ε)·n(burner gas)/n(last mixer's gas)`, each `n` the moles of products per mole of that gas's own air.
+- **No row needs air** ⇒ today's reading by dispatch, bit for bit.
+
+### 20.3 The fan (a fault in today's reading, found here)
+
+With bypass air the reading today is of the plain turbojet of the same `π_c` and `Tt4`: the fan's work is never taken out of the gas, so its jet
+is too hot and too fast. The cooled engine carries its fan, so the switch would have moved two things at once. The uncooled reading now takes the
+turbofan's own core nozzle. At bypass 0 nothing moves.
+
+### 20.4 Predictions, before any code
+
+Engines: the opening two-shaft design and the same on one shaft, at `Tt4` 1500 and 1900 K; front zone at richness 1, diluted at once.
+
+- **N1** `t9` and `v9` of the frozen expansion are the cooled design's own, to 1e-6 (different entropy routes).
+- **N2** The NO carried in falls by the share itself, within 0.3 points: the leaner gas has almost as many moles per mole of air.
+- **N3** Yet the exhaust sits FURTHER above its equilibrium: `max_a` rises. The jet is colder, and equilibrium NO falls as `exp(−10 900 K/T)`,
+  much faster than the dilution. By how much: `(1 − ε)·exp(10 900·ΔT/T²)`, within a third.
+- **N4** The speed gained by re-reacting falls by more than half at 1900 K, and the CO entering the nozzle by more than half: the mixers already burned most of the CO, by
+  assumption (D18).
+- **N5** The hotter burner widens both N3's ratio and the NOx flow's loss.
