@@ -458,7 +458,8 @@ second time axis in seconds beside τ. It ships as knobs: material density is al
 "disc thickness" factor. Published spool-up times for small turbojets give the check (a few seconds
 from idle to full thrust).
 
-- **Status: rung 113, NEXT; anchor written, no code (2026-12-07; split by the user's D19 from rung 112, the turbine
+- **Status: rung 113, IN PROGRESS; its predictions checked against rung 112's page 2026-12-28 (anchor § 8: the turbine's sizing rule must
+  change, the user's call), no code yet (anchor 2026-12-07; split by the user's D19 from rung 112, the turbine
   cooling air charged on every page view, which is DONE since 2026-12-28: `docs/rung112-spec.md`)** — anchor
   `docs/plans/rung113-anchor-real-seconds.md`. The user's
   scope REPLACES the sketch above: the turbine is sized for the first time (hot-strength wall, stage count from

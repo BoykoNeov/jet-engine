@@ -2,6 +2,8 @@
 
 **Status: SKELETON, 2026-12-07.** The sources, the time-scale definition and the pre-registered predictions (§ 4)
 are written BEFORE any code. Open design choices are listed in § 7; none is settled by measuring.
+**CHECKED against rung 112's page 2026-12-28 (§ 8), still before any rung-113 code: D6's turbine rule cannot be built as written
+(O12), and P5–P7 name engines the page no longer opens on (O13). Both are open; read § 8 before §§ 3.2 and 4.**
 
 **Renumbered and split 2026-12-07 (D19, the user's):** this was the rung-112 anchor. The turbine cooling air it
 decided to charge (D7) became **rung 112, built first** — its decisions (D8–D10, D12–D19) and items (O7–O11) moved to
@@ -316,8 +318,91 @@ the numbering below is theirs.**
   user's; its replacement goes to the user, with options and a recommendation, before § 3.2 is rewritten. Moves P5/P6.
   **O2 changes the algebra (2026-12-07):** with `V_x = ψ·U/tan α₁` (zero exit swirl) the annulus is
   `A = ṁ·tan α₁/(ρ·ψ·U)`, so the root stress `σ = ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·r_m)` FALLS as the turbine moves out. Both
-  walls are then LOWER bounds on the radius — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
+  walls are then LOWER bounds on the radius (**WRONG, § 8.1: at a fixed stage count the strength wall is an UPPER bound**) — the loading wall `U_m ≥ √(Δh_t/(K_t·ψ_max))`, the strength wall
   `r_m ≥ ρ_b·ω·ṁ·tan α₁/(2π·ρ·ψ·σ_allow)` — so "the SMALLEST turbine meeting both" is well-posed at a given
   stage count; the stage count is the remaining choice.
 - **O5 — DONE 2026-12-07.** The renumbering edits for the turbofan slam → rung 113: `docs/plans/roadmap.md`, `docs/rung111-spec.md`,
   memory, the page's "comes with the next rung" refusal and its gate (`rust/tests/sandbox_two_slam.rs`).
+
+## 8. CHECKED AGAINST RUNG 112's PAGE (2026-12-28) — before any rung-113 code
+
+Script and output: `docs/plans/scratch-archive/rung113/which_engine.*`. It computes **no inertia, no `τ`, no `ρ`, no turbine share**,
+so no bar of P1 or P4–P7 has had its answer seen. One disclosure on P2: a first run printed the page compressor's rpm for P2's
+cycle at tip Mach 1.4 and 20 kg/s (not P2's registered 1.0 and airflow); P2's rpm bar stays as it was.
+
+### 8.1 D6's rule is mis-posed (O12, OPEN: the user's)
+
+D6: the smallest turbine that does its work within `ψ_max` AND whose blades last 10 000 h. O6 called both walls lower bounds on the
+radius. That algebra moved the radius with `ψ` HELD. D6 fixes the stage count, so the work per stage `Δh` is what is held, and
+`ψ = Δh/U²` falls as the turbine moves out:
+
+`V_x = Δh/(U·tan α₁)` ⇒ `A = ṁ·U·tan α₁/(ρ·Δh)` ⇒ **`σ = ρ_b·ω²·A/2π` RISES with the radius.**
+
+(No exit swirl: the whole turn `Δh/U` is the stator's; a slower axial flow needs a longer blade.) So the strength wall is an UPPER
+bound. Where the smallest turbine (at `ψ` 2) fails the life, every larger one fails it by more, and D6 has no answer. Checked
+numerically on every stage below: moving out ×1.5 / ×2 / ×3 always raises the stress. (My first run's "the radius must grow ×N" column used
+O6's algebra; it is void and not archived.)
+
+**Blade life of the `ψ` 2 turbine, stator angle 60° (§ 7 O1's curve, taper 0.727):**
+
+| engine | stages | blade life, h | hub/tip |
+|---|---|---|---|
+| P2 as registered (tip Mach 1.0, no air), `π_c` 4 / **5** / 6 | 1 | 10^3.6 / **10^4.1** / 10^4.5 | 0.74 / 0.81 / 0.85 |
+| page, one shaft (fan ratio 1) | 3 | 10^3.4, 10^2.7, 10^2.0 (front to back) | 0.58, 0.48, 0.37 |
+| page's opening engine, HP turbine | 1 | 10^2.1 | 0.71 |
+| page's opening engine, LP turbine | 2 | 10^1.3, 10^1.1 | **−0.45, −0.48** |
+
+- **D6 works on P2's main cell and fails on the page.** On the opening engine's HP turbine even an exit at Mach 1 has too large an annulus:
+  10 000 h is out of reach at that shaft speed, whatever the radius or the stator angle.
+- **A second wall is missing: geometry.** The opening LP turbine does little work, so `ψ` 2 makes it slow (107 m/s) and small, and its blades would have to
+  reach past the shaft's centre line. A hub/tip floor is a true LOWER bound on the radius (`h/r ∝ 1/U`).
+- **The life rule is harsh, so it should not size anything.** It pairs the blade's hottest spot (pattern factor and Gauntner's 83 K margin) with
+  its root stress. A real blade's published 325 MPa root stress (CR-165608, another alloy) read through this curve at 1172 K lasts under 100 h.
+- **How it happened:** O2 fixed the stator angle at 60° and dropped the exit-Mach knob, the one freedom that lowers the stress.
+
+**Options put to the user:** (A, recommended) the exit axial Mach a knob, which sets the annulus; the radius the larger of the loading wall
+and a hub/tip floor; blade life a READING. The stator angle becomes an output. (B) keep 60°, add the floor, life a reading. (C) hold
+10 000 h and refuse in words, which refuses the page's opening engine. Under A at exit Mach 0.5 and a floor of 0.5 (illustrative, NOT sourced
+defaults) the opening engine gets an HP turbine at 0.82 of its compressor's tip radius with 10^1.7 h, and an LP turbine at 0.54 with 10^3.7 and 10^3.5 h.
+Both defaults must be sourced before P5–P7 are scored.
+
+### 8.2 The page already has a turbine (O13, OPEN: the user's)
+
+D6 (2026-12-07) set a stage-count knob, default **1**. The same night D21, then D23, gave rung 112 its own stage knob, default **3**, with `ψ` 2,
+one HP + `n − 1` LP stages on two shafts (D42), a blade speed from them, and the Engine view draws that count. One page cannot have two
+turbines. **Recommended:** rung 113 reads rung 112's stage count and loading, and D6's default of 1 lapses. `ψ_max` and rung 112's `ψ` are then one
+number: at the loading wall the two turbines are the same turbine. Where a hub/tip floor binds, rung 113's blades are faster than the
+speed rung 112 charged the spin-up at. On the opening LP turbine that leaves out about 0.3 % of the LP shaft's work (hand estimate, 107 against
+199 m/s); recommended: disclose it and do not re-solve, so § 5's "a reading, no cycle number moves" stays true.
+
+### 8.3 Each prediction, against the engine it reaches now
+
+| | what the check found | what follows |
+|---|---|---|
+| P1 | needs no inertia and no turbine, so 8.1 does not block it; its engine was never named | cell PINNED below, before measuring |
+| P2 | runs as registered; rung 112's switch must be OFF (a 1952 engine; on, it would take 0.45 % vane air) | unchanged; its turbine waits on O12 |
+| P3 | by construction | unchanged, no credit |
+| P4 | **settled by construction too:** the three engines differ only in power and `τ ∝ √ṁ`, so the spread is `√(9.91/3.89)` = 1.60 whatever the inertia model says | **no credit**; the bar stays, the finding is the scaling law against the RM's 1.04 |
+| P5, P6 | "the page's default engine" has one `τ` only on one shaft; the page now opens on TWO (fan ratio 1.6), its air charged, 3 turbine stages. The bars were written for one shaft and D6's 1 stage | the cell to name once O12, O13 are answered: the opening design at fan ratio 1. The 1-stage engine is the one the bars were written for |
+| P7 | the two-shaft design is the opening one; its LP turbine cannot exist under D6 (8.1) | bar unchanged; waits on O12 |
+
+**Also stale, corrected here:**
+- **§ 5's "switch off ⇒ the uncooled engine (solid blades)"** cannot be the page's: at 1500 K the first blade's hot spot with no air is 1553 K, `P` = 37.3 against data
+  that stop at 31.1. On the page, switch off means *cooled for free*. So O1's own reading stands: metal at the lower of its hot spot and its
+  limit, hollow where the hot spot is over the limit, solid otherwise. P2's blades are solid: P2 names no limit.
+- **D11 makes a step:** where a row starts to need air its blades turn hollow and lose about half their metal, so `τ` jumps there. Disclosed, not smoothed.
+- **§ 3.1's per-stage states exist already:** rung 112's `CompressorStages` (rung 85's count, equal work), on both compressors of a two-shaft
+  design; use them, not a second split.
+- **§ 1's `P_ref` holds under cooling:** the cooled slams divide by the same design compressor powers (`flown_cooling.rs:428`, `flown_two_cooling.rs:968`),
+  the full power, without the tapped air's saving. Seconds use that same number.
+- **The *Controls* family** keeps rung 93's engine (one cooled HP stage, an LP turbine with no stage count), so "from the rotor sizes" there needs a stage count: part of O13.
+- **Open source:** B-1900's density is not in § 2 (718's 8221 kg/m³ stood in above). It scales the turbine blades' mass; needed before P2, P5, P6 are scored.
+
+### 8.4 P1's cell, PINNED before measuring (the bars are § 4's, untouched)
+
+- **Engine:** P2's cycle, the engine nearest the RM's: one shaft, `π_c` 5, `Tt4` 1100 K, sea-level static, cooling off, the page's component losses, the
+  page's opening chart, the thermally perfect gas, the opening nozzle.
+- **P1:** from the steady design point, metered fuel stepped +1 % and held; the time for `ν` to cover `1 − 1/e` of the way to its new steady value, in
+  `τ`, at a step of 0.005 τ. Bar [0.7, 1.4].
+- **P1b:** the same step from the steady points at `ν` = 0.75, 0.80, … 1.00; every `τ_small·ν` within ±25 % of its value at `ν` = 1.
+- **Sensitivities, no bar:** `π_c` 4 and 6; a convergent nozzle; the page's opening design at fan ratio 1, cooling off.

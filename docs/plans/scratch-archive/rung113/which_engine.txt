@@ -1,0 +1,197 @@
+warning: unused import: `turbojet::metal_temperature::Row`
+ --> src/main.rs:8:5
+  |
+8 | use turbojet::metal_temperature::Row;
+  |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: `probe` (bin "probe") generated 1 warning (run `cargo fix --bin "probe" -p probe` to apply 1 suggestion)
+page defaults: pi_c 10 Tt4 1500 mdot 20 T0 250.0 p0 50000 M0 0.85 fan 1.6 gas Equilibrium
+
+P5 one shaft [Equilibrium] pi_c 10 Tt4 1500 M0 0.85: compressor K 5 U_m 321.3 tip 428.4 m/s r_tip 0.244 m rpm 16796 binding Airflow | air 4.65% path OneBlock
+  turbine turbine: n 1, blade speed at psi 2 391 m/s, mean radius 0.91 x compressor tip
+    stage 1 blade: hot spot with no air 1553 K (P 37.3), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.69  annulus 0.064 m2  hub/tip 0.81  tapered root stress 189 MPa  life 10^3.0 h
+      radius x1.5: psi 0.89  exit Mach 0.45  annulus 0.085 m2  hub/tip 0.89  tapered root stress 250 MPa  life 10^2.3 h
+      radius x2.0: psi 0.50  exit Mach 0.33  annulus 0.108 m2  hub/tip 0.92  tapered root stress 319 MPa  life 10^1.6 h
+      radius x3.0: psi 0.22  exit Mach 0.22  annulus 0.158 m2  hub/tip 0.95  tapered root stress 464 MPa  life 10^0.5 h
+      10000 h needs annulus <= 0.044 m2: NOT PASSABLE even at Mach 1
+P5 one shaft [Equilibrium] pi_c 10 Tt4 1500 M0 0.85: compressor K 5 U_m 321.3 tip 428.4 m/s r_tip 0.244 m rpm 16796 binding Airflow | air 8.42% path Split
+  turbine turbine: n 3, blade speed at psi 2 227 m/s, mean radius 0.53 x compressor tip
+    stage 1 blade: hot spot with no air 1553 K (P 37.3), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.37  annulus 0.056 m2  hub/tip 0.58  tapered root stress 165 MPa  life 10^3.4 h
+      radius x1.5: psi 0.89  exit Mach 0.24  annulus 0.081 m2  hub/tip 0.71  tapered root stress 239 MPa  life 10^2.4 h
+      radius x2.0: psi 0.50  exit Mach 0.18  annulus 0.107 m2  hub/tip 0.77  tapered root stress 314 MPa  life 10^1.7 h
+      radius x3.0: psi 0.22  exit Mach 0.12  annulus 0.159 m2  hub/tip 0.84  tapered root stress 467 MPa  life 10^0.5 h
+      10000 h needs annulus <= 0.044 m2: exit axial speed 360 m/s, Mach 0.51; at psi 2 that is a stator angle of 52 deg
+    stage 2 blade: hot spot with no air 1446 K (P 34.7), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.38  annulus 0.073 m2  hub/tip 0.48  tapered root stress 214 MPa  life 10^2.7 h
+      radius x1.5: psi 0.89  exit Mach 0.25  annulus 0.105 m2  hub/tip 0.63  tapered root stress 309 MPa  life 10^1.7 h
+      radius x2.0: psi 0.50  exit Mach 0.19  annulus 0.138 m2  hub/tip 0.72  tapered root stress 406 MPa  life 10^0.9 h
+      radius x3.0: psi 0.22  exit Mach 0.13  annulus 0.205 m2  hub/tip 0.80  tapered root stress 603 MPa  life 10^-0.4 h
+      10000 h needs annulus <= 0.044 m2: exit axial speed 615 m/s, Mach 0.94; at psi 2 that is a stator angle of 36 deg
+    stage 3 blade: hot spot with no air 1347 K (P 32.3), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.40  annulus 0.096 m2  hub/tip 0.37  tapered root stress 281 MPa  life 10^2.0 h
+      radius x1.5: psi 0.89  exit Mach 0.26  annulus 0.137 m2  hub/tip 0.55  tapered root stress 404 MPa  life 10^0.9 h
+      radius x2.0: psi 0.50  exit Mach 0.20  annulus 0.180 m2  hub/tip 0.64  tapered root stress 531 MPa  life 10^0.0 h
+      radius x3.0: psi 0.22  exit Mach 0.13  annulus 0.268 m2  hub/tip 0.75  tapered root stress 788 MPa  life 10^-1.4 h
+      10000 h needs annulus <= 0.044 m2: NOT PASSABLE even at Mach 1
+
+P7/opening [Equilibrium] pi_c 10 fan 1.6 Tt4 1500 bypass 0: air 5.82%
+  LPC K 1 U_m 278.7 tip 371.6 r_tip 0.257 rpm 13799 Airflow
+  HPC K 4 U_m 331.1 tip 441.4 r_tip 0.203 rpm 20760 Airflow
+  HP shaft work 257.5 kJ/kg
+  HP turbine: n 1, blade speed at psi 2 362 m/s, mean radius 0.82 x compressor tip
+    stage 1 blade: hot spot with no air 1553 K (P 37.3), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.62  annulus 0.059 m2  hub/tip 0.71  tapered root stress 267 MPa  life 10^2.1 h
+      radius x1.5: psi 0.89  exit Mach 0.41  annulus 0.080 m2  hub/tip 0.81  tapered root stress 360 MPa  life 10^1.3 h
+      radius x2.0: psi 0.50  exit Mach 0.31  annulus 0.103 m2  hub/tip 0.86  tapered root stress 462 MPa  life 10^0.5 h
+      radius x3.0: psi 0.22  exit Mach 0.20  annulus 0.150 m2  hub/tip 0.91  tapered root stress 676 MPa  life 10^-0.8 h
+      10000 h needs annulus <= 0.029 m2: NOT PASSABLE even at Mach 1
+  LP shaft work 45.7 kJ/kg
+  LP turbine: n 1, blade speed at psi 2 151 m/s, mean radius 0.40 x compressor tip
+    stage 2 blade: hot spot with no air 1321 K (P 31.7), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.26  annulus 0.138 m2  hub/tip -0.01  tapered root stress 275 MPa  life 10^2.0 h
+      radius x1.5: psi 0.89  exit Mach 0.17  annulus 0.204 m2  hub/tip 0.20  tapered root stress 405 MPa  life 10^0.9 h
+      radius x2.0: psi 0.50  exit Mach 0.13  annulus 0.270 m2  hub/tip 0.34  tapered root stress 537 MPa  life 10^0.0 h
+      radius x3.0: psi 0.22  exit Mach 0.09  annulus 0.403 m2  hub/tip 0.51  tapered root stress 801 MPa  life 10^-1.5 h
+      10000 h needs annulus <= 0.065 m2: exit axial speed 455 m/s, Mach 0.70; at psi 2 that is a stator angle of 33 deg
+P7/opening [Equilibrium] pi_c 10 fan 1.6 Tt4 1500 bypass 0: air 6.72%
+  LPC K 1 U_m 278.7 tip 371.6 r_tip 0.257 rpm 13799 Airflow
+  HPC K 4 U_m 331.1 tip 441.4 r_tip 0.203 rpm 20760 Airflow
+  HP shaft work 256.8 kJ/kg
+  HP turbine: n 1, blade speed at psi 2 363 m/s, mean radius 0.82 x compressor tip
+    stage 1 blade: hot spot with no air 1553 K (P 37.3), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.63  annulus 0.059 m2  hub/tip 0.71  tapered root stress 265 MPa  life 10^2.1 h
+      radius x1.5: psi 0.89  exit Mach 0.41  annulus 0.079 m2  hub/tip 0.82  tapered root stress 357 MPa  life 10^1.3 h
+      radius x2.0: psi 0.50  exit Mach 0.31  annulus 0.102 m2  hub/tip 0.86  tapered root stress 459 MPa  life 10^0.5 h
+      radius x3.0: psi 0.22  exit Mach 0.20  annulus 0.149 m2  hub/tip 0.91  tapered root stress 670 MPa  life 10^-0.8 h
+      10000 h needs annulus <= 0.029 m2: NOT PASSABLE even at Mach 1
+  LP shaft work 45.7 kJ/kg
+  LP turbine: n 2, blade speed at psi 2 107 m/s, mean radius 0.29 x compressor tip
+    stage 2 blade: hot spot with no air 1320 K (P 31.7), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.18  annulus 0.181 m2  hub/tip -0.45  tapered root stress 359 MPa  life 10^1.3 h
+      radius x1.5: psi 0.89  exit Mach 0.12  annulus 0.268 m2  hub/tip -0.27  tapered root stress 533 MPa  life 10^0.0 h
+      radius x2.0: psi 0.50  exit Mach 0.09  annulus 0.357 m2  hub/tip -0.13  tapered root stress 709 MPa  life 10^-1.0 h
+      radius x3.0: psi 0.22  exit Mach 0.06  annulus 0.534 m2  hub/tip 0.07  tapered root stress 1061 MPa  life 10^-2.6 h
+      10000 h needs annulus <= 0.065 m2: exit axial speed 405 m/s, Mach 0.61; at psi 2 that is a stator angle of 28 deg
+    stage 3 blade: hot spot with no air 1294 K (P 31.0), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.18  annulus 0.192 m2  hub/tip -0.48  tapered root stress 382 MPa  life 10^1.1 h
+      radius x1.5: psi 0.89  exit Mach 0.12  annulus 0.286 m2  hub/tip -0.30  tapered root stress 568 MPa  life 10^-0.2 h
+      radius x2.0: psi 0.50  exit Mach 0.09  annulus 0.380 m2  hub/tip -0.16  tapered root stress 755 MPa  life 10^-1.2 h
+      radius x3.0: psi 0.22  exit Mach 0.06  annulus 0.569 m2  hub/tip 0.04  tapered root stress 1130 MPa  life 10^-2.9 h
+      10000 h needs annulus <= 0.065 m2: exit axial speed 460 m/s, Mach 0.71; at psi 2 that is a stator angle of 25 deg
+
+P2 as registered, pi_c 4, turbine stages 1: path Uncooled, compressor stages 5
+  P2 turbine: n 1, blade speed at psi 2 282 m/s, mean radius 0.91 x compressor tip
+    stage 1 blade: hot spot with no air 1180 K (P 28.3), held at 1180 K, allowed 121 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.54  annulus 0.095 m2  hub/tip 0.74  tapered root stress 143 MPa  life 10^3.6 h
+      radius x1.5: psi 0.89  exit Mach 0.36  annulus 0.131 m2  hub/tip 0.83  tapered root stress 197 MPa  life 10^2.8 h
+      radius x2.0: psi 0.50  exit Mach 0.27  annulus 0.170 m2  hub/tip 0.87  tapered root stress 256 MPa  life 10^2.1 h
+      radius x3.0: psi 0.22  exit Mach 0.18  annulus 0.251 m2  hub/tip 0.92  tapered root stress 377 MPa  life 10^1.0 h
+      10000 h needs annulus <= 0.080 m2: exit axial speed 435 m/s, Mach 0.75; at psi 2 that is a stator angle of 52 deg
+P2 as registered, pi_c 4, turbine stages 3: path Uncooled, compressor stages 5
+  P2 turbine: n 3, blade speed at psi 2 163 m/s, mean radius 0.52 x compressor tip
+    stage 1 blade: hot spot with no air 1180 K (P 28.3), held at 1180 K, allowed 121 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.29  annulus 0.109 m2  hub/tip 0.32  tapered root stress 164 MPa  life 10^3.3 h
+      radius x1.5: psi 0.89  exit Mach 0.19  annulus 0.160 m2  hub/tip 0.50  tapered root stress 240 MPa  life 10^2.3 h
+      radius x2.0: psi 0.50  exit Mach 0.15  annulus 0.211 m2  hub/tip 0.60  tapered root stress 317 MPa  life 10^1.5 h
+      radius x3.0: psi 0.22  exit Mach 0.10  annulus 0.315 m2  hub/tip 0.72  tapered root stress 473 MPa  life 10^0.3 h
+      10000 h needs annulus <= 0.080 m2: exit axial speed 270 m/s, Mach 0.42; at psi 2 that is a stator angle of 50 deg
+    stage 2 blade: hot spot with no air 1125 K (P 27.0), held at 1125 K, allowed 190 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.30  annulus 0.127 m2  hub/tip 0.25  tapered root stress 191 MPa  life 10^4.0 h
+      radius x1.5: psi 0.89  exit Mach 0.20  annulus 0.186 m2  hub/tip 0.44  tapered root stress 279 MPa  life 10^2.9 h
+      radius x2.0: psi 0.50  exit Mach 0.15  annulus 0.246 m2  hub/tip 0.55  tapered root stress 369 MPa  life 10^2.1 h
+      radius x3.0: psi 0.22  exit Mach 0.10  annulus 0.366 m2  hub/tip 0.68  tapered root stress 550 MPa  life 10^0.8 h
+      10000 h needs annulus <= 0.127 m2: exit axial speed 190 m/s, Mach 0.30; at psi 2 that is a stator angle of 60 deg
+    stage 3 blade: hot spot with no air 1070 K (P 25.7), held at 1070 K, allowed 289 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.31  annulus 0.149 m2  hub/tip 0.17  tapered root stress 224 MPa  life 10^4.8 h
+      radius x1.5: psi 0.89  exit Mach 0.20  annulus 0.218 m2  hub/tip 0.37  tapered root stress 328 MPa  life 10^3.6 h
+      radius x2.0: psi 0.50  exit Mach 0.15  annulus 0.288 m2  hub/tip 0.49  tapered root stress 433 MPa  life 10^2.7 h
+      radius x3.0: psi 0.22  exit Mach 0.10  annulus 0.430 m2  hub/tip 0.63  tapered root stress 646 MPa  life 10^1.2 h
+      10000 h needs annulus <= 0.192 m2: exit axial speed 145 m/s, Mach 0.24; at psi 2 that is a stator angle of 66 deg
+P2 as registered, pi_c 5, turbine stages 1: path Uncooled, compressor stages 6
+  P2 turbine: n 1, blade speed at psi 2 309 m/s, mean radius 0.99 x compressor tip
+    stage 1 blade: hot spot with no air 1175 K (P 28.2), held at 1175 K, allowed 125 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.61  annulus 0.080 m2  hub/tip 0.81  tapered root stress 120 MPa  life 10^4.1 h
+      radius x1.5: psi 0.89  exit Mach 0.40  annulus 0.108 m2  hub/tip 0.88  tapered root stress 162 MPa  life 10^3.4 h
+      radius x2.0: psi 0.50  exit Mach 0.30  annulus 0.139 m2  hub/tip 0.91  tapered root stress 209 MPa  life 10^2.7 h
+      radius x3.0: psi 0.22  exit Mach 0.20  annulus 0.203 m2  hub/tip 0.94  tapered root stress 306 MPa  life 10^1.7 h
+      10000 h needs annulus <= 0.083 m2: exit axial speed 335 m/s, Mach 0.57; at psi 2 that is a stator angle of 62 deg
+P2 as registered, pi_c 5, turbine stages 3: path Uncooled, compressor stages 6
+  P2 turbine: n 3, blade speed at psi 2 178 m/s, mean radius 0.57 x compressor tip
+    stage 1 blade: hot spot with no air 1175 K (P 28.2), held at 1175 K, allowed 125 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.32  annulus 0.083 m2  hub/tip 0.51  tapered root stress 124 MPa  life 10^4.0 h
+      radius x1.5: psi 0.89  exit Mach 0.21  annulus 0.120 m2  hub/tip 0.65  tapered root stress 181 MPa  life 10^3.1 h
+      radius x2.0: psi 0.50  exit Mach 0.16  annulus 0.159 m2  hub/tip 0.73  tapered root stress 239 MPa  life 10^2.4 h
+      radius x3.0: psi 0.22  exit Mach 0.11  annulus 0.237 m2  hub/tip 0.81  tapered root stress 356 MPa  life 10^1.2 h
+      10000 h needs annulus <= 0.083 m2: exit axial speed 205 m/s, Mach 0.32; at psi 2 that is a stator angle of 60 deg
+    stage 2 blade: hot spot with no air 1109 K (P 26.6), held at 1109 K, allowed 215 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.33  annulus 0.100 m2  hub/tip 0.43  tapered root stress 150 MPa  life 10^5.0 h
+      radius x1.5: psi 0.89  exit Mach 0.22  annulus 0.145 m2  hub/tip 0.59  tapered root stress 219 MPa  life 10^3.9 h
+      radius x2.0: psi 0.50  exit Mach 0.17  annulus 0.192 m2  hub/tip 0.68  tapered root stress 288 MPa  life 10^3.1 h
+      radius x3.0: psi 0.22  exit Mach 0.11  annulus 0.285 m2  hub/tip 0.78  tapered root stress 429 MPa  life 10^1.9 h
+      10000 h needs annulus <= 0.143 m2: exit axial speed 140 m/s, Mach 0.22; at psi 2 that is a stator angle of 69 deg
+    stage 3 blade: hot spot with no air 1044 K (P 25.0), held at 1044 K, allowed 348 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.34  annulus 0.122 m2  hub/tip 0.35  tapered root stress 184 MPa  life 10^6.0 h
+      radius x1.5: psi 0.89  exit Mach 0.23  annulus 0.177 m2  hub/tip 0.52  tapered root stress 267 MPa  life 10^4.9 h
+      radius x2.0: psi 0.50  exit Mach 0.17  annulus 0.234 m2  hub/tip 0.62  tapered root stress 352 MPa  life 10^4.0 h
+      radius x3.0: psi 0.22  exit Mach 0.11  annulus 0.348 m2  hub/tip 0.73  tapered root stress 523 MPa  life 10^2.6 h
+      10000 h needs annulus <= 0.231 m2: exit axial speed 105 m/s, Mach 0.17; at psi 2 that is a stator angle of 74 deg
+P2 as registered, pi_c 6, turbine stages 1: path Uncooled, compressor stages 7
+  P2 turbine: n 1, blade speed at psi 2 331 m/s, mean radius 1.07 x compressor tip
+    stage 1 blade: hot spot with no air 1172 K (P 28.1), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.67  annulus 0.070 m2  hub/tip 0.85  tapered root stress 103 MPa  life 10^4.5 h
+      radius x1.5: psi 0.89  exit Mach 0.44  annulus 0.093 m2  hub/tip 0.91  tapered root stress 137 MPa  life 10^3.9 h
+      radius x2.0: psi 0.50  exit Mach 0.32  annulus 0.119 m2  hub/tip 0.94  tapered root stress 175 MPa  life 10^3.3 h
+      radius x3.0: psi 0.22  exit Mach 0.21  annulus 0.174 m2  hub/tip 0.96  tapered root stress 255 MPa  life 10^2.3 h
+      10000 h needs annulus <= 0.088 m2: exit axial speed 275 m/s, Mach 0.47; at psi 2 that is a stator angle of 67 deg
+P2 as registered, pi_c 6, turbine stages 3: path Uncooled, compressor stages 7
+  P2 turbine: n 3, blade speed at psi 2 191 m/s, mean radius 0.62 x compressor tip
+    stage 1 blade: hot spot with no air 1172 K (P 28.1), held at 1172 K, allowed 129 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.35  annulus 0.067 m2  hub/tip 0.63  tapered root stress 98 MPa  life 10^4.7 h
+      radius x1.5: psi 0.89  exit Mach 0.23  annulus 0.097 m2  hub/tip 0.75  tapered root stress 142 MPa  life 10^3.8 h
+      radius x2.0: psi 0.50  exit Mach 0.17  annulus 0.127 m2  hub/tip 0.81  tapered root stress 187 MPa  life 10^3.1 h
+      radius x3.0: psi 0.22  exit Mach 0.11  annulus 0.189 m2  hub/tip 0.87  tapered root stress 278 MPa  life 10^2.0 h
+      10000 h needs annulus <= 0.088 m2: exit axial speed 165 m/s, Mach 0.26; at psi 2 that is a stator angle of 67 deg
+    stage 2 blade: hot spot with no air 1096 K (P 26.3), held at 1096 K, allowed 238 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.36  annulus 0.083 m2  hub/tip 0.56  tapered root stress 122 MPa  life 10^5.8 h
+      radius x1.5: psi 0.89  exit Mach 0.24  annulus 0.120 m2  hub/tip 0.70  tapered root stress 176 MPa  life 10^4.8 h
+      radius x2.0: psi 0.50  exit Mach 0.18  annulus 0.158 m2  hub/tip 0.77  tapered root stress 232 MPa  life 10^4.1 h
+      radius x3.0: psi 0.22  exit Mach 0.12  annulus 0.235 m2  hub/tip 0.84  tapered root stress 345 MPa  life 10^2.9 h
+      10000 h needs annulus <= 0.162 m2: exit axial speed 110 m/s, Mach 0.18; at psi 2 that is a stator angle of 74 deg
+    stage 3 blade: hot spot with no air 1021 K (P 24.5), held at 1021 K, allowed 406 MPa at 10000 h
+      radius x1.0: psi 2.00  exit Mach 0.38  annulus 0.105 m2  hub/tip 0.48  tapered root stress 154 MPa  life 10^7.1 h
+      radius x1.5: psi 0.89  exit Mach 0.25  annulus 0.152 m2  hub/tip 0.63  tapered root stress 223 MPa  life 10^6.0 h
+      radius x2.0: psi 0.50  exit Mach 0.19  annulus 0.200 m2  hub/tip 0.71  tapered root stress 293 MPa  life 10^5.1 h
+      radius x3.0: psi 0.22  exit Mach 0.12  annulus 0.297 m2  hub/tip 0.80  tapered root stress 435 MPa  life 10^3.8 h
+      10000 h needs annulus <= 0.277 m2: exit axial speed 80 m/s, Mach 0.13; at psi 2 that is a stator angle of 78 deg
+
+Candidate rule, opening engine (two shafts, 1 + 2 turbine stages)
+  HP exit Mach 0.4 hub/tip >= 0.5: U 363 m/s (loading binds), psi 2.00, radius 0.82 x compressor tip, life  10^1.2 h (365 MPa, stator 69 deg)
+  HP exit Mach 0.4 hub/tip >= 0.7: U 416 m/s (hub/tip binds), psi 1.52, radius 0.94 x compressor tip, life  10^1.2 h (365 MPa, stator 67 deg)
+  HP exit Mach 0.5 hub/tip >= 0.5: U 363 m/s (loading binds), psi 2.00, radius 0.82 x compressor tip, life  10^1.7 h (307 MPa, stator 65 deg)
+  HP exit Mach 0.5 hub/tip >= 0.7: U 382 m/s (hub/tip binds), psi 1.81, radius 0.86 x compressor tip, life  10^1.7 h (307 MPa, stator 64 deg)
+  HP exit Mach 0.6 hub/tip >= 0.5: U 363 m/s (loading binds), psi 2.00, radius 0.82 x compressor tip, life  10^2.1 h (271 MPa, stator 61 deg)
+  HP exit Mach 0.6 hub/tip >= 0.7: U 363 m/s (loading binds), psi 2.00, radius 0.82 x compressor tip, life  10^2.1 h (271 MPa, stator 61 deg)
+  LP exit Mach 0.4 hub/tip >= 0.5: U 217 m/s (hub/tip binds), psi 0.48, radius 0.58 x compressor tip, life  10^3.3 h (174 MPa, stator 21 deg)  10^3.1 h (187 MPa, stator 21 deg)
+  LP exit Mach 0.4 hub/tip >= 0.7: U 298 m/s (hub/tip binds), psi 0.26, radius 0.80 x compressor tip, life  10^3.3 h (174 MPa, stator 16 deg)  10^3.1 h (187 MPa, stator 16 deg)
+  LP exit Mach 0.5 hub/tip >= 0.5: U 199 m/s (hub/tip binds), psi 0.57, radius 0.54 x compressor tip, life  10^3.7 h (147 MPa, stator 19 deg)  10^3.5 h (158 MPa, stator 19 deg)
+  LP exit Mach 0.5 hub/tip >= 0.7: U 273 m/s (hub/tip binds), psi 0.30, radius 0.74 x compressor tip, life  10^3.7 h (147 MPa, stator 14 deg)  10^3.5 h (158 MPa, stator 14 deg)
+  LP exit Mach 0.6 hub/tip >= 0.5: U 187 m/s (hub/tip binds), psi 0.65, radius 0.50 x compressor tip, life  10^4.0 h (130 MPa, stator 17 deg)  10^3.8 h (140 MPa, stator 17 deg)
+  LP exit Mach 0.6 hub/tip >= 0.7: U 258 m/s (hub/tip binds), psi 0.34, radius 0.69 x compressor tip, life  10^4.0 h (130 MPa, stator 13 deg)  10^3.8 h (140 MPa, stator 13 deg)
+Candidate rule, one shaft (fan ratio 1), 1 turbine stage(s)
+  one exit Mach 0.4 hub/tip >= 0.5: U 391 m/s (loading binds), psi 2.00, radius 0.91 x compressor tip, life  10^2.1 h (273 MPa, stator 71 deg)
+  one exit Mach 0.4 hub/tip >= 0.7: U 391 m/s (loading binds), psi 2.00, radius 0.91 x compressor tip, life  10^2.1 h (273 MPa, stator 71 deg)
+  one exit Mach 0.5 hub/tip >= 0.5: U 391 m/s (loading binds), psi 2.00, radius 0.91 x compressor tip, life  10^2.5 h (230 MPa, stator 67 deg)
+  one exit Mach 0.5 hub/tip >= 0.7: U 391 m/s (loading binds), psi 2.00, radius 0.91 x compressor tip, life  10^2.5 h (230 MPa, stator 67 deg)
+  one exit Mach 0.6 hub/tip >= 0.5: U 391 m/s (loading binds), psi 2.00, radius 0.91 x compressor tip, life  10^2.9 h (204 MPa, stator 63 deg)
+  one exit Mach 0.6 hub/tip >= 0.7: U 391 m/s (loading binds), psi 2.00, radius 0.91 x compressor tip, life  10^2.9 h (204 MPa, stator 63 deg)
+Candidate rule, one shaft (fan ratio 1), 3 turbine stage(s)
+  one exit Mach 0.4 hub/tip >= 0.5: U 264 m/s (hub/tip binds), psi 1.48, radius 0.62 x compressor tip, life  10^3.6 h (153 MPa, stator 54 deg)  10^2.8 h (205 MPa, stator 55 deg)  10^2.0 h (278 MPa, stator 56 deg)
+  one exit Mach 0.4 hub/tip >= 0.7: U 363 m/s (hub/tip binds), psi 0.78, radius 0.85 x compressor tip, life  10^3.6 h (153 MPa, stator 45 deg)  10^2.8 h (205 MPa, stator 46 deg)  10^2.0 h (278 MPa, stator 47 deg)
+  one exit Mach 0.5 hub/tip >= 0.5: U 242 m/s (hub/tip binds), psi 1.75, radius 0.57 x compressor tip, life  10^4.0 h (129 MPa, stator 50 deg)  10^3.3 h (173 MPa, stator 51 deg)  10^2.5 h (234 MPa, stator 52 deg)
+  one exit Mach 0.5 hub/tip >= 0.7: U 333 m/s (hub/tip binds), psi 0.93, radius 0.78 x compressor tip, life  10^4.0 h (129 MPa, stator 41 deg)  10^3.3 h (173 MPa, stator 42 deg)  10^2.5 h (234 MPa, stator 43 deg)
+  one exit Mach 0.6 hub/tip >= 0.5: U 228 m/s (hub/tip binds), psi 1.97, radius 0.53 x compressor tip, life  10^4.3 h (114 MPa, stator 47 deg)  10^3.6 h (153 MPa, stator 48 deg)  10^2.8 h (207 MPa, stator 49 deg)
+  one exit Mach 0.6 hub/tip >= 0.7: U 314 m/s (hub/tip binds), psi 1.05, radius 0.73 x compressor tip, life  10^4.3 h (114 MPa, stator 38 deg)  10^3.6 h (153 MPa, stator 39 deg)  10^2.8 h (207 MPa, stator 40 deg)
