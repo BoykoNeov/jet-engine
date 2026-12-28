@@ -522,3 +522,28 @@ held to a direct integration of its own equilibrium equation.
 **NEXT, part 2, the page (§ 6):** seconds beside `τ` on the slams; masses, `τ`, blade life on the Engine view; D3's switch (off by default) on *Fly it*; *Controls*' "from the rotor sizes".
 Two things to carry in: **O28, OPEN:** *Controls* flies rung 93's engine, whose LP turbine has no stage count, so its rotors cannot be sized yet; D48 did not settle it,
 ask the user there. And seconds must use the `P_ref` of the plant that is marching, on that run's gas, not the *Design* view's.
+
+## 11. PART 2, THE PAGE — design and predictions, frozen 2026-12-28 before any slam runs at a derived `ρ`
+
+### 11.1 The design
+
+- **A request of its own, `rotors`,** weighs an engine and replies per shaft: mass, inertia, rpm, `τ`, turbine share, each turbine row's life, and `ρ`; or a refusal in words.
+  No existing reply gains a key, and an engine that cannot be weighed still slams and is still drawn.
+- **The engine weighed is the engine that marches** (*Fly it*: its gas, its convergent nozzle, the cooled design's own throats and taps), or the *Design* view's (*Engine*). The two can
+  differ a little; each says which it is. Cooling off is weighed as cooled for free (§ 8.3). `P_ref` must be the marching plant's own number: a gate, on every slam gas.
+- **One clock.** The march's `s` counts HP time constants on two shafts, so seconds are `τ_H·s` for BOTH shafts, never `τ_L·s` for the LP. With the shafts taken as equal (the default),
+  the march gives the LP shaft `τ_H` while its rotor asks for `ρ·τ_H`: said beside the seconds.
+- **D3's switch** is the slam's own setting, off by default and written only when on. On, the two-shaft slam runs at the derived `ρ`; an engine that cannot be weighed is then refused, never run at 1.
+- **Knobs** (D2, D47): the turbine's exit axial Mach number, its least hub-to-tip ratio, the discs' safety factor, on the design, written only off their defaults. The compressor's radius law stays in the
+  model only (±3 % on `τ`, § 10).
+- **Beside every number of seconds**, § 8.5's warning: a right rotor weight does not make the model's response time right.
+
+### 11.2 Predictions — the page's opening slam (two shafts, cooling charged and re-set, 1100 → 1500 K in 0.5 τ, 3 τ to settle, thermally perfect gas), switch on against off
+
+Sources: rung 43 (the overshoot rises with `ρ`), rungs 44/45 (over 25× in `ρ` the peak temperature moved about 12 %, the lowest `φ` under 2 %). Here `ρ` moves 1.75×, about a sixth of that range in logarithm.
+
+- **W1:** the marching engine's `ρ` is in **[1.70, 1.80]** (the *Design* view's is 1.751).
+- **W2:** the lowest flow coefficient of each compressor moves by **under 1 %**, both throttle modes.
+- **W3:** fuel metered, the peak turbine-inlet temperature RISES, by **5 to 50 K**.
+- **W4:** the LP shaft's time to 90 % of its speed change, in `τ_H`, is **1.2 to 1.75×** the equal-shaft run's; the HP shaft's is longer too, by **under 1.3×**; both modes.
+- **Settled by construction, no credit:** the steady ends do not move.
