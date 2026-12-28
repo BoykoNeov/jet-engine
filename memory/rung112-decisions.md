@@ -256,6 +256,6 @@ stage knob (3) beside D6's (1). Both put to the user. P4 is settled by construct
 cell with ITS registered knobs: my first P2 probe used the page's 1.4 tip Mach, not 1.0, and flipped the verdict. (3) A source's formula may be a FIT: read its derivation before
 using it as a property of every engine.
 **Same day, ANSWERED:** D47 blade life a READING (exit axial Mach 0.35 and a hub/tip floor 0.68, both knobs, sourced); D48 rung 112's stage knob sets the turbine that is weighed. **RUNG 113 PART 1 BUILT**
-(`rust/src/rotor_inertia.rs`, anchor § 10): P2 rpm and `τ` 3 of 3, inertia 1 of 3; P5 0.441 s hit; P6 76 % MISS; P7 1.75 hit. NEXT: part 2, the page (measure the spin-up the floor's faster blades leave out first).
+(`rust/src/rotor_inertia.rs`, anchor § 10): P2 rpm and `τ` 3 of 3, inertia 1 of 3; P5 0.441 s hit; P6 76 % MISS; P7 1.75 hit. NEXT: part 2, the page.
 **Lessons:** (1) "every omission makes it lighter" must be checked against the ASSUMPTIONS too: a cooled blade's shape used solid made it heavier. (2) A wall added late (the hub/tip floor) moves
 a quantity another rung already charged for (blade speed): re-estimate the mismatch at the FINAL defaults.

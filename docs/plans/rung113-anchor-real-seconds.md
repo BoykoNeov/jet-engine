@@ -507,8 +507,8 @@ fast to the rear. Three smaller stages share the work on shorter blades and land
 
 **What the opening engine shows, as readings.** Its HP turbine's blades would last about **4 hours** at the design point (448 MPa at 1172 K), the LP's 512 and 330 hours. The rule is
 harsh (§ 8.1), but the direction is real: this engine's HP annulus times speed squared is about 1.5 times the E3's. The hub/tip floor sets the size of both its turbines, so their blades run
-faster than the speed rung 112 charged the spin-up at (§ 8.2): LP 304 m/s against 107, HP 424 against 363. **§ 8.2's 0.3 % was worked out at 199 m/s and is too low**: the missing spin-up grows with speed squared.
-To be measured before the page quotes both.
+faster than the speed rung 112 charged the spin-up at (§ 8.2): LP 304 m/s against 107, HP 424 against 363. **§ 8.2's 0.3 % was worked out at 199 m/s and is too low**: by hand, `½(U² − U₀²)` on
+each row's blade air (1.68 %, then 0.53 and 0.42 %) leaves out 0.8 % of the LP shaft's work, 0.2 % of the HP's, 0.3 % of both. Still small, still disclosed rather than re-solved.
 
 **Seconds are not the engine's response time** (§ 8.5): the opening one-shaft design has `τ` 0.44 s and answers a small fuel step in 0.435 τ, about 0.19 s, faster than real engines are measured to.
 
