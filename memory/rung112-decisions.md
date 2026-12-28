@@ -241,4 +241,5 @@ lost others, Broyden on all the moving numbers fixed them all. (3) Hunt every fo
 **Lessons:** (1) a continuation must carry ALL its unknowns: the walk restarted the cooling shares at zero, so its first trial was the uncooled
 engine running away, and I had called the resulting chart-edge refusals genuine. (2) A refusal's direction is part of it: "too slow" was
 printed for a compressor asked to go too fast (the sign of the two bracket numbers tells). (3) "Did not settle" next to a clean edge: scan close
-to the edge; speeds falling like a square root say it is the edge.
+to the edge. Speeds falling like a square root ALL the way in say it is the edge; the last steps shrinking 4x instead of 2x said the loop was merely slow
+(I first read that table as a clean fold). (4) Renaming a give-up hides it from the hunt: hunt on the raw reasons (the advisor's catch).

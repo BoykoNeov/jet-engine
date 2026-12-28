@@ -256,3 +256,21 @@ fn no_random_engine_makes_the_solver_give_up() {
     println!("{ran:?} of 300 ran");
     assert!(ran.into_inner() > 250);
 }
+
+/// Closing the lit throat, the engine runs right up to a fold: each quarter of the way in, the shaft speed's distance to its last
+/// value halves (a square root), and past it the reply says why. The loop used to run out of passes 0.3 % early here, still converging.
+#[test]
+fn a_closing_throat_runs_up_to_its_true_edge() {
+    let d = Settings { pi_c: 27.101373142334246, tt4: 2013.407857598269, tt7: 2025.5273434109517, m6: 0.08051650689291362,
+                       pi_f: 2.9167140444632498, cool_stages: 2.0, ..Settings::defaults() };
+    let s = FlySettings { design: d, gas: GasModel::Reacting, tt4: 779.8898894613505, t0: 288.15, p0: 101_325.0, m0: 0.0, ab: Some(AbMode::Lit),
+                          tt7: 2205.8622506484116, cooling: Some(Shares::Fixed), ..FlySettings::defaults() };
+    let edge = 1.58870;
+    let nu = |d: f64| num(sub(&ask(&FlySettings { a8_ratio: edge + d, ..s }), "two"), "nu_fan");
+    let v: Vec<f64> = [0.032, 0.008, 0.002, 0.0005].map(nu).to_vec();
+    let halves: Vec<f64> = v.windows(3).map(|w| (w[1] - w[2]) / (w[0] - w[1])).collect();
+    println!("{v:?} {halves:?}");
+    assert!(halves.iter().all(|h| (0.42..0.55).contains(h)), "{halves:?}");
+    let q = FlySettings { a8_ratio: edge - 0.001, ..s }.to_json().dump_compact();
+    assert!(call(&format!("{{\"op\":\"fly\",\"fly\":{q}}}")).contains("cannot get out"));
+}

@@ -56,6 +56,14 @@ const PASSES: usize = 400;
 /// The passes of one marched instant: shares, the LP turbine's efficiency and the vane's area settle together.
 const INSTANT_PASSES: usize = 120;
 const NEWTON: usize = 12;
+/// A compressor asked to turn slower than its chart goes: the search's two readings are not both negative (then: too fast).
+fn too_slow(e: &Abort) -> bool {
+    e.0.starts_with("speed-line bracket fails") && !too_fast(&e.0)
+}
+/// A compressor asked to turn faster than its chart goes: both of the search's readings are negative.
+pub(crate) fn too_fast(m: &str) -> bool {
+    m.starts_with("speed-line bracket fails") && m.rsplit(": ").next().is_some_and(|g| g.split(", ").all(|x| x.starts_with('-')))
+}
 const NOT_SETTLED: &str = "did not settle";
 /// A loop still moving after this many passes is taken to be circling its answer: its shares then go half-way.
 const CIRCLING: usize = 100;
@@ -92,6 +100,22 @@ struct Pass {
     next: State, t: Turned, cool: Vec<(f64, f64)>, fan: Option<FanChart>,
     /// Corrected flow and speed on each chart, and each pressure ratio, `[HP, LP]`.
     map: [(f64, f64); 2], pi: [f64; 2],
+}
+
+/// How far one pass moved the state: every number of it, relative.
+fn step_between(a: &State, b: &State) -> [f64; 10] {
+    let (a, b) = (numbers(a), numbers(b));
+    std::array::from_fn(|k| b[k] / a[k] - 1.0)
+}
+fn numbers(s: &State) -> [f64; 10] {
+    [s.f, s.pt4, s.s25.0, s.s25.1, s.s3.0, s.s3.1, s.nu[0], s.nu[1], s.eta_t[0], s.eta_t[1]]
+}
+fn dot(a: &[f64; 10], b: &[f64; 10]) -> f64 { a.iter().zip(b).map(|(x, y)| x * y).sum() }
+/// The state moved on by `by` times the step `mv`.
+fn moved_on(s: &State, mv: &[f64; 10], by: f64) -> State {
+    let n = numbers(s);
+    let x: [f64; 10] = std::array::from_fn(|k| n[k] * (1.0 + by * mv[k]));
+    State { f: x[0], pt4: x[1], s25: (x[2], x[3]), s3: (x[4], x[5]), nu: [x[6], x[7]], eta_t: [x[8], x[9]], ..*s }
 }
 
 /// Where a neighbouring point settled: its state and its shares.
@@ -465,6 +489,7 @@ impl FlownTwoCooling {
         let mut eps = if fixed { self.eps_d.clone() } else { eps.map_or_else(|| vec![0.0; self.eps_d.len()], <[f64]>::to_vec) };
         let mut held = fixed;
         let mut step = 0.05;
+        let mut before = [0.0; 10];
         for passes in 1..=PASSES {
             let p = self.pass(p0, tt4, face, &st, &eps, open, step, behind).map_err(|e| {
                 check_shares(&eps, tt4).err().unwrap_or(if e.0.starts_with(NO_WAY_OUT) { cannot_run(tt4) } else { e })
@@ -489,7 +514,17 @@ impl FlownTwoCooling {
                 eps = if part == 1.0 { new } else { eps.iter().zip(&new).map(|(a, b)| if *b == 0.0 { 0.0 } else { a + part * (b - a) }).collect() };
             }
             step = (3.0 * off).clamp(1e-6, 0.05);
+            let was = st;
             st = p.next;
+            // Close to an edge the passes creep to the answer in ever shorter steps of one ratio: go where they add up to.
+            let mv = step_between(&was, &st);
+            if passes > CIRCLING && held && passes % 10 == 0 {
+                let (oo, on) = (dot(&before, &before), dot(&before, &mv));
+                let ratio = on / oo;
+                let off_line: f64 = mv.iter().zip(&before).map(|(a, b)| (a - ratio * b).powi(2)).sum();
+                if ratio > 0.5 && ratio < 0.9999 && off_line < 1e-4 * dot(&mv, &mv) { st = moved_on(&st, &mv, ratio / (1.0 - ratio)) }
+            }
+            before = mv;
         }
         Err(Abort(format!("rung-112: the cooled two-shaft engine {NOT_SETTLED} at {tt4:.0} K, at the edge of running.")))
     }
@@ -537,7 +572,7 @@ impl FlownTwoCooling {
             }
         }
         // Narrowed until no balance is left: at such an edge the loop slows down as often as it stops, for the one reason.
-        let backed_up = s < lit.throat && [NO_GETTING_OUT, NOT_SETTLED, "speed-line bracket fails"].iter().any(|w| why.0.contains(w));
+        let backed_up = s < lit.throat && ([NO_GETTING_OUT, NOT_SETTLED].iter().any(|w| why.0.contains(w)) || too_slow(&why));
         Err(if backed_up { too_small(&fit.at(AbMode::Lit, s)) } else { why })
     }
 

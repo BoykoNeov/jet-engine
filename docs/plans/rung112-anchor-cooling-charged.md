@@ -1801,8 +1801,10 @@ Thermally perfect gas, the opening design, its own flight; one shaft and two; `T
 **B3's two misses** (one shaft, `Tt7` 1900 and 2000 K: 0.782 against 0.775, 0.750 against 0.740). The nozzle does choke the cooled engine
 harder: its airflow falls further than the free-cooled one's in all six cells. But I read thrust off the airflow. Thrust is the jet's push less the
 drag of the air taken in. On one shaft the two engines' push falls alike (0.728 against 0.731, 0.695 against 0.694), so losing more air sheds
-more drag. On two shafts the cooled engine's push itself falls further (0.726 against 0.740), and the prediction holds. The air re-set on the way is
-not the reason: held fixed, one shaft misses the same two cells.
+more drag. On two shafts the cooled engine's push itself falls further (0.726 against 0.740), and the prediction holds. 
+What the re-set air does decides the two-shaft half: there it RISES (6.69 → 7.07 % at `Tt7` 2000 K), where on one shaft it falls (8.38 → 8.11 %). With the
+air held fixed both engines miss the same two cells (two shafts: 0.787 against 0.785, 0.757 against 0.751). So the intake drag is the
+common reason, and the extra air taken on two shafts is what outweighs it.
 
 | the opening engine (two shafts, 1500 K, `Tt7` 2000 K) | free-cooled | charged | |
 |---|---|---|---|
@@ -1815,9 +1817,12 @@ not the reason: held fixed, one shaft misses the same two cells.
 - **Off or without an afterburner nothing moved:** 2 215 replies compared with the build before; 18 differ, all uncooled two-shaft runs that were wrong:
   16 were refused with "a non-finite entropy" (the gas reached the afterburner hotter than `Tt7`) and now run, and 2 refusals said
   a compressor must turn too SLOW where the chart asks for more than twice its design speed.
-- **The solver.** 7 500 random engines more: about nine in ten run, no panic, none "did not settle". On two shafts a throat far from the matched
+- **The solver.** Some 20 000 random engines while it was built: about nine in ten run, no panic. On two shafts a throat far from the matched
   one is reached by a walk from it that carries the state AND the shares; restarted without the shares it ran away. As a throat closes
-  the speeds fall like a square root to an edge (1.33 on one engine), and past it the reply says the gas cannot get out.
+  the speeds fall like a square root to an edge, and past it the reply says the gas cannot get out. That sentence also covers a loop that did
+  not settle there, so eight such engines were followed inward one by one. The loop was stopping up to 1 % of throat early: it still
+  converged, 3 % of the way per pass, when its 400 passes ran out. After 100 passes it now goes where its shrinking steps add up to, and the
+  square root holds to 1e-5 of the edge (two engines followed all the way).
 - **Below choke** rung 102's dry throat, the core's over `π_fh`, passes less than the core's, so a standing engine whose nozzle is unchoked leaves
   its design point unlit by about 5 % in speed, cooled or not. That is rung 102's sizing rule, left alone.
 
