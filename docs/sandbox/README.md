@@ -536,7 +536,7 @@ every other caller stays bit for bit.
 
 ## Rung 112 — the turbine's cooling air charged on *Fly it* (2026-12-24)
 
-**Knob:** *Turbine cooling air*, off by default: off (the turbine is cooled for free, as before), **re-set at every throttle**
+**Knob:** *Turbine cooling air*, as the design has it (the page opens charged; the model's own default is off): off (the turbine is cooled for free), **re-set at every throttle**
 (each row takes the air that holds its metal at its limit) or **fixed at the design's** (a hotter throttle then overheats the
 metal). The engine flown is the cooled design, sized with its air. A table shows every turbine row's air, where in the
 compressor it comes from, its metal and its limit (`sandbox_cooled_fly.rs`; anchor
@@ -563,7 +563,7 @@ with an afterburner fitted.
 
 ### …and on *Controls* (part 7, 2026-12-27)
 
-**Knobs:** *Charge the engine for its turbine's cooling air* (off by default; re-set at every moment, or fixed at the design's), the HP turbine's stage loading
+**Knobs:** *Charge the engine for its turbine's cooling air* (the page opens on *re-set at every moment*; or fixed at the design's, or off, the model's own default), the HP turbine's stage loading
 and the pre-swirl of the blades' air. The material and cooling technology are the turbine metal's knobs, which are then always shown. The
 engine is sized with its air. Your own vane and blade shares are greyed while it is charged. With re-set air the metal cap on the burner is
 switched off: the metal never passes its limit. The chart gains *Cooling air*, the table a row. Works beside every limiter, lever, load and governor;
@@ -572,7 +572,7 @@ written only off their defaults; `rust/src/charged_rig.rs`, `rust/tests/sandbox_
 
 ### …and on *Size the blades* (part 8, 2026-12-27)
 
-**Knobs:** the same switch (off by default; re-set at every throttle, or fixed at the design's), loading and pre-swirl, and the turbine metal's
+**Knobs:** the same switch (the page opens on *re-set at every throttle*; off is the model's own default; or fixed at the design's), loading and pre-swirl, and the turbine metal's
 technology, year and life. The sized blades do not move: a compressor's blades follow from its own pressure ratio and air. The lever
 chart does: re-set, the LP lever's overspeed at 900 K falls from 133.2 to 122.7 %; fixed, it stays at 134.0 %. The lever table gains *Cooling air*
 and *Turbine metal vs limit*. Settings `cooling`, `cool_loading`, `cool_pre_swirl`, `metal_tech`, `metal_year`, `metal_life`, written only off
@@ -589,11 +589,17 @@ replies byte for byte (but a hottest burner that search could not find may now b
 
 ### …and on *Design* and *Engine* (part 5, 2026-12-24)
 
-**Knobs:** a *Turbine cooling air* switch (off; the page constant `COOLING_OPENS`), the turbine's stages, their loading, and the
+**Knobs:** a *Turbine cooling air* switch (on as the page opens: the page constant `COOLING_OPENS`, one number for every view; the model's own default is off), the turbine's stages, their loading, and the
 pre-swirl of the blades' air. *Fly it* takes all four along. The card compares the design with the same one cooled for free and
 lists every row. *Engine* draws the design's own stages, both compressors on two shafts, and a stream per cooled row.
 Ops: `run` and `cutaway` with `cooling: 1`, and `cooled_fan_point` (one bypass ratio of the turbofan chart, asked for after
 the run). Anchor § 14.
+
+### The page opens with it charged (2026-12-28)
+
+Every view that can charge the cooling air opens doing so. Only the page changed: a request with no `cooling` key still means off, so native
+replies and saved runs keep their meaning. A shared link always names its switch; one without it was made when the page opened with the switch
+off, and opens so. *Try this* and Reset all return to the charged opening; `EXPERIMENTS.md` quotes its numbers. Anchor § 21.
 
 ### …and in the *Burner* view (part 11, 2026-12-28)
 

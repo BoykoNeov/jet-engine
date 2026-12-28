@@ -1303,7 +1303,7 @@ full), the *Turbine cooling air* knobs and table in `docs/sandbox/template.html`
   not wait behind it or restart it, and going back to the point stops it.
 - **Measured in a browser** (headless Chromium in this container, one run, re-set air): an equilibrium point 3.6 s; the whole
   line **47 s** with one throttle move made during it (§ 9 had estimated "the better part of a minute"); that move answered in 4 s.
-- **The switch is OFF by default, which is NOT D14 yet.** D14 (on by default) stands for the finished rung. Today the opening
+- **The switch is OFF by default, which is NOT D14 yet** (ON since: § 21)**.** D14 (on by default) stands for the finished rung. Today the opening
   design flies two shafts, which are not charged, and the Design view does not charge either, so ON would refuse the page's
   first *Fly it*. It goes on when those are built.
 - **Refused in words:** two shafts, an afterburner fitted, and the throttle slam (its march is built, § 9; its page view is not).
@@ -1437,7 +1437,7 @@ on two shafts:** its reason was the wait, and here an equilibrium point took 0.5
 `check.mjs` (1e-11 of the engine's air): relative, 1.6e-13 of the air read as 1.2e-9.
 
 **Not built then:** the cooled slam (since: § 15), an
-afterburner with cooling, the Design and Engine views, D14's switch ON. The two-shaft HP vane law with a fan stays refused.
+afterburner with cooling, the Design and Engine views, D14's switch ON (since: § 21). The two-shaft HP vane law with a fan stays refused.
 
 **Tests run.** GitHub's Windows gate on the build commit (`0bef2cd`, run 51672102819): every program passes but `sandbox_page` and
 `sandbox-browser`, which saw the page of the commit before. The page committed next is that run's own build. In the Linux container
@@ -1481,7 +1481,7 @@ uncooled one number for number. The mixed-in air closes stations 41 and 5 from t
 grid. The browser check holds every drawn row, stream, share and shaft speed to the native reply.
 
 **Not built then:** the cooled slam on the page (since: § 15), an afterburner with cooling in *Fly it* (since: § 19), D17 (the Burner's nozzle reading; its fuel and
-NOx flows are the uncooled engine's too, both said on that view), D16, D28, D40, D41, and D14's switch ON, one page constant (`COOLING_OPENS`) that waits for the user.
+NOx flows are the uncooled engine's too, both said on that view), D16, D28, D40, D41, and D14's switch ON (since: § 21), one page constant (`COOLING_OPENS`) that waits for the user.
 
 ## 15. BUILT, part 6 — the throttle slam, on two shafts and on the page (2026-12-26)
 
@@ -1567,7 +1567,7 @@ All 585 page-check replies are byte-identical. Tests: `sandbox_two_slam.rs`, `sa
 
 **Off is off:** all 558 earlier native replies, 42 slams among them, are byte-identical to the build of the commit before.
 
-**Not built then** (*Controls* since: § 16; *Size the blades*: § 17): an afterburner with cooling in *Fly it* (since: § 19), D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
+**Not built then** (*Controls* since: § 16; *Size the blades*: § 17): an afterburner with cooling in *Fly it* (since: § 19), D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON (since: § 21), the
 turbofan's slam (rung 114). Then the score of what is left of § 4, the spec, and CLAUDE.md's row.
 
 ## 16. Part 7 — the *Controls* engine charged (D16's first half, D41; 2026-12-27)
@@ -1696,7 +1696,7 @@ compressor air as hot as the metal's limit, or too little pressure left at the n
 
 **Cost, native, a lever throttle:** perfect gas 3 → 22–38 ms (every row's vanes 50 → 155–225 ms); thermally perfect 37–117 → 160–585 ms.
 
-**Not built then:** *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17 (since: § 20), and D14's switch ON.
+**Not built then:** *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17 (since: § 20), and D14's switch ON (since: § 21).
 
 ## 18. Part 9 — *Cool the turbine* charged (D28, D40; 2026-12-27)
 
@@ -1756,7 +1756,7 @@ moved by more than 1.6e-11. 14 400 random points (13 161 ran) and 450 knob forms
 **The knob form's end.** Throats cut for a heavily cooled engine have no point for a bare one far past its design; the search now stops at the hottest burner it solves at.
 Rung 93's engine is searched so too: the old search failed whenever 2400 K did not solve, so only such "no answer" replies can differ.
 
-**Not built then:** an afterburner with cooling in *Fly it* (since: § 19), D17 (since: § 20), and D14's switch ON, which waits for them (§ 16).
+**Not built then:** an afterburner with cooling in *Fly it* (since: § 19), D17 (since: § 20), and D14's switch ON (since: § 21), which waits for them (§ 16).
 
 ## 19. Part 10 — the afterburner on the cooled engine, flown (2026-12-28)
 
@@ -1826,7 +1826,7 @@ common reason, and the extra air taken on two shafts is what outweighs it.
 - **Below choke** rung 102's dry throat, the core's over `π_fh`, passes less than the core's, so a standing engine whose nozzle is unchoked leaves
   its design point unlit by about 5 % in speed, cooled or not. That is rung 102's sizing rule, left alone.
 
-**Not built then:** D17 (since: § 20), and D14's switch ON, which waits for it (§ 16). Refused as before: an afterburner beside a fan or the vane law, and on two shafts the equilibrium
+**Not built then:** D17 (since: § 20), and D14's switch ON (since: § 21), which waits for it (§ 16). Refused as before: an afterburner beside a fan or the vane law, and on two shafts the equilibrium
 gas with one.
 
 ## 20. Part 11 — the *Burner* view's nozzle reading on the cooled engine (D17; 2026-12-28)
@@ -1893,4 +1893,31 @@ Engines: the opening two-shaft design and the same on one shaft, at `Tt4` 1500 a
 - **N4 is partly the assumption, not the nozzle**: D18 lets the gas react to balance at each mixer.
 - **The fan's fault (§ 20.3):** at bypass 6 the uncooled core jet reads 683 m/s where it read the turbojet's.
 
-**Not built:** D14's switch ON (`COOLING_OPENS`), nothing left in front of it. It waits for the user.
+**Not built then:** D14's switch ON (`COOLING_OPENS`; since: § 21).
+
+---
+
+## 21. BUILT — D14: the page opens with the cooling air charged (2026-12-28)
+
+**What moved.** One number in the template (`COOLING_OPENS` = 1), now read by all six views: *Design*, *Engine* and *Burner* open on the
+charged design, *Fly it* on that design with its air re-set (D15), *Controls* and *Size the blades* on re-set air. *Cool the turbine* already
+cut its engine for its air (§ 18). **The model's own defaults stay off**: no native reply moved, and a request with no `cooling` key still means
+off (§ 3.6's Trap 2).
+
+**Shared links.** A link stores only what differs from the opening, so moving the opening would have changed what every old link means. Now a
+link always names its switch, and one without it opens with the switch off. A link to a view with its own engine (*Controls*, *Size the
+blades*, *Cool the turbine*) says nothing about the Design engine, which stays at the page's opening.
+
+**A fault found on the way, older than this rung.** A shared *Design* link set the knobs and never ran them: the boxes said pressure ratio 20, the
+numbers were the opening engine's at 10. The only link check used *Fly it*, which runs. The Design engine is now run as soon as the link has set it.
+
+**The words.** Every *Try this* entry and every number in `EXPERIMENTS.md` was read again on the charged engine. All the directions
+hold. New or changed:
+
+- *Pay for the turbine's cooling air* had become the opening, so it is turned round: *Cool the turbine for free*, on *Design* and on *Fly it*.
+- Part way back the charged engine pushes HARDER than the free-cooled one (1300 K: 11.31 against 10.73 kN), though less at the design throttle. The air a
+  cooler turbine no longer needs drives the shafts, which slow less (§ 17's finding, now in thrust).
+- Overall efficiency no longer rises all the way with flight speed: 41.7 % at Mach 2, 44.5 % at 2.2, 41.3 % at 2.5, where the air takes 23 %.
+
+**Held by** `sandbox_experiments.rs` (its settings are the page's opening, read off the template's constant; the guide's words too) and
+`browser.mjs` 17h (six views, Reset all, seven links). The older browser checks stay on the free-cooled engine, opened by an address from before the switch.

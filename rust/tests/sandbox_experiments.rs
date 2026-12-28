@@ -23,6 +23,9 @@
 //!
 //! All mismatches are collected and reported together, so one run shows every number that moved.
 
+#[path = "common/page_opening.rs"]
+mod common;
+
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -213,7 +216,7 @@ fn knob(shown: &str) -> f64 {
 }
 
 fn defaults(op: &str, key: Option<&str>) -> Json {
-    let r = ask(obj(&[("op", s(op))]));
+    let r = common::page_opening(op, ask(obj(&[("op", s(op))])));
     match key { Some(k) => r.at(k).clone(), None => r }
 }
 
@@ -221,13 +224,20 @@ fn defaults(op: &str, key: Option<&str>) -> Json {
 fn design(p: &[(&str, Json)]) -> Json {
     ask(obj(&[("op", s("run")), ("settings", merged(&defaults("defaults", None), p))]))
 }
+/// The best fan pressure ratio at a bypass ratio: with the cooling air charged the page asks for it after the run.
+fn best_fan(alpha: i64) -> f64 {
+    let r = design(&[("alpha", i(alpha))]);
+    if r.get("cooling").is_none() { return num(r.at("fan").at("best").at("pi_f")) }
+    let set = merged(&defaults("defaults", None), &[("alpha", i(alpha))]);
+    num(ask(obj(&[("op", s("cooled_fan_point")), ("settings", set), ("alpha", i(alpha))])).at("best").at("pi_f"))
+}
 /// Fly it's operating point.
 fn fly(p: &[(&str, Json)]) -> Json {
     ask(obj(&[("op", s("fly")), ("fly", merged(&defaults("fly_defaults", None), p))]))
 }
 /// The opening engine with an afterburner (lit: its nozzle opened by the rule), its turbine's cooling air charged or not.
-fn cooled_ab(mode: &str, cooling: Option<&str>) -> Json {
-    fly(&[("ab", s(mode)), ("a8_match", i((mode == "lit") as i64)), ("cooling", s(cooling.unwrap_or("off")))])
+fn cooled_ab(mode: &str, cooling: &str) -> Json {
+    fly(&[("ab", s(mode)), ("a8_match", i((mode == "lit") as i64)), ("cooling", s(cooling))])
 }
 /// Fly it's slam, from its starting throttle up to the fly throttle (as the page sends it).
 fn slam(ramp: f64, mode: &str) -> Json {
@@ -285,7 +295,7 @@ fn n(x: f64) -> Option<Model> { Some(Model::Num(x)) }
 fn experiments() -> Vec<Exp> {
     vec![
         Exp { key: "Experiments to try in the sandbox", table: None, prose: vec![], exempt: &[
-            ("2026", "the date the numbers were read"), ("11", "the date"), ("12", "the date"),
+            ("2026", "the date the numbers were read"), ("12", "the date"), ("28", "the date"),
         ] },
         Exp { key: "Design the engine", table: None, prose: vec![
             ("The opening design: pressure ratio {}, turbine inlet {} K, Mach {} at about {} km. Thrust {} kN, fuel per thrust {}.",
@@ -329,6 +339,8 @@ fn experiments() -> Vec<Exp> {
             match row { "Thrust, kN" => n(kn(&r)), "Overall efficiency, %" => n(pct(&r, "eta_overall")), _ => None }
         }), prose: vec![
             ("(The design airflow is held at {} kg/s here;", || vec![num(defaults("defaults", None).at("mdot"))]),
+            ("({} % of the compressor's air at Mach {}, {} % at Mach {})",
+             || { let air = |m: f64| num(design(&[("M0", f(m))]).at("cooling").at("total")) * 100.0; vec![air(0.85), 0.85, air(2.5), 2.5] }),
         ], exempt: &[] },
         Exp { key: "6", table: None, prose: vec![
             ("a sea-level test stand. Thrust {} kN, fuel per thrust {}. Overall and propulsive efficiency read exactly {} —",
@@ -362,7 +374,7 @@ fn experiments() -> Vec<Exp> {
              || { let (a, b) = (design(&[]), design(&[("alpha", i(6))]));
                   vec![kn(&a), kn(&b), tsfc(&a), tsfc(&b), (1.0 - tsfc(&b) / tsfc(&a)) * 100.0] }),
             ("ratio, {}; type it in and fuel per thrust falls a little more, to {}. Even there the fan jet leaves at only {} of the core jet's speed,",
-             || { let best = num(design(&[("alpha", i(6))]).at("fan").at("best").at("pi_f"));
+             || { let best = best_fan(6);
                   let r = design(&[("alpha", i(6)), ("pi_f", f(best))]);
                   vec![best, tsfc(&r), num(r.at("fan").at("V19")) / num(r.at("V9"))] }),
             ("the fan's efficiency times the turbine's is {}.",
@@ -375,8 +387,7 @@ fn experiments() -> Vec<Exp> {
              || { let r = fly(&[]);
                   assert!(r.get("two").is_some(), "Fly it: the opening design does not fly two shafts");
                   vec![num(defaults("defaults", None).at("pi_f"))] }),
-        ], exempt: &[("1", "the knob value that means one shaft"), ("9", "experiment numbers"), ("11", "experiment numbers"),
-                     ("2026", "the date the Fly it numbers were re-read"), ("12", "the date"), ("07", "the date")] },
+        ], exempt: &[("1", "the knob value that means one shaft")] },
         Exp { key: "9", table: Some(|row, col| {
             let r = fly(&[("Tt4", f(knob(col)))]);
             let two = r.at("two");
@@ -407,10 +418,10 @@ fn experiments() -> Vec<Exp> {
             ("thrust *falls* from {} kN ({} with the afterburner fitted but unlit) to {} kN. Now tick **Open the nozzle by the rule**: {} kN.",
              || vec![kn(&fly(&[])), kn(&fly(&[("ab", s("unlit"))])), kn(&fly(&[("ab", s("lit"))])),
                      kn(&fly(&[("ab", s("lit")), ("a8_match", i(1))]))]),
-            ("afterburner unlit the thrust falls from {} to {} kN, and the fuel per thrust falls too, from {} to {} mg/(N·s).",
-             || { let [u, c] = [None, Some("reset")].map(|c| cooled_ab("unlit", c)); vec![kn(&u), kn(&c), tsfc(&u), tsfc(&c)] }),
-            ("the thrust falls only from {} to {} kN, but the fuel per thrust *rises*, from {} to {}.",
-             || { let [u, c] = [None, Some("reset")].map(|c| cooled_ab("lit", c)); vec![kn(&u), kn(&c), tsfc(&u), tsfc(&c)] }),
+            ("With the afterburner unlit the thrust rises from {} to {} kN, and the fuel per thrust rises too, from {} to {} mg/(N·s).",
+             || { let [c, u] = ["reset", "off"].map(|c| cooled_ab("unlit", c)); vec![kn(&c), kn(&u), tsfc(&c), tsfc(&u)] }),
+            ("the thrust rises only from {} to {} kN, but the fuel per thrust *falls*, from {} to {}.",
+             || { let [c, u] = ["reset", "off"].map(|c| cooled_ab("lit", c)); vec![kn(&c), kn(&u), tsfc(&c), tsfc(&u)] }),
         ], exempt: &[] },
         Exp { key: "12", table: Some(|row, col| {
             let r = burner(&[("phi_p", f(knob(col)))]);
@@ -602,3 +613,19 @@ fn the_template_matcher_and_the_bar_behave() {
     assert!(agrees("+39", &Model::Num(39.9)).is_ok() && agrees("+39", &Model::Num(40.1)).is_err());
 }
 
+
+/// Experiment 9's last paragraph and experiment 5's turn, in words: part way back the engine that pays for its cooling air pushes
+/// harder and turns faster than the one cooled for free (at the design throttle it pushes less), and the overall efficiency still
+/// rises a little past Mach 2 before it falls.
+#[test]
+fn the_charged_opening_does_what_the_guides_words_say() {
+    for t in [1300.0, 1100.0, 900.0, 800.0, 700.0] {
+        let [paid, free] = ["reset", "off"].map(|c| fly(&[("Tt4", f(t)), ("cooling", s(c))]));
+        let nu = |r: &Json, k: &str| num(r.at("two").at(k));
+        assert!(kn(&paid) > kn(&free) && nu(&paid, "nu_fan") > nu(&free, "nu_fan") && nu(&paid, "nu_hp") > nu(&free, "nu_hp"), "{t} K");
+        assert!(num(paid.at("cooling").at("total")) < num(fly(&[]).at("cooling").at("total")), "{t} K: the air does not shrink");
+    }
+    assert!(kn(&fly(&[])) < kn(&fly(&[("cooling", s("off"))])));
+    let ov = |m: f64| pct(&design(&[("M0", f(m))]), "eta_overall");
+    assert!(ov(2.2) > ov(2.0) && ov(2.5) < ov(2.0));
+}

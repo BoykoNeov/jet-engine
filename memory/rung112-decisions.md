@@ -245,3 +245,6 @@ to the edge. Speeds falling like a square root ALL the way in say it is the edge
 (I first read that table as a clean fold). (4) Renaming a give-up hides it from the hunt: hunt on the raw reasons (the advisor's catch).
 **2026-12-28: PART 11 BUILT** (D17, the *Burner* view's nozzle reading and flows, anchor § 20); N2 misses at 1900 K (fuel adds moles). Every view is charged.
 NEXT: D14's switch ON (`COOLING_OPENS` = 1 in the template), the user's call. **Lesson:** before a page states a result as a rule, count it over random engines: 5 of 245 broke it.
+**2026-12-28: D14 BUILT** (the page OPENS with the cooling air charged, anchor § 21). Page only: the model's defaults stay off, a link always names its
+switch, one without it opens off. **Lessons:** (1) moving a default changes the meaning of everything stored as a difference from it. (2) Test a
+link on EVERY view: a shared *Design* link had shown the opening engine's numbers under its own knobs, and the one check used *Fly it*.

@@ -6,6 +6,9 @@
 //! (`rust/test-all.ps1`): it rebuilds the build and compares it with the committed page, checks the
 //! build against the native model on a grid, and drives the page in a headless Chrome.
 
+#[path = "common/page_opening.rs"]
+mod common;
+
 use turbojet::blade_speed::SHAPES;
 use turbojet::sandbox::{base64, call, unbase64, GasModel, MapShape, NozzleMode,
                         WASM_PLACEHOLDER};
@@ -468,10 +471,11 @@ fn reply(req: &str) -> Json { Json::parse(&call(req)) }
 
 /// A view's opening settings, as the page reads them.
 fn opening(view: &str) -> Json {
+    let page = |op: &str| common::page_opening(op, reply(&format!("{{\"op\":\"{op}\"}}")));
     match view {
-        "design" => reply(r#"{"op":"defaults"}"#),
-        "fly" => reply(r#"{"op":"fly_defaults"}"#),
-        "controls" => reply(r#"{"op":"controls_defaults"}"#).at("controls").clone(),
+        "design" => page("defaults"),
+        "fly" => page("fly_defaults"),
+        "controls" => page("controls_defaults").at("controls").clone(),
         "cooling" => reply(r#"{"op":"cooling_defaults"}"#).at("cooling").clone(),
         "burner" => reply(r#"{"op":"burner_defaults"}"#).at("burner").clone(),
         _ => panic!("no view {view:?}"),

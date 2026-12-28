@@ -114,11 +114,19 @@ try {
     writeFileSync(join(process.env.SANDBOX_SHOTS, `${name}.png`), Buffer.from(r.result.data, 'base64'));
     await s.send('Emulation.clearDeviceMetricsOverride'); await s.send('Emulation.setEmulatedMedia', { features: [] });
   };
-  await s.send('Page.navigate', { url: pathToFileURL(page).href });
+  // The page OPENS with the turbine's cooling air charged (rung 112, D14); check 17h reads that opening on the bare address.
+  // Every check before it is about the engine cooled for free, which is what the model's own defaults mean. So the page is
+  // opened by an address from BEFORE the switch (no `cooling` key: it must open with the switch off), and its three openings,
+  // which Reset all and the views' first runs read, are set to free cooling as well.
+  const freeCooling = `(() => { DEFAULTS.cooling = 0; B_DEFAULTS.cooling = C_DEFAULTS.cooling = 'off'; B.cooling = C.cooling = 'off'; })()`;
+  await s.send('Page.navigate', { url: pathToFileURL(page).href + '#' + encodeURIComponent('{"view":"design"}') });
   const native = JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/)[0].split('\t')[1]);
 
   // 1. The page loads from a double-click (file://) and starts the model off the page's thread.
-  const started = await waitFor("window.sandbox && window.sandbox.state !== 'loading'");
+  const started = await waitFor("window.sandbox && window.sandbox.state !== 'loading' && window.sandbox.state !== 'running' && saveAddress.ready");
+  const openedFree = await ev(`[S.cooling, !!window.sandbox.last.cooling, DEFAULTS.cooling]`);
+  check('an_address_from_before_the_switch_opens_with_it_off', JSON.stringify(openedFree) === '[0,false,1]', JSON.stringify(openedFree));
+  await ev(freeCooling);
   const mode = started ? await ev('window.sandbox.mode') : null;
   check('page_starts_the_model_in_a_worker', started && mode === 'worker', `state/mode: ${started}/${mode}`);
 
@@ -1184,7 +1192,9 @@ try {
   // 17c. "TRY THIS" (roadmap A1). On each view with a menu, one experiment chosen THROUGH the menu: it pins the
   // view's opening run, applies the experiment, and the result moves the way its words promise; then "Back to the
   // opening settings" brings the opening run back exactly and clears the pin and the note. Size the blades has none.
-  const tryIdx = await ev(`Object.fromEntries(window.sandbox.experiments.map((e, i) => [e.title, i]))`);
+  // The menu's words are about the page as it opens: with the cooling air charged.
+  await ev(`(() => { DEFAULTS.cooling = 1; C_DEFAULTS.cooling = 'reset'; })()`);
+  const tryIdx = await ev(`Object.fromEntries(window.sandbox.experiments.map((e, i) => [(e.view === 'fly' && e.patch.cooling ? 'fly: ' : '') + e.title, i]))`);
   const choose = async (v, ms = 300000) => {
     await ev(`(() => { window.sandbox.tryState = null; const s = document.getElementById('try'); s.value = '${v}';
       s.dispatchEvent(new Event('change')); return null; })()`);
@@ -1199,8 +1209,14 @@ try {
     ['design', 'A hotter turbine: 1900 K',
      'p.design.thrust < l.thrust && l.settings.Tt4 === 1900 && /^\\+/.test(document.getElementById("d-thrust").textContent)',
      'window.sandbox.pins().design', 'window.sandbox.last'],
+    // Rung 112 (D14): the opening engines pay for their cooling air; cooled for free they push harder and burn more per newton.
+    ['design', 'Cool the turbine for free', 'p.design.cooling && !l.cooling && l.thrust > p.design.thrust && l.tsfc > p.design.tsfc',
+     'window.sandbox.pins().design', 'window.sandbox.last'],
+    ['fly', 'fly: Cool the turbine for free', 'p.design.cooling && !l.cooling && l.thrust > p.design.thrust && l.tsfc > p.design.tsfc',
+     'window.sandbox.pins().design', 'window.sandbox.last'],
+    // Its speeds are 1 at the design point to the charged engine's own bar, 1e-5 (tests/sandbox_cooled_fly.rs).
     // Rung 111: the opening engine flies two shafts — both slow, both compressors' margins shrink.
-    ['fly', 'Throttle back to 900 K', `(() => { const a = p.design.two, b = l.two; return Math.abs(a.nu_hp - 1) < 1e-6
+    ['fly', 'Throttle back to 900 K', `(() => { const a = p.design.two, b = l.two; return Math.abs(a.nu_hp - 1) < 1e-5
        && b.nu_fan < a.nu_fan && b.nu_hp < a.nu_hp && b.stall_fan.sm_n < a.stall_fan.sm_n && b.stall_hp.sm_n < a.stall_hp.sm_n
        && l.fly.Tt4 === 900; })()`,
      'window.sandbox.pins().design', 'window.sandbox.last'],
@@ -1239,6 +1255,7 @@ try {
   check('size_the_blades_has_no_menu', await ev(`document.getElementById('try-row').hidden`));
   if (process.env.SANDBOX_SHOTS) await shot('try-blades-phone', 390);
   await ev(`window.sandbox.design()`);
+  await ev(freeCooling); await ev(`window.sandbox.set({cooling: 0})`, 30000);
 
   // 17d. SAVE AND SHARE A SETUP (roadmap A7). Three knobs on three levels -- the Design engine, Fly it's throttle,
   // the slam's ramp -- then "Copy link": the page reopened at that address shows the same view, the same knobs and
@@ -1266,6 +1283,7 @@ try {
   check('the_shared_address_reopens_the_same_setup', reopened && got === want && reshown[0] === '1300' && reshown[1] === link[0],
         JSON.stringify([reopened, got === want, reshown]));
   if (process.env.SANDBOX_SHOTS) await shot('shared-fly');
+  await ev(freeCooling);
   await ev(`window.sandbox.design()`);
 
   // 17e. AN EMPTIED NUMBER BOX (roadmap A7) shows the value in use again once the cursor leaves it, and starts no
@@ -1578,6 +1596,68 @@ try {
   const line2 = await waitFor(`/K runs/.test(${prog})`, 90000);
   check('the_cooled_two_shaft_line_draws_itself_on_the_equilibrium_gas', line2 && await ev(`document.getElementById('fly-cool-line-row').hidden`), await ev(prog));
   await ev(`window.sandbox.design()`);
+
+  // 17h. RUNG 112 (D14): THE PAGE OPENS CHARGED. On the bare address every view that can charge the cooling air opens doing
+  // so, on the native run; Reset all brings that back; a link names its switch, and one that does not opens with it off.
+  const goTo = async (hash, ready, ms = 120000) => {
+    await s.send('Page.navigate', { url: 'about:blank' }); await sleep(200);
+    const t = Date.now();
+    await s.send('Page.navigate', { url: pathToFileURL(page).href + (hash ? '#' + encodeURIComponent(hash) : '') });
+    const ok = await waitFor(`window.sandbox && window.sandbox.view && saveAddress.ready && window.sandbox.last && (${ready})`, ms);
+    return ok ? Date.now() - t : 0;
+  };
+  const natAll = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(l => l.startsWith('{')).map(l => l.split('\t'));
+  // The native reply to the page's own opening request: every key the native one names has the page's value, its cooling switch
+  // included (what it leaves out is the model's default, as on the page's opening).
+  const natLike = (op, key, want) => { const l = natAll.find(([q]) => { if (!q.startsWith(`{"op":"${op}"`)) return false;
+    const r = JSON.parse(q)[key]; return !!r && r.cooling === want.cooling && !close(want, r); }); return l ? JSON.parse(l[1]) : null; };
+  const times = {};
+  times.design = await goTo('', `window.sandbox.state === 'ran'`);
+  const oD = await ev('window.sandbox.last'), oHash = await ev('location.hash');
+  check('the_page_opens_with_the_cooling_air_charged_and_a_plain_address', times.design > 0 && !close(oD, natRun({ cooling: 1 })) && oHash === ''
+        && await ev(`document.getElementById('cooling-on').checked`), JSON.stringify([close(oD, natRun({ cooling: 1 })), oHash]));
+  await ev(`window.sandbox.set({cooling: 0, pi_c: 12})`, 30000); await ev(`document.getElementById('reset').click()`);
+  await waitFor(`window.sandbox.state === 'ran' && window.sandbox.last.settings.pi_c === 10`);
+  check('reset_brings_back_the_charged_opening', JSON.stringify(await ev('window.sandbox.last')) === JSON.stringify(oD), 'differs');
+  const enter = async (v, ready) => { const t = Date.now(); await ev(`document.getElementById('mode-${v}').click()`);
+    const ok = await waitFor(`window.sandbox.view() === '${v}' && (${ready})`, 120000); times[v] = ok ? Date.now() - t : 0; return ok; };
+  const oE = await enter('engine', `window.sandbox.cut || window.sandbox.last`) && await ev(`S.cooling`);
+  await enter('burner', `window.sandbox.bnLast`);
+  const oB = await waitFor(`window.sandbox.bnLast && window.sandbox.bnLast.air`, 60000) && await ev('window.sandbox.bnLast.air');
+  const oBn = natLike('burner_air', 'settings', await ev('S'));
+  await ev(`window.sandbox.design()`);
+  const oF = await enter('fly', `window.sandbox.state === 'ran' && window.sandbox.last.two && window.sandbox.slamState === 'done'`)
+    && await ev(`[F.cooling, window.sandbox.last.two.nu_fan, window.sandbox.last.cooling.total, !!window.sandbox.slamRuns().fuel.cooling, window.sandbox.last.cooling.design_total]`);
+  const oFl = await ev('window.sandbox.last');
+  const oFn = natLike('fly', 'fly', await ev('F'));
+  const oS = await enter('blades', `window.sandbox.state === 'ran' && window.sandbox.last.lp && window.sandbox.lever === 9`) && await ev('window.sandbox.last');
+  const oSn = natLike('blade_size', 'blades', await ev('B'));
+  const oC = await enter('controls', `window.sandbox.ctlState === 'done' && window.sandbox.last.controls`) && await ev('window.sandbox.last');
+  check('every_view_opens_charged', oE === 1 && !!oB && !!oBn && !close(oB, oBn.air ?? oBn)
+        && oF && oF[0] === 'reset' && Math.abs(oF[1] - 1) < 1e-5 && Math.abs(oF[2] - oF[4]) < 1e-5 && oF[3] && !!oFn && !close(oFl, oFn)
+        && !!oSn && !close(oS, oSn) && !close(oC, ctlCooled.reply),
+        JSON.stringify([oE, oB, oBn && close(oB, oBn.air ?? oBn), oF, oFn ? close(oFl, oFn) : 'no native fly', oSn && close(oS, oSn), close(oC, ctlCooled.reply)]));
+  console.log('  openings, ms: ' + JSON.stringify(times));
+  // Links. An old one names no switch: off, and the numbers are that setup's (a Design link used to show the opening's).
+  const says = [];
+  for (const [v, body, ready, read] of [
+    ['design', { design: { pi_c: 20 } }, `window.sandbox.state === 'ran'`, `[window.sandbox.last.settings.pi_c === 20, !window.sandbox.last.cooling, S.cooling === 0]`],
+    ['engine', { design: { pi_c: 20 } }, `window.sandbox.view() === 'engine'`, `[S.pi_c === 20, S.cooling === 0]`],
+    ['burner', { burner: { phi_p: 1.5 } }, `window.sandbox.bnLast && window.sandbox.bnLast.burner.phi_p === 1.5`, `[!window.sandbox.bnLast.air, S.cooling === 0]`],
+    ['fly', { fly: { Tt4: 1300 } }, `window.sandbox.last.fly && window.sandbox.last.fly.Tt4 === 1300`, `[!window.sandbox.last.cooling, F.cooling === 'off', F.design.cooling === 0]`],
+    ['blades', { blades: { Tt4: 1450 } }, `window.sandbox.last.lp && window.sandbox.last.blades.Tt4 === 1450`, `[!window.sandbox.last.cooling, B.cooling === 'off', S.cooling === 1]`],
+    ['controls', { controls: { ramp: 1 } }, `window.sandbox.ctlState === 'done' && window.sandbox.last.controls.ramp === 1`, `[!window.sandbox.last.cooling, C.cooling === 'off', S.cooling === 1]`],
+  ]) {
+    const ok = await goTo(JSON.stringify({ view: v, ...body }), `window.sandbox.view() === '${v}' && ${ready}`);
+    const got = ok && await ev(read), hash = ok && await ev(`(async () => { document.getElementById('copy-link').click(); await new Promise(r => setTimeout(r, 300)); return decodeURIComponent(location.hash.slice(1)); })()`);
+    const key = ['blades', 'controls'].includes(v) ? v : 'design', named = hash && (JSON.parse(hash)[key] || {}).cooling;
+    if (!ok || !got.every(x => x) || !(named === 0 || named === 'off')) says.push([v, ok, got, hash]);
+  }
+  check('an_old_link_opens_cooled_for_free_in_every_view', says.length === 0, JSON.stringify(says));
+  // A link made now to a view with its own engine leaves the Design engine at its opening: charged.
+  const kept = await goTo('{"view":"controls","controls":{"ramp":1,"cooling":"reset"}}', `window.sandbox.view() === 'controls' && window.sandbox.ctlState === 'done' && window.sandbox.last.controls.ramp === 1`);
+  const keptC = await ev(`[!!window.sandbox.last.cooling, S.cooling]`); await ev(`window.sandbox.design()`);
+  check('a_new_controls_link_leaves_the_design_charged', kept && JSON.stringify(keptC) === '[true,1]', JSON.stringify(keptC));
 
   // 18. Nothing threw on the page along the way.
   const thrown = s.events.filter(e => e.method === 'Runtime.exceptionThrown').map(e => e.params.exceptionDetails?.exception?.description || e.params.exceptionDetails?.text);
