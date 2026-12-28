@@ -1757,3 +1757,38 @@ moved by more than 1.6e-11. 14 400 random points (13 161 ran) and 450 knob forms
 Rung 93's engine is searched so too: the old search failed whenever 2400 K did not solve, so only such "no answer" replies can differ.
 
 **Not built:** an afterburner with cooling in *Fly it*, D17, and D14's switch ON, which waits for them (§ 16).
+
+## 19. Part 10 — the afterburner on the cooled engine, flown (2026-12-28)
+
+### 19.1 The equations — written before the code
+
+§ 3.5 (g)'s line, made exact. Only what stands BEHIND the turbine changes: the closure, vane 1, the rows, the taps and the shafts are §§ 9 and 13's.
+Per kg of compressor face air, `f5 = f·(1 − Σε)` all the main fuel, `f7` both fuels:
+
+```text
+duct      Mach 6 from  ṁ(1 + f5)√Tt5 / (A6·pt5)                  every cooling stream has joined: the duct passes the whole gas
+burner    (1+f5)·h(Tt5,f5) + η_AB·(f7 − f5)·h_PR = (1+f7)·h(Tt7,f7)       rung 102's, on the DILUTED gas: more oxygen, more fuel
+nozzle    ṁ(1 + f7) = A8·ρ9·V9 behind pt7 = π_fh·π_R·pt5         one relation, choked or not (§ 13's), with station 7 in 5's place
+```
+
+- **Hardware from the COOLED design (D38):** `A6` from its station 5 at the `M6` knob, the dry throat its own `A8` over `π_fh`.
+- **The arriving mixture** is the last mixer's, not the burner's (§ 14's rule).
+- **The search.** The residual "passes less arrives" still falls as the turbine works harder: `pt7` falls, and a colder station 5 needs more
+  fuel. A trial the duct or the oxygen refuses lies past the root (too much work), a gas already hotter than `Tt7` before it. The answer must
+  close the residual, or the refusal is the answer.
+- **Matched:** the dry point, continued from its own station 5; the area is an output. Nothing in the core can move.
+- **Reduce, by dispatch:** a state where no row takes air is rung 102's flown engine on these throats (Part B on one shaft, Part C's on two).
+
+**Refused, as before:** the slam, a fan, the vane law, and on two shafts the equilibrium gas and an unlit throat off its dry size.
+
+### 19.2 Predictions — written before any run
+
+Thermally perfect gas, the opening design, its own flight; one shaft and two; `Tt7` 1700, 1900 and 2000 K unless said.
+
+| # | claim | cells |
+|---|---|---|
+| B1 | Matched, re-set air: fuel per thrust is ABOVE the free-cooled engine's (P6's sign, flown), throttle 1500, 1600, 1700 K at `Tt7` 2000 K | 6 |
+| B2 | The cooled gas leaves the turbine colder, so lighting it needs a WIDER nozzle than the free-cooled engine's: matched throat ratio larger, throttle 1500 and 1700 K | 12 |
+| B3 | So a nozzle HELD at its dry size hurts more: lit over unlit thrust is LOWER than the free-cooled engine's, throttle 1500 K | 6 |
+| B4 | Held and lit, re-set air MOVES BACK along the turbine: vane 1 takes less (the shafts slow, so the coolant is cooler), the last row that takes air takes more (the front turned the gas by less work, so it arrives hotter), throttle 1500 K | 12 |
+| B5 | With the air fixed at the design's the same shows in the metal: held and lit, vane 1 runs cooler than unlit and the last vane hotter, throttle 1500 K | 12 |
