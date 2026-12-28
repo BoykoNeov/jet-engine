@@ -142,7 +142,7 @@ ratio). The two things rung 40 studied are both irrelevant to stall. What matter
 throttle move.
 
 **On the page.** *Controls*, the move's duration. *Try this → Slam faster: 0.1 τ* and *A gentle move: 2 τ*; in
-`docs/sandbox/EXPERIMENTS.md` (experiment 14) the peak turbine temperature runs 1943 / 1695 / 1477 K for a move of
+`docs/sandbox/EXPERIMENTS.md` (experiment 14) the peak turbine temperature runs 1895 / 1678 / 1474 K for a move of
 0.1 / 0.5 / 2 τ.
 
 ---

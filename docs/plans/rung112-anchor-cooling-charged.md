@@ -1,16 +1,16 @@
 # Rung 112 anchor — THE COOLING AIR CHARGED (the page pays for its turbine cooling)
 
-**Status: PARTS 1 AND 2 BUILT. Part 1, 2026-12-23: the one-shaft design point (`rust/src/charged_cooling.rs`), P1, P2,
-P3, P6 and P10 scored: § 8. Part 2, 2026-12-24: the one-shaft *Fly it* and slam (`rust/src/flown_cooling.rs`), P4 and P8
-scored, BOTH MISSED IN PART: § 9. On the page's *Fly it*, one shaft, OFF by default so far: § 10. Part 3, 2026-12-24: the
-two-shaft design point (`rust/src/charged_two_shaft.rs`), P7 scored 18 of 18: § 11. Part 4, 2026-12-24: that engine and the
-turbofan in *Fly it* (`rust/src/flown_two_cooling.rs`), steady points only, on the page: § 13. Part 5, 2026-12-24: the page's
-*Design* and *Engine* views (`rust/src/sandbox_cooled_design.rs`, `sandbox_cutaway.rs`): § 14. Part 6, 2026-12-26: the throttle
-slam, two shafts in the model and both engines on the page (`rust/src/sandbox_cooled_slam.rs`): § 15.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
+**Status: DONE, 2026-12-28. The rung's formal record is `docs/rung112-spec.md`; this file keeps the decisions, the
+derivation, the frozen bars and the build record.** One shaft: the design point (§ 8), flown and in a slam (§ 9), on the page (§ 10).
+Two shafts and the turbofan: the design point (§ 11), *Fly it* (§ 13). *Design* and *Engine* (§ 14), the throttle slam (§ 15),
+*Controls* (§ 16), *Size the blades* (§ 17), *Cool the turbine* (§ 18), the afterburner in *Fly it* (§ 19), the *Burner* view (§ 20),
+the page opening charged (§ 21). Every "Not built then" list below is of its own date; what is still missing is in the spec's concessions.
+
+**How it was planned.** **PREDICTIONS WRITTEN, 2026-12-08 — split out of the real-seconds anchor by D19 (2026-12-07).** The user's
 decisions (D7–D41), the derivations (§ 3) and the predictions with their frozen bars (§ 4) are here; no rung-112 code
 existed then. O22 and O23 are settled as D43 (the share tolerance) and D42 (a two-shaft design cools its LP turbine too).
 **D42 DERIVED in § 3.3 (2026-12-08); P7 re-estimated on the split turbine and its bars FROZEN after O24 (D45, HP
-stages only) and O25 (D44, the LP law kept) were settled. Next: code.**
+stages only) and O25 (D44, the LP law kept) were settled.**
 
 **Origin.** Rung 113 (real seconds, `docs/plans/rung113-anchor-real-seconds.md`) sizes the turbine blades for creep
 at a metal temperature. Its D7 cools the blade to Gauntner's 1985 limit with rungs 91/93's cooling air and CHARGES

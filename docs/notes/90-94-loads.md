@@ -45,7 +45,7 @@ stall; the relief comes from the extra air through its face, and that wins. The 
 
 **On the page.** *Controls → Aircraft takes a share / a fixed amount*. *Try this → Air for the cabin*. In the
 page's slam (`docs/sandbox/EXPERIMENTS.md`, experiment 17) 5 % of the HP compressor's air costs the most thrust of
-all the loads: 537 against 615 with none. That air had already been compressed at full cost.
+all the loads: 531 against 608 with none. That air had already been compressed at full cost.
 
 ---
 
@@ -76,7 +76,11 @@ valve bleeds **2–12×** (vane) and **3–29×** (blade) what it bleeds for the
 pass the same gas. Cooling air between them moves it.
 
 **On the page.** *Controls → Turbine cooling, vane air / blade air*. On its own, at a fixed burner temperature,
-cooling can only look like a cost. Rung 93 shows what it buys.
+cooling can only look like a cost. Rung 93 shows what it buys. The page opens with the engine charged for its cooling air,
+which sets these two knobs for you; switch the charge off to set your own.
+
+**Later.** Rung 112 found that most of the stall bill comes from adding the air to an engine built without it. An engine
+whose throats are cut for its cooling air keeps the uncooled engine's distance from stall, and loses far less thrust.
 
 ---
 
@@ -104,8 +108,8 @@ kept. So a generator is the half of a bleed that never leaves.
 survive a fast slam.
 
 **On the page.** *Controls → On the HP shaft / On the LP shaft*, as a fixed power or a share. *Try this → A
-generator on the HP shaft*. In experiment 17 the same generator costs the same thrust on either shaft (591 against
-615).
+generator on the HP shaft*. In experiment 17 the same generator costs almost the same thrust on either shaft (585 and
+586, against 608 with none).
 
 ---
 
@@ -135,9 +139,12 @@ the material's year and the part's design life.
   per newton-second (film, 1300 → 2200 K).
 
 **On the page.** The *Cool the turbine* view; and *Controls → Read the turbine metal*, which reads the metal along
-a slam. In experiment 19, with the page's opening cooling air, the hottest burner the metal allows is 1422 K
-(convection), 1512 K (coated), 1638 K (film), 1709 K (transpiration); with no cooling air, 991 K. *Try this* on
+a slam. In experiment 19, with the page's opening cooling air, the hottest burner the metal allows is 1400 K
+(convection), 1488 K (coated), 1614 K (film), 1687 K (transpiration); with no cooling air, 996 K. *Try this* on
 that view switches technology and air.
+
+**Later.** The page's engine there is now cut for its cooling air (rung 112). The crossings above belong to this rung's
+engine, cut without it. One cut for its air starts level with a fresh design at 1500 K instead.
 
 ---
 

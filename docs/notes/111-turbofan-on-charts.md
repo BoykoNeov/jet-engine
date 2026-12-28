@@ -34,4 +34,4 @@ Each compressor also gets its own stall line, which you set.
 flies on two shafts: two shaft-speed tiles, two stall-margin tiles, and a map for each compressor. Set the fan pressure
 ratio to 1 on the Design view to fly the one-shaft engine. With no bypass air the throttle slam and the afterburner run on
 two shafts too (both shafts get the same response time); a turbofan's slam comes with rung 114. *Try this → Throttle back
-to 900 K* (experiment 9 in `docs/sandbox/EXPERIMENTS.md`).
+to 900 K* (experiment 9 in `docs/sandbox/EXPERIMENTS.md`). Since rung 112 it flies charged for its turbine's cooling air.

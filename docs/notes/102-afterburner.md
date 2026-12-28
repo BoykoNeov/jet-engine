@@ -29,8 +29,11 @@ textbook **square-root rule** opens the throat by the square root of the tempera
   digits.
 
 **On the page.** *Design → Light an afterburner behind the turbine*. *Try this → Light the afterburner*. In
-`docs/sandbox/EXPERIMENTS.md` (experiment 8) thrust rises 39 % and fuel per thrust 46 %, and the throat opens to
-1.33 times its unlit size.
+`docs/sandbox/EXPERIMENTS.md` (experiment 8) thrust rises 44 % and fuel per thrust 52 %, and the throat opens to
+1.37 times its unlit size.
+
+**Later.** Since rung 112 the page's engine pays for its turbine's cooling air. That air saves fuel per thrust with the
+afterburner out and costs it with the afterburner lit, which heats the cooler gas back up.
 
 ## Part B — Flown, behind a nozzle that does not open
 
@@ -45,8 +48,8 @@ rule's size. At the rule's size the core runs exactly where it runs unlit, and t
 more than the plain square-root rule's 1.16–1.32.
 
 **On the page.** *Fly it → Afterburner*: *Lit*, then *Open the nozzle by the rule*. *Try this → Afterburner lit,
-nozzle held at its dry size* and *…nozzle opened by the rule* (experiment 11: 14.92 kN unlit, 11.13 kN lit behind
-the held throat, 20.71 kN opened). Since rung 111 the opening design flies on two shafts, so both shafts slow
+nozzle held at its dry size* and *…nozzle opened by the rule* (experiment 11: 14.24 kN with no afterburner, 10.56 kN lit behind
+the held throat, 20.48 kN opened). Since rung 111 the opening design flies on two shafts, so both shafts slow
 behind the held throat.
 
 ## Part C — Lit during a slam

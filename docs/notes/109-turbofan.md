@@ -33,3 +33,6 @@ drawing board (its design point), not flown.
 tiles show the best fan pressure ratio for your settings and how fast the fan jet leaves beside the core jet; a chart
 plots fuel per thrust against bypass ratio, at your fan pressure ratio and at each one's best; stations 13 and 19
 join the table and the T–s diagram.
+
+**Later.** Rung 112 charges the fan's engine for its turbine's cooling air too. At a cool burner a high-bypass turbofan then
+burns more fuel per thrust, not less.

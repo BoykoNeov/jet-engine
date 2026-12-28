@@ -33,6 +33,7 @@ Moved out of `MEMORY.md` on 2026-11-10, when the index reached 19.6 KB. Append n
 - [109](rung109-turbofan.md) a new lib.rs module stales the committed sandbox page; an optimiser must bisect its feasibility wall; check the wall before a table inversion
 - [110](rung110-flown-turbofan.md) a silenced panic hook is process-wide (hid a failure); long probes print as they go; a 0-cell prediction is VACUOUS, asserted, never re-thresholded
 - [111](rung111-fan-charts.md) a spec's refusal needs its own gate; a default change hides claims in page prose; check a checker's misses on HEAD
+- [112](rung112-cooling-charged.md) a moved page default stales the plain notes; never carry a design-point slope to a flown claim
 
 ## The user's decisions, per rung
 - [93/94](rung93-94-decisions.md) user 2026-10-16: two rungs, both framings, hold thrust or HP speed

@@ -248,3 +248,4 @@ NEXT: D14's switch ON (`COOLING_OPENS` = 1 in the template), the user's call. **
 **2026-12-28: D14 BUILT** (the page OPENS with the cooling air charged, anchor § 21). Page only: the model's defaults stay off, a link always names its
 switch, one without it opens off. **Lessons:** (1) moving a default changes the meaning of everything stored as a difference from it. (2) Test a
 link on EVERY view: a shared *Design* link had shown the opening engine's numbers under its own knobs, and the one check used *Fly it*.
+**2026-12-28: CLOSED OUT** (spec, CLAUDE.md row, plain note, charts page): [[rung112-cooling-charged]]. NEXT: rung 113.

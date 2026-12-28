@@ -447,7 +447,7 @@ the core.
   no maps, on the two-shaft engine — model and a CLI panel, no page change). **On charts, on the page: DONE — rung 111,
   2026-12-07** (`docs/rung111-spec.md`; the fan and HP-compressor charts with a stall line each, *Fly it* switched to
   this engine for every design (two shafts at bypass 0, with the slam and the afterburner), the edge of running named).
-  Open: rung 114 (the throttle slam on a turbofan; renumbered twice on 2026-12-07 — rung 112 is the turbine cooling air charged, rung 113 is B2), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
+  Open: rung 114 (the throttle slam on a turbofan; renumbered twice on 2026-12-07 — rung 112, done, is the turbine cooling air charged; rung 113 is B2), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
   later step draws its own change there too.
 
 ### B2. Real seconds
@@ -458,8 +458,8 @@ second time axis in seconds beside τ. It ships as knobs: material density is al
 "disc thickness" factor. Published spool-up times for small turbojets give the check (a few seconds
 from idle to full thrust).
 
-- **Status: rung 113, IN PROGRESS (2026-12-07; split from rung 112 by the user's D19 — rung 112 is now the turbine
-  cooling air charged on every page view, anchor `docs/plans/rung112-anchor-cooling-charged.md`)** — anchor
+- **Status: rung 113, NEXT; anchor written, no code (2026-12-07; split by the user's D19 from rung 112, the turbine
+  cooling air charged on every page view, which is DONE since 2026-12-28: `docs/rung112-spec.md`)** — anchor
   `docs/plans/rung113-anchor-real-seconds.md`. The user's
   scope REPLACES the sketch above: the turbine is sized for the first time (hot-strength wall, stage count from
   loading); discs are sized from the pull of their blades (material strength + a safety factor), NOT a tuned

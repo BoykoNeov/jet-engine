@@ -65,7 +65,7 @@ share a cause but arrive **in sequence**, and a temperature limiter acts on the 
 
 **On the page.** *Controls → Turbine temperature limiter*, with its *Redline* slider. *Try this → Switch on the
 temperature limiter*. In the page's own slam (`docs/sandbox/EXPERIMENTS.md`, experiment 15) it takes the peak
-from 1695 K to 1480 K and costs response time: 90 % of the thrust change in 1.28 τ instead of 1.08 τ.
+from 1678 K to 1480 K and costs response time: 95 % of the thrust change in 1.58 τ instead of 1.42 τ.
 
 ---
 
@@ -80,7 +80,7 @@ low-pressure moment. It cannot: a delay only postpones. At moderate slams the lo
 gets exactly nothing, and at fast slams the delay wears away the help rung 46 found there.
 
 **The cost.** The temperature now overshoots the redline while the cut catches up: in the spec's case by about
-**55 to 191 K**, more as the delay grows. The page shows the same: a delay of 0.2 τ lets the peak reach 1618 K
+**55 to 191 K**, more as the delay grows. The page shows the same: a delay of 0.2 τ lets the peak reach 1612 K
 against the instant limiter's 1480 K (experiment 15). A slow limiter lets most of the overshoot through *and*
 still costs response time.
 
@@ -133,7 +133,7 @@ peak temperature and 1.2 % more fuel than the schedule as written. Rung 48's fin
 cuts in, are untouched.
 
 **On the page.** *Controls → Acceleration schedule*, with *Allowed above the steady line*. In experiment 15 it
-peaks at 1546 K and reaches 90 % thrust in 1.46 τ. *Try this → The acceleration schedule*.
+peaks at 1517 K and reaches 95 % of the thrust change in 1.84 τ. *Try this → The acceleration schedule*.
 
 ---
 

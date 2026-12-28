@@ -45,8 +45,8 @@ thrust sags after the move (see the rungs 106–108 note).
 
 **On the page.** *Controls → Holds thrust* (or *Holds HP speed*) and *Govern during the move*. *Try this → Ask
 for thrust, not temperature*. In the page's slam (`docs/sandbox/EXPERIMENTS.md`, experiment 16, a 0.1 τ move) the
-thrust reaches 90 % of its change in 0.14 τ instead of 0.86 τ, and the turbine inlet peaks at 2594 K instead of
-1943 K. *Thrust asked for, beside the limiter* adds the temperature limiter: rungs 106–108 study that pair.
+thrust reaches 95 % of its change in 0.18 τ instead of 1.22 τ, and the turbine inlet peaks at 2568 K instead of
+1895 K. *Thrust asked for, beside the limiter* adds the temperature limiter: rungs 106–108 study that pair.
 
 ---
 
