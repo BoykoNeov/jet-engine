@@ -1751,8 +1751,9 @@ transpiration 1709.5 → 1686.9, no air 991.0 → 996.3. The full spin-up alone,
 **The solve gave up on an engine that runs** (16.2 % / 13.5 % air held on uncooled throats at 1911.9 K, found by a hunt over random knobs). `Tt3`'s own step used a response measured from two passes, in which the
 shaft's speed and the efficiencies had moved too. Misread once, it crawled for all 200 passes. Rules bolted onto the scalar step fixed that
 engine and lost others, so the step is now Broyden's on all four numbers together. The stop test is the old one: no other view's reply
-moved by more than 1.5e-11. 13 000 random points and 800 knob forms on fresh seeds: no give-up, every refusal is "more than a quarter for one row".
+moved by more than 1.6e-11. 14 400 random points (13 161 ran) and 450 knob forms on three fresh seeds: no give-up, every refusal is "more than a quarter for one row".
 
 **The knob form's end.** Throats cut for a heavily cooled engine have no point for a bare one far past its design; the search now stops at the hottest burner it solves at.
+Rung 93's engine is searched so too: the old search failed whenever 2400 K did not solve, so only such "no answer" replies can differ.
 
-**Not built:** an afterburner with cooling in *Fly it*, D17, and D14's switch ON, which no view waits for any more.
+**Not built:** an afterburner with cooling in *Fly it*, D17, and D14's switch ON, which waits for them (§ 16).

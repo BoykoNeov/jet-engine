@@ -579,7 +579,7 @@ No switch: this view always took its cooling air from the compressor. New: the r
 **Knobs:** *This engine's throats are cut for* its 1500 K design with its cooling air (default: the engine *Controls* flies when charged) or with none
 (rung 93's), on *this engine, run hotter* only; the HP turbine's stage loading and the pre-swirl, on both framings. A line names the design's air and
 blade speed; cut cooled, the technology, the year and the life re-cut the engine too. Uncooled throats with full pre-swirl give rung 93's
-replies byte for byte. Settings `sizing`, `loading`, `pre_swirl`, written only off their defaults; `rust/src/charged_fixed.rs`,
+replies byte for byte (but a hottest burner that search could not find may now be found). Settings `sizing`, `loading`, `pre_swirl`, written only off their defaults; `rust/src/charged_fixed.rs`,
 `rust/tests/rung112_fixed_rig.rs`, `rust/tests/sandbox_cooling.rs`, anchor § 18.
 
 ### …and on *Design* and *Engine* (part 5, 2026-12-24)
