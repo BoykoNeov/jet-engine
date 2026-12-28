@@ -3,7 +3,7 @@
 **Status: SKELETON, 2026-12-07.** The sources, the time-scale definition and the pre-registered predictions (§ 4)
 are written BEFORE any code. Open design choices are listed in § 7; none is settled by measuring.
 **CHECKED against rung 112's page 2026-12-28 (§ 8), still before any rung-113 code: D6's turbine rule cannot be built as written
-(O12), and P5–P7 name engines the page no longer opens on (O13). Both SETTLED the same day (D47, D48; the rule is § 9,
+(O26), and P5–P7 name engines the page no longer opens on (O27). Both SETTLED the same day (D47, D48; the rule is § 9,
 which replaces § 3.2 and fills in §§ 3.1 and 3.3).
 P1 and P1b are SCORED, both MISS (§ 8.5). PART 1 BUILT the same day: the model, `rust/src/rotor_inertia.rs`; P2, P4–P7 scored in § 10. Next: the page.**
 
@@ -24,8 +24,8 @@ Roadmap direction **B2** (`docs/plans/roadmap.md` Part 3). The user's scope deci
 | D5 disc sizing (O4) | **1.2 × DESIGN speed, minimum yield, safety factor 1** — delegated by the user to my recommendation, then CONFIRMED by the user over the redline option (2026-12-07), § 3.3 |
 | D6 turbine size (O6) | **STAGE COUNT A KNOB, default 1**; the turbine is the SMALLEST that does its work at that count within `ψ_max` and whose blades reach the 10 000 h rupture life; the blade life is also shown as a READING (user, 2026-12-07; replaces D1's "blade speed from a hot-strength wall") |
 | D7 blade temperature (O1) | **CHARGE THE COOLING AIR** — the blade is cooled to Gauntner's 1985 limit by rungs 91/93's cooled design, and the engine pays for that air (user, 2026-12-07, over my "cap, do not charge"); its reach is O7 — **the charge is now RUNG 112** (D8–D10, D12–D19, O7–O11 in `docs/plans/rung112-anchor-cooling-charged.md`); this rung reads the cooled engine it leaves |
-| D47 turbine size (O12) | **BLADE LIFE A READING** (user, 2026-12-28, as recommended; replaces D6's rule) — the exit axial Mach a knob, which sets the blade length; the radius the larger of the loading wall and a hub/tip floor (a knob); life shown, never enforced (§ 9.1) |
-| D48 stage count (O13) | **RUNG 112's KNOB** (user, 2026-12-28, as recommended; D6's own count lapses) — the turbine that is cooled and drawn is the one weighed; opens at 3. Bars written for one stage are scored at one, the 3-stage result beside them |
+| D47 turbine size (O26) | **BLADE LIFE A READING** (user, 2026-12-28, as recommended; replaces D6's rule) — the exit axial Mach a knob, which sets the blade length; the radius the larger of the loading wall and a hub/tip floor (a knob); life shown, never enforced (§ 9.1) |
+| D48 stage count (O27) | **RUNG 112's KNOB** (user, 2026-12-28, as recommended; D6's own count lapses) — the turbine that is cooled and drawn is the one weighed; opens at 3. Bars written for one stage are scored at one, the 3-stage result beside them |
 | D11 blade metal (O7.5) | **HOLLOW WHEN COOLED, SOLID WHEN NOT** (user, 2026-12-07, as recommended) — a cooled row at CR-165608's metal share (0.45 / 0.53 / 0.54 of the outline, root / mean / tip); kept HERE (it sets the blade's MASS); its O7 is in the rung-112 anchor |
 
 ## 0. What it adds, in one paragraph
@@ -334,7 +334,7 @@ Script and output: `docs/plans/scratch-archive/rung113/which_engine.*`. It compu
 so no bar of P1 or P4–P7 has had its answer seen. One disclosure on P2: a first run printed the page compressor's rpm for P2's
 cycle at tip Mach 1.4 and 20 kg/s (not P2's registered 1.0 and airflow); P2's rpm bar stays as it was.
 
-### 8.1 D6's rule is mis-posed (O12, SETTLED as D47)
+### 8.1 D6's rule is mis-posed (O26, SETTLED as D47)
 
 D6: the smallest turbine that does its work within `ψ_max` AND whose blades last 10 000 h. O6 called both walls lower bounds on the
 radius. That algebra moved the radius with `ψ` HELD. D6 fixes the stage count, so the work per stage `Δh` is what is held, and
@@ -370,7 +370,7 @@ and a hub/tip floor; blade life a READING. The stator angle becomes an output. (
 defaults) the opening engine gets an HP turbine at 0.82 of its compressor's tip radius with 10^1.7 h, and an LP turbine at 0.54 with 10^3.7 and 10^3.5 h.
 Both defaults must be sourced before P5–P7 are scored.
 
-### 8.2 The page already has a turbine (O13, SETTLED as D48)
+### 8.2 The page already has a turbine (O27, SETTLED as D48)
 
 D6 (2026-12-07) set a stage-count knob, default **1**. The same night D21, then D23, gave rung 112 its own stage knob, default **3**, with `ψ` 2,
 one HP + `n − 1` LP stages on two shafts (D42), a blade speed from them, and the Engine view draws that count. One page cannot have two
@@ -384,11 +384,11 @@ speed rung 112 charged the spin-up at. On the opening LP turbine that leaves out
 | | what the check found | what follows |
 |---|---|---|
 | P1 | needs no inertia and no turbine, so 8.1 does not block it; its engine was never named | cell PINNED below, before measuring |
-| P2 | runs as registered; rung 112's switch must be OFF (a 1952 engine; on, it would take 0.45 % vane air) | unchanged; its turbine waits on O12 |
+| P2 | runs as registered; rung 112's switch must be OFF (a 1952 engine; on, it would take 0.45 % vane air) | unchanged; its turbine waits on O26 |
 | P3 | by construction | unchanged, no credit |
 | P4 | **settled by construction too:** the three engines differ only in power and `τ ∝ √ṁ`, so the spread is `√(9.91/3.89)` = 1.60 whatever the inertia model says | **no credit**; the bar stays, the finding is the scaling law against the RM's 1.04 |
-| P5, P6 | "the page's default engine" has one `τ` only on one shaft; the page now opens on TWO (fan ratio 1.6), its air charged, 3 turbine stages. The bars were written for one shaft and D6's 1 stage | the cell to name once O12, O13 are answered: the opening design at fan ratio 1. The 1-stage engine is the one the bars were written for |
-| P7 | the two-shaft design is the opening one; its LP turbine cannot exist under D6 (8.1) | bar unchanged; waits on O12 |
+| P5, P6 | "the page's default engine" has one `τ` only on one shaft; the page now opens on TWO (fan ratio 1.6), its air charged, 3 turbine stages. The bars were written for one shaft and D6's 1 stage | the cell to name once O26, O27 are answered: the opening design at fan ratio 1. The 1-stage engine is the one the bars were written for |
+| P7 | the two-shaft design is the opening one; its LP turbine cannot exist under D6 (8.1) | bar unchanged; waits on O26 |
 
 **Also stale, corrected here:**
 - **§ 5's "switch off ⇒ the uncooled engine (solid blades)"** cannot be the page's: at 1500 K the first blade's hot spot with no air is 1553 K, `P` = 37.3 against data
@@ -399,7 +399,7 @@ speed rung 112 charged the spin-up at. On the opening LP turbine that leaves out
   design; use them, not a second split.
 - **§ 1's `P_ref` holds under cooling:** the cooled slams divide by the same design compressor powers (`flown_cooling.rs:428`, `flown_two_cooling.rs:968`),
   the full power, without the tapped air's saving. Seconds use that same number.
-- **The *Controls* family** keeps rung 93's engine (one cooled HP stage, an LP turbine with no stage count), so "from the rotor sizes" there needs a stage count: part of O13.
+- **The *Controls* family** keeps rung 93's engine (one cooled HP stage, an LP turbine with no stage count), so "from the rotor sizes" there needs a stage count: part of O27.
 - **Open source:** B-1900's density is not in § 2 (718's 8221 kg/m³ stood in above). It scales the turbine blades' mass; needed before P2, P5, P6 are scored.
 
 ### 8.4 P1's cell, PINNED before measuring (the bars are § 4's, untouched)
@@ -483,7 +483,7 @@ cooled one, too thick for an uncooled row (`I` higher), and too short-chorded or
 
 ## 10. PART 1 BUILT (2026-12-28) — the rotors' weights, and the predictions scored
 
-`rust/src/rotor_inertia.rs`, `rust/tests/rung113.rs` (9 gates; every number below is pinned there and printed with `-- --nocapture`). It reads a finished design; nothing in
+`rust/src/rotor_inertia.rs`, `rust/tests/rung113.rs` (12 tests; every score below is pinned there and printed with `-- --nocapture`). It reads a finished design; nothing in
 the model calls it, so no earlier number moves. Not on the page yet.
 
 | | bar (§ 4) | measured on § 9.4's cell | score |
@@ -499,8 +499,8 @@ the model calls it, so no earlier number moves. Not on the page yet.
 **P2's sensitivity is large.** From `π_c` 4 to 6, `τ` falls about 42 % (A 1.92 → 1.11 s) and `I/I_pub` more than halves. The rebuilt engines are the right size, not a test of the model to 10 %.
 
 **Why P2's inertia misses.** I called the bar one-sided because every omission lightens the rotor. The blade does not: § 9.1 uses the E3's blade shape, thick to hold
-its cooling passages, as SOLID metal on an uncooled 1952 row (disclosed in § 9.3 before the run). The turbine is 85 % of the rebuilt engine's inertia, so that one assumption decides the
-score. Engine C misses on speed too: it turns nearly as fast as B on 1.85 times the power, which one scaling rule cannot give.
+its cooling passages, as SOLID metal on an uncooled 1952 row (disclosed in § 9.3 before the run). The turbine is 85 % of the rebuilt engine's inertia, and that one assumption decides the
+score: with the E3 blade's own hollow metal the three read 0.62 / 0.40 / 0.83, all inside (a sensitivity; the score stays 1 of 3). Engine C misses on speed too: it turns nearly as fast as B on 1.85 times the power, which one scaling rule cannot give.
 
 **Why P6 misses.** One hot row at the loading limit is large and heavy (22 kg of 30), and its blades outweigh what I had put on the compressor's five thin titanium rows, whose masses fall
 fast to the rear. Three smaller stages share the work on shorter blades and land inside the bar.
@@ -510,9 +510,15 @@ harsh (§ 8.1), but the direction is real: this engine's HP annulus times speed 
 faster than the speed rung 112 charged the spin-up at (§ 8.2): LP 304 m/s against 107, HP 424 against 363. **§ 8.2's 0.3 % was worked out at 199 m/s and is too low**: by hand, `½(U² − U₀²)` on
 each row's blade air (1.68 %, then 0.53 and 0.42 %) leaves out 0.8 % of the LP shaft's work, 0.2 % of the HP's, 0.3 % of both. Still small, still disclosed rather than re-solved.
 
-**Seconds are not the engine's response time** (§ 8.5): the opening one-shaft design has `τ` 0.44 s and answers a small fuel step in 0.435 τ, about 0.19 s, faster than real engines are measured to.
+**Seconds are not the engine's response time** (§ 8.5): the opening one-shaft design has `τ` 0.44 s (cooled, one stage), and the same design uncooled answers a small fuel
+step in 0.435 τ (§ 8.5), so roughly 0.2 s: faster than real engines are measured to.
+
+**Sensitivities, no bar, on P5's engine.** Discs sized to 1.2 × rung 85's redline (1.373 × design here) instead of 1.2 × design (§ 3.3 (ii)): `I` 0.865 → 1.148 kg·m², `τ` 0.441 →
+0.585 s. Compressor rows at a constant hub / mean / tip radius: `τ` 0.432 / 0.441 / 0.456 s. Switch off (cooled for free, § 8.3), 3 stages: 0.331 s, against 0.334 s charged.
 
 **Checked by hand:** compressor work 303 kJ/kg from `U_m²K/(1+l)`; the first row's blades 3.41 kg against 3.40; the one-stage turbine's blades 9.45 kg against 9.77 from rounded radii. The disc is
 held to a direct integration of its own equilibrium equation.
 
 **NEXT, part 2, the page (§ 6):** seconds beside `τ` on the slams; masses, `τ`, blade life on the Engine view; D3's switch (off by default) on *Fly it*; *Controls*' "from the rotor sizes".
+Two things to carry in: **O28, OPEN:** *Controls* flies rung 93's engine, whose LP turbine has no stage count, so its rotors cannot be sized yet; D48 did not settle it,
+ask the user there. And seconds must use the `P_ref` of the plant that is marching, on that run's gas, not the *Design* view's.

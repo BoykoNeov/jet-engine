@@ -20,14 +20,16 @@ fn page_limit() -> MetalLimit { Charge::default().limit }
 fn no_limit() -> MetalLimit { MetalLimit::new(1.0, 5000.0, 5000.0) }
 
 /// One of the RM's engines rebuilt: sea-level static, 1100 K, tip Mach 1, no cooling air, one turbine stage.
-fn rm(pi_c: f64, power: f64) -> Rotor {
+fn rm(pi_c: f64, power: f64) -> Rotor { rm_at(pi_c, power, 5000.0) }
+/// The same, weighed with its blades' limit at `blade` K.
+fn rm_at(pi_c: f64, power: f64, blade: f64) -> Rotor {
     let s = Settings { pi_f: 1.0, cool_stages: 1.0, pi_c, tt4: 1100.0, m0: 0.0, t0: 288.15, p0: 101_325.0, gas: GasModel::ThermallyPerfect,
                        ..Settings::defaults() };
     let ch = Charge { limit: no_limit(), ..s.charge().ok().unwrap() };
     let mut kn = RotorKnobs::default();
     kn.blade.m_rel_lim = 1.0;
     let per_kg = one(&s, &ch).compressor_work;
-    let r = try_one_shaft(&one(&Settings { mdot: power / per_kg, ..s }, &ch), &no_limit(), &kn).unwrap();
+    let r = try_one_shaft(&one(&Settings { mdot: power / per_kg, ..s }, &ch), &MetalLimit::new(1.0, 5000.0, blade), &kn).unwrap();
     assert!((r.p_ref / power - 1.0).abs() < 1e-9);
     r
 }
@@ -138,6 +140,41 @@ fn refusals_are_in_words() {
     }
 }
 
+#[test]
+fn every_radius_law_builds_a_rotor() {
+    let d = one(&opening(1.0, 1.0), &opening(1.0, 1.0).charge().ok().unwrap());
+    let at = |flowpath| try_one_shaft(&d, &page_limit(), &RotorKnobs { flowpath, ..Default::default() }).unwrap();
+    let (hub, mean, tip) = (at(Flowpath::Hub), at(Flowpath::Mean), at(Flowpath::Tip));
+    let sum = |r: &Rotor| r.compressor.iter().map(RotorRow::inertia).sum::<f64>();
+    println!("compressor I at constant hub {:.4}, mean {:.4}, tip {:.4}; tau {:.3} / {:.3} / {:.3} s", sum(&hub), sum(&mean), sum(&tip), hub.tau(), mean.tau(), tip.tau());
+    // The three share the front row and every row's annulus.
+    for r in [&hub, &tip] {
+        assert!((r.compressor[0].inertia() / mean.compressor[0].inertia() - 1.0).abs() < 1e-12);
+        for (a, b) in r.compressor.iter().zip(&mean.compressor) {
+            assert!(((a.r_tip.powi(2) - a.r_hub.powi(2)) / (b.r_tip.powi(2) - b.r_hub.powi(2)) - 1.0).abs() < 1e-12);
+        }
+    }
+    let last = |r: &Rotor| r.compressor.last().unwrap().r_tip;
+    assert!(last(&hub) < last(&mean) && last(&mean) < last(&tip));
+}
+
+/// § 8.3: the page's switch off is an engine cooled for free — run with its limits out of reach, weighed at the page's.
+#[test]
+fn an_engine_cooled_for_free_is_weighed_as_cooled() {
+    let at = |tt4: f64| {
+        let s = Settings { tt4, ..opening(1.0, 3.0) };
+        let ch = Charge { limit: no_limit(), ..s.charge().ok().unwrap() };
+        let d = one(&s, &ch);
+        assert_eq!(d.total_share, 0.0);
+        try_one_shaft(&d, &page_limit(), &RotorKnobs::default()).unwrap()
+    };
+    let (hot, cold) = (at(1500.0), at(950.0));
+    println!("cooled for free: tau {:.3} s at 1500 K, {:.3} s at 950 K", hot.tau(), cold.tau());
+    for q in &hot.turbine { let t = q.turbine.unwrap(); assert!(t.hollow && t.metal == page_limit().blade) }
+    for q in &cold.turbine { let t = q.turbine.unwrap(); assert!(!t.hollow && t.metal < page_limit().blade) }
+    assert!(hot.tau() > 0.0 && cold.tau() > 0.0);
+}
+
 // ------------------------------------------------------------------------------------------------ the predictions
 
 #[test]
@@ -184,4 +221,26 @@ fn p7_the_two_shafts_of_the_opening_design() {
         println!("P7 {n} stages: rho = {:.3}", l.tau() / h.tau());
         near(l.tau() / h.tau(), if n == 3.0 { 1.751 } else { 1.797 }, "P7, bar [1, 3]: a hit");
     }
+}
+
+/// Two sensitivities, never bars: what decides P2's miss, and § 3.3's discs sized to 1.2 × rung 85's REDLINE.
+#[test]
+fn the_two_sensitivities() {
+    // The RM's engines with the E3 blade's own metal share (hollow) in place of its solid outline: only the turbine row changes.
+    for ((name, i, _, power), want) in RM.into_iter().zip([0.615, 0.404, 0.832]) {
+        let solid = rm(5.0, power);
+        let q = &solid.turbine[0];
+        assert!(!q.turbine.unwrap().hollow);
+        // Same design, its limit just under the blade's hot spot: the same metal temperature to 0.01 K, hollow.
+        let hollow = rm_at(5.0, power, q.turbine.unwrap().metal - 0.01);
+        assert!(hollow.turbine[0].turbine.unwrap().hollow && hollow.omega == solid.omega);
+        println!("P2 {name} hollow: I/I_pub {:.3} (solid {:.3})", hollow.inertia() / i, solid.inertia() / i);
+        near(hollow.inertia() / i, want, name);
+    }
+    // A disc at k times the speed is a disc at a safety factor k² (§ 3.3 (iii)).
+    let d = one(&opening(1.0, 1.0), &opening(1.0, 1.0).charge().ok().unwrap());
+    let base = try_one_shaft(&d, &page_limit(), &RotorKnobs::default()).unwrap();
+    let red = try_one_shaft(&d, &page_limit(), &RotorKnobs { safety: base.sizing.redline.powi(2), ..Default::default() }).unwrap();
+    println!("discs at 1.2 x redline ({:.3}): I {:.3} against {:.3}, tau {:.3} against {:.3} s", base.sizing.redline, red.inertia(), base.inertia(), red.tau(), base.tau());
+    assert!(red.inertia() > base.inertia());
 }

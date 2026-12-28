@@ -249,8 +249,8 @@ NEXT: D14's switch ON (`COOLING_OPENS` = 1 in the template), the user's call. **
 switch, one without it opens off. **Lessons:** (1) moving a default changes the meaning of everything stored as a difference from it. (2) Test a
 link on EVERY view: a shared *Design* link had shown the opening engine's numbers under its own knobs, and the one check used *Fly it*.
 **2026-12-28: CLOSED OUT** (spec, CLAUDE.md row, plain note, charts page): [[rung112-cooling-charged]]. NEXT: rung 113.
-**2026-12-28: RUNG 113 STARTED: its predictions checked against rung 112's page** (anchor § 8, no rung-113 code). D6's turbine rule is mis-posed (O12): at a
-fixed stage count blade stress RISES with radius, and the opening engine's LP turbine at loading 2 has blades past the shaft's centre line. O13: rung 112 already has a
+**2026-12-28: RUNG 113 STARTED: its predictions checked against rung 112's page** (anchor § 8, no rung-113 code). D6's turbine rule is mis-posed (O26): at a
+fixed stage count blade stress RISES with radius, and the opening engine's LP turbine at loading 2 has blades past the shaft's centre line. O27: rung 112 already has a
 stage knob (3) beside D6's (1). Both put to the user. P4 is settled by construction; P5/P6 need a named engine. P1 and P1b scored: MISS (0.45 τ, bar 0.7–1.4).
 **Lessons:** (1) when moving one variable in a formula, list what the RULE holds fixed (stage count and work, not loading); O6 held the wrong one. (2) Run a registered
 cell with ITS registered knobs: my first P2 probe used the page's 1.4 tip Mach, not 1.0, and flipped the verdict. (3) A source's formula may be a FIT: read its derivation before

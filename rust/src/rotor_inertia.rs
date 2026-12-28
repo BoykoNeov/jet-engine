@@ -53,7 +53,7 @@ pub enum Flowpath { #[default] Mean, Tip, Hub }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RotorKnobs {
-    /// The compressor's sizing (rung 85's knobs).
+    /// The compressor's sizing (rung 85's knobs); its `overspeed` sizes the discs too.
     pub blade: BladeKnobs,
     pub flowpath: Flowpath,
     /// Axial Mach leaving each turbine rotor: sets the blade length.
@@ -62,15 +62,14 @@ pub struct RotorKnobs {
     pub hub_tip: f64,
     /// Turbine blade height over axial chord.
     pub turbine_aspect: f64,
-    /// Discs are sized at this many times the design speed (14 CFR 33.27), at yield over `safety`.
-    pub overspeed: f64,
+    /// Discs are sized at yield over this, at rung 85's `blade.overspeed` times the design speed (14 CFR 33.27): one knob, one rule.
     pub safety: f64,
 }
 
 impl Default for RotorKnobs {
     fn default() -> Self {
         RotorKnobs { blade: BladeKnobs::default(), flowpath: Flowpath::Mean, exit_mach: 0.35, hub_tip: 0.68,
-                     turbine_aspect: 6.276 / 2.946, overspeed: 1.2, safety: 1.0 }
+                     turbine_aspect: 6.276 / 2.946, safety: 1.0 }
     }
 }
 
@@ -84,7 +83,6 @@ impl RotorKnobs {
         within("the turbine's exit Mach number", self.exit_mach, 0.1, 0.9)?;
         within("the turbine's hub-to-tip ratio", self.hub_tip, 0.3, 0.95)?;
         within("the turbine blades' height over axial chord", self.turbine_aspect, 0.5, 10.0)?;
-        within("the discs' overspeed", self.overspeed, 1.0, 2.0)?;
         within("the discs' safety factor", self.safety, 1.0, 5.0)
     }
 }
@@ -186,7 +184,7 @@ struct Material { density: f64, disc_density: f64, disc_yield: f64 }
 /// Blades of total metal section `a` (root / mean / tip, m²) between two radii, and the disc that holds them.
 fn row(kn: &RotorKnobs, mat: &Material, w: f64, a: [f64; 3], hub: f64, tip: f64) -> RotorRow {
     let pull = |w: f64| mat.density * w * w * moment(a, hub, tip, 1);
-    let ws = kn.overspeed * w;
+    let ws = kn.blade.overspeed * w;
     let (rim, disc_mass, disc_inertia) = disc(mat.disc_density, mat.disc_yield / kn.safety, ws, hub, pull(ws));
     RotorRow { r_hub: hub, r_tip: tip, blade_mass: mat.density * moment(a, hub, tip, 0), disc_mass,
                blade_inertia: mat.density * moment(a, hub, tip, 2), disc_inertia, rim, root_stress: pull(w) / a[0], turbine: None }
