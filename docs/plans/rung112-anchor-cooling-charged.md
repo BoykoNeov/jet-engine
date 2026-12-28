@@ -1884,9 +1884,12 @@ Engines: the opening two-shaft design and the same on one shaft, at `Tt4` 1500 a
 - **N1, N3, N4, N5 hold. N2 holds at 1500 K and misses at 1900 K**: the NO falls by 0.61 and 0.67 points less than the share, not within 0.3. I had
   waved the moles away. Burning CH2 adds half a mole of gas per carbon (`0.5·28.96/14.03` = 1.03 per unit of fuel-air ratio), so the excess is
   `1.03·f·ε(1 − ε)`; that gives 0.62 and 0.67.
-- **N3 is not a law of every engine.** Of 245 random designs that read both ways, 5 end up CLOSER to equilibrium. All have pressure ratios above 35:
-  the cooling costs so much turbine pressure that the jet expands less and comes out hardly colder, or hotter (542 → 578 K). Then the dilution wins. The
-  formula of N3 still calls the sign except near a tie.
+- **N3's formula left a term out.** It reads high in all four cells (+2 to +15 %). Equilibrium NO is `Kp(T)·√(x_N2·x_O2)`, and I had kept only the
+  temperature: the diluted gas is leaner, so it holds more oxygen and its equilibrium is higher. With that root in, the four cells come out at 1.527, 2.490,
+  1.744 and 2.927 (run: 1.528, 2.502, 1.746, 2.942), and 245 random engines within 1.5 %.
+- **Its sign is not a law of every engine.** 5 of those 245 end up CLOSER to equilibrium, all with pressure ratios above 35, and the full formula calls
+  each. In four the cooling costs so much turbine pressure that the jet expands less and comes out no more than 2 K colder, or hotter (542 → 578 K), so the dilution
+  wins. In the fifth (43 % air) the jet is 47 K colder, and the dilution and the added oxygen still win.
 - **N4 is partly the assumption, not the nozzle**: D18 lets the gas react to balance at each mixer.
 - **The fan's fault (§ 20.3):** at bypass 6 the uncooled core jet reads 683 m/s where it read the turbojet's.
 

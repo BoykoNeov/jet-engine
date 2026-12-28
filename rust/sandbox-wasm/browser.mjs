@@ -1476,6 +1476,26 @@ try {
     && Math.abs(bnCool.run.air.fuel_flow / (bnCool.run.inlet.fuel_flow * (1 - bnCool.run.air.air_share)) - 1) < 1e-9
     && Math.abs(parseFloat(bnCool.flow) / (bnCool.run.ei_total * bnCool.run.air.fuel_flow) - 1) < 1e-3 && /cooling takes/.test(bnCool.says), JSON.stringify([bnCool.run.air, bnCool.flow, bnCool.says]));
   if (process.env.SANDBOX_SHOTS) { await shot('burner-cooled'); await shot('burner-cooled-phone', 390); }
+  // Pinned uncooled, then charged: each column reads its own engine's flow. A cooled design that is refused leaves the burner standing.
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({cooling: 0})`, 60000); await ev(`window.sandbox.burner({})`, 60000);
+  await ev(`document.getElementById('pin').click()`);
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({cooling: 1})`, 60000); await ev(`window.sandbox.burner({})`, 60000);
+  const bnPin = await ev(`({ air: window.sandbox.bnLast.air.air_share, change: document.getElementById('d-bflow').textContent, ei: document.getElementById('d-bei').textContent,
+    row: [...document.getElementById('bn-table').tBodies[0].rows].find(r => r.cells[0].textContent.startsWith('NOx flow')).innerText.split('\\t'),
+    nz: document.getElementById('bn-nozzle').tBodies[0].rows[0].innerText.split('\\t') })`);
+  check('a_pinned_uncooled_burner_keeps_its_own_airflow', Math.abs(parseFloat(bnPin.row[1]) / parseFloat(bnPin.row[2]) - (1 - bnPin.air)) < 1e-3
+    && /^−/.test(bnPin.change) && !/^[−+]/.test(bnPin.ei) && parseFloat(bnPin.nz[1]) < parseFloat(bnPin.nz[2]), JSON.stringify(bnPin));
+  await ev(`document.getElementById('unpin').click()`);
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({cool_stages: 1})`, 60000);
+  const bnNo = await ev(`window.sandbox.burner({}).then(r => ({ state: r.state, ei: document.getElementById('v-bei').textContent, flow: document.getElementById('v-bflow').textContent,
+    says: document.getElementById('bn-inlet').textContent, nz: document.getElementById('bn-nozzle').innerText, note: document.getElementById('bn-nozzle-cool').hidden }))`, 60000);
+  check('a_refused_cooled_design_leaves_the_burner_standing', bnNo.state === 'ran' && parseFloat(bnNo.ei) > 1 && bnNo.flow === '–' && /one turbine stage on each shaft/.test(bnNo.says)
+    && /one turbine stage on each shaft/.test(bnNo.nz) && bnNo.note, JSON.stringify(bnNo));
+  await ev(`window.sandbox.design()`);
+  await ev(`window.sandbox.set({cool_stages: 4})`, 60000);
   // Lit AND charged: the Design view runs it, Fly it says in words that it cannot yet.
   await ev(`window.sandbox.design()`);
   const litOn = await ev(`window.sandbox.set({afterburner: 1})`, 60000), litOnFly = await ev(`window.sandbox.fly({})`, 60000);

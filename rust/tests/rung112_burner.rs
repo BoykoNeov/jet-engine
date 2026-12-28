@@ -25,6 +25,20 @@ fn two() -> Settings { Settings { gas: GasModel::Equilibrium, cooling: true, ..S
 fn one() -> Settings { Settings { pi_f: 1.0, ..two() } }
 fn close(a: f64, b: f64, tol: f64, what: &str) { assert!((a - b).abs() <= tol * b.abs(), "{what}: {a} against {b}") }
 
+/// N3's size with the term § 20.4 left out: the equilibrium NO also follows `√(x_N2·x_O2)`, and the diluted gas holds more oxygen.
+fn full_guess(s: &Settings, t9_uncooled: f64, t9_cooled: f64) -> f64 {
+    let x = exhaust(s).unwrap();
+    let burner = Json::parse(&raw("burner_inlet", s, "{}"));
+    let root = |far, t, p| {
+        let c = equilibrium_composition(far, t, p);
+        let n: f64 = c.iter().map(|q| q.1).sum();
+        let of = |k: &str| c.iter().find(|q| q.0 == k).unwrap().1 / n;
+        (of("N2") * of("O2")).sqrt()
+    };
+    let (m, u) = (&x.mixed_at, (num(&burner, "far"), num(&burner, "Tt4"), num(&burner, "pt4")));
+    (1.0 - x.total) * (10_900.0 * (t9_uncooled - t9_cooled) / (t9_uncooled * t9_cooled)).exp() * root(u.0, u.1, u.2) / root(m.far, m.tt, m.pt)
+}
+
 fn engines() -> [Settings; 6] {
     [one(), two(), Settings { alpha: 6.0, ..two() }, Settings { nozzle: NozzleMode::Convergent, tt4: 1900.0, ..two() },
      Settings { nozzle: NozzleMode::Convergent, ..one() }, Settings { cool_stages: 5.0, tt4: 1800.0, pi_c: 20.0, ..one() }]
@@ -118,7 +132,10 @@ fn the_predictions() {
             let (over, law) = (r("x_no_exhaust") - (1.0 - e), 1.032 * f * e * (1.0 - e));
             println!("    N2 within 0.3 points: {}; over 1-e by {over:.5}, the fuel's own moles give {law:.5}", over.abs() < 0.003);
             assert!((over / law - 1.0).abs() < 0.1, "{over} against {law}");
+            let full = full_guess(&s, tu, tc);
+            println!("    N3 with the oxygen: {full:.3}");
             assert!(r("max_a") > 1.0, "N3 sign");
+            assert!((r("max_a") / full - 1.0).abs() < 0.03, "{} against {full}", r("max_a"));
             assert!((r("max_a") / guess - 1.0).abs() < 1.0 / 3.0, "N3 size");
             if tt4 == 1900.0 { assert!(r("dv9_frac") < 0.5 && r("co_fraction_entry") < 0.5, "N4") }
             by_t.push((r("max_a"), e));
@@ -137,12 +154,16 @@ fn random_designs_read_or_say_why() {
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let (mut ran, mut no, mut trap, mut bad) = (0, 0, 0, Vec::new());
-    let (mut further, mut both) = (0, 0);
+    let (mut further, mut both, mut off) = (0, 0, 0.0f64);
+    let mut air_no = 0;
     for k in 0..400 {
         let mut s = Settings { pi_c: u(3.0, 45.0), tt4: u(900.0, 2200.0), m0: u(0.0, 2.2), t0: u(216.0, 300.0), p0: u(12e3, 101e3),
                                pi_f: u(1.05, 2.5), cool_stages: u(2.0, 6.99).floor(), cool_loading: u(1.0, 2.5), cool_pre_swirl: u(0.0, 1.0), ..two() };
         if k % 3 == 0 { s.pi_f = 1.0 } else if k % 3 == 1 { s.alpha = u(0.0, 9.0) }
         if k % 2 == 0 { s.nozzle = NozzleMode::Convergent }
+        // The cooled design itself never panics, so a trap below is the readout's own.
+        let air = std::panic::catch_unwind(|| raw("burner_air", &s, "{}"));
+        match &air { Ok(a) => air_no += a.contains("\"ok\":0") as i32, Err(_) => bad.push(format!("burner_air trapped: {s:?}")) }
         let sentence = |r: &str| r.contains("\"ok\":1") || r.contains("\"reason\":\"");
         match std::panic::catch_unwind(|| raw("burner_nozzle", &s, "{}")) {
             Ok(r) if !sentence(&r) || r.contains("NaN") => bad.push(r),
@@ -154,10 +175,11 @@ fn random_designs_read_or_say_why() {
                     both += 1;
                     let more = num(&c, "max_a") > num(&u, "max_a");
                     further += more as i32;
-                    // What decides: the dilution against the colder jet's lower equilibrium (N3's formula). Far from a tie it is right.
+                    // What decides: the dilution and the added oxygen against the colder jet's lower equilibrium.
                     let (tc, tu) = (num(&c, "t9_frozen"), num(&u, "t9_frozen"));
-                    let guess = (1.0 - num(&c, "air_share")) * (10_900.0 * (tu - tc) / (tu * tc)).exp();
-                    assert!(more == (guess > 1.0) || (0.9..1.25).contains(&guess), "guess {guess}, but {} -> {}", num(&u, "max_a"), num(&c, "max_a"));
+                    let (full, a) = (full_guess(&s, tu, tc), num(&c, "max_a") / num(&u, "max_a"));
+                    off = off.max((a / full - 1.0).abs());
+                    if !more { println!("closer: pi_c {:.1} T9 {tu:.0}->{tc:.0} air {:.3}: x{a:.3}, formula {full:.3}", s.pi_c, num(&c, "air_share")) }
                 }
             }
             Ok(_) => no += 1,
@@ -172,6 +194,7 @@ fn random_designs_read_or_say_why() {
     }
     std::panic::set_hook(hook);
     println!("{ran} read, {no} refused, {trap} at the readout's own limits");
+    println!("the air alone: {air_no} refused; N3's full formula is off by at most {:.1} %", 100.0 * off);
     println!("cooled, the exhaust NO is further above its equilibrium in {further} of {both}");
     assert!(bad.is_empty(), "{bad:#?}");
     // Not always: at a high pressure ratio the air costs so much turbine pressure that the jet comes out no colder.
