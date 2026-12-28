@@ -124,6 +124,31 @@ fn points(gas: &Gas, r: &EngineResult, s: &Settings) -> Vec<(&'static str, f64, 
     pts
 }
 
+/// What the *Burner* view reads of the cooled engine (anchor § 20), all of it behind the burner.
+pub struct Exhaust {
+    /// The turbine's air over the compressor's.
+    pub total: f64,
+    pub path: Path,
+    /// Station 5's mixture: the fuel over all the compressor's air, and the last mixer it was frozen in.
+    pub mixed_at: FlowState,
+    /// The core nozzle: its total state and the pressure in its exit plane.
+    pub s9: FlowState,
+    pub p9: f64,
+}
+
+/// `design`'s cooled engine on the equilibrium gas, before any afterburner. One design run: no free-cooled twin, no chart.
+pub fn exhaust(design: &Settings) -> Result<Exhaust, DoesNotRun> {
+    let s = Settings { gas: GasModel::Equilibrium, cooling: true, afterburner: false, ..*design };
+    sandbox::precheck(&s)?;
+    let d = try_design(&s, s.fan(), &s.charge()?).map_err(words)?;
+    let (total, mixed_at) = match &d {
+        Charged::One(d) => (d.total_share, *d.mixed_at()),
+        Charged::Two(d) => (d.total_share, *d.mixed_at()),
+    };
+    let r = d.result();
+    Ok(Exhaust { total, path: d.path(), mixed_at, s9: *r.station("9"), p9: r.p9 })
+}
+
 /// `s` with its cooling air charged ([`sandbox::run_with_gas`], after its checks), and the gas the run ended on.
 pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
     let ch = s.charge()?;

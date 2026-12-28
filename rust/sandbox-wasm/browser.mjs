@@ -1470,8 +1470,12 @@ try {
   const linkD = await ev(`(async () => { document.getElementById('copy-link').click(); await new Promise(r => setTimeout(r, 400)); return JSON.parse(decodeURIComponent(location.hash.slice(1))).design; })()`);
   check('the_shared_link_carries_the_charge', linkD && linkD.cooling === 1 && linkD.cool_stages === 4, JSON.stringify(linkD));
   await ev(`window.sandbox.burner({})`, 60000);
-  check('the_burner_view_says_it_does_not_count_the_charge', await ev(`!document.getElementById('bn-nozzle-cool').hidden
-    && /smaller by that share/.test(document.getElementById('bn-inlet').textContent)`), 'not said');
+  const bnCool = await ev(`({ run: window.sandbox.bnLast, flow: document.getElementById('v-bflow').textContent, says: document.getElementById('bn-inlet').textContent,
+    note: !document.getElementById('bn-nozzle-cool').hidden, rows: document.getElementById('bn-nozzle').tBodies[0].rows.length })`);
+  check('the_burner_view_counts_the_charge', bnCool.run.air && bnCool.run.air.ok === 1 && bnCool.run.air.air_share > 0.03 && bnCool.note && bnCool.rows === 7
+    && Math.abs(bnCool.run.air.fuel_flow / (bnCool.run.inlet.fuel_flow * (1 - bnCool.run.air.air_share)) - 1) < 1e-9
+    && Math.abs(parseFloat(bnCool.flow) / (bnCool.run.ei_total * bnCool.run.air.fuel_flow) - 1) < 1e-3 && /cooling takes/.test(bnCool.says), JSON.stringify([bnCool.run.air, bnCool.flow, bnCool.says]));
+  if (process.env.SANDBOX_SHOTS) { await shot('burner-cooled'); await shot('burner-cooled-phone', 390); }
   // Lit AND charged: the Design view runs it, Fly it says in words that it cannot yet.
   await ev(`window.sandbox.design()`);
   const litOn = await ev(`window.sandbox.set({afterburner: 1})`, 60000), litOnFly = await ev(`window.sandbox.fly({})`, 60000);

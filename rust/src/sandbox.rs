@@ -1006,7 +1006,7 @@ fn refusal(reason: &str) -> Json {
 /// - `controls_defaults`, `controls` (with `"controls":{…}`) → slice 4 (B)'s two-shaft *Controls*
 ///   view, [`crate::sandbox_controls::call_op`]. `explain` with `"view":"controls"` →
 ///   [`crate::sandbox_controls::explain_controls`].
-/// - `burner_defaults`, `burner_inlet`, `burner`, `burner_path`, `burner_nozzle`, `burner_grid` (with
+/// - `burner_defaults`, `burner_inlet`, `burner`, `burner_path`, `burner_nozzle`, `burner_air`, `burner_grid` (with
 ///   `"settings":{…}` — the design — and `"burner":{…}`) → slice 5's burner view,
 ///   [`crate::sandbox_burner::call_op`]. `explain` with `"view":"burner"` →
 ///   [`crate::sandbox_burner::explain_burner`].
@@ -1907,6 +1907,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_controls::check_cooled_requests());
     out.extend(crate::sandbox_blades::check_cooled_requests());
     out.extend(crate::sandbox_cooling::check_cooled_requests());
+    out.extend(crate::sandbox_burner::check_cooled_requests());
     out
 }
 

@@ -593,4 +593,11 @@ replies byte for byte (but a hottest burner that search could not find may now b
 pre-swirl of the blades' air. *Fly it* takes all four along. The card compares the design with the same one cooled for free and
 lists every row. *Engine* draws the design's own stages, both compressors on two shafts, and a stream per cooled row.
 Ops: `run` and `cutaway` with `cooling: 1`, and `cooled_fan_point` (one bypass ratio of the turbofan chart, asked for after
-the run). Not charged yet: the *Burner* view's nozzle reading, which says so. Anchor § 14.
+the run). Anchor § 14.
+
+### …and in the *Burner* view (part 11, 2026-12-28)
+
+The cooling air skips the burner, so its grams of NO per kilogram of fuel, its quench path and its sweeps do not move. Less air reaches it, so its
+fuel and NOx flows fall by the turbine's share (op `burner_air`), and *Through the nozzle* reads the cooled engine's jet, before any
+afterburner. If the cooled design does not run, the burner's own numbers stand and those two say why. With bypass air the reading is now of the
+turbofan's own core nozzle, cooled or not (it was the plain turbojet's). Anchor § 20.

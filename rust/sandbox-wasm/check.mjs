@@ -85,6 +85,11 @@ const SHARE_ABS = 1e-11;
 // behind a lit afterburner whose nozzle stays shut read 2.25e-13 relative on a gap of 2.7e-15, twelve last places of 1 (check
 // request #518, 2026-12-28). So a margin also passes when its gap is within its kind's bar at the scale of 1.
 const MARGIN = /\.sm_(n|flow)$/;
+// The nozzle reading's GAIN by re-reacting (`dv9`, m/s, and its share of the jet speed) is two nearly equal jet speeds'
+// difference. Behind a cooled turbine almost nothing is left to react: 6e-5 m/s of 630 (check requests #632 and #636,
+// 2026-12-28), where the builds differ by 1.0e-10 m/s, 1.6e-13 of the jet speed. So it also passes within 1e-9 m/s (1e-12 as a share).
+const GAIN = /\.dv9(_frac)?$/;
+const gainBar = path => (path.endsWith('_frac') ? 1e-12 : 1e-9);
 // RUNG 112's slam: `cooling.over` is the hottest row's metal MINUS its limit, two temperatures of ~1000 K, and re-set air
 // holds it at 0 to a few mK, so its relative gap is meaningless. It takes its kind's relative bar at the metal's own scale:
 // 1e-6 K on the table gases, 1e-10 K on the perfect gas.
@@ -131,7 +136,8 @@ function compare(a, b, path, fails, kind) {
     const key = kind + (isGap ? ' thrust-gap parts (abs)' : isS ? (kind === 'march' ? ' settled gap (abs)' : ' entropy (abs)') : ' relative');
     if (!worst[key] || d > worst[key].d) worst[key] = { d, where: path };
     const gapRel = isGap && d <= GAP_REL * Math.max(Math.abs(a), Math.abs(b));
-    const shareAbs = (SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS) || (MARGIN.test(path) && Math.abs(a - b) <= bar);
+    const shareAbs = (SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS) || (MARGIN.test(path) && Math.abs(a - b) <= bar)
+      || (GAIN.test(path) && Math.abs(a - b) <= gainBar(path));
     if (!(d <= bar) && !gapRel && !shareAbs) fails.push(`${path}: browser ${a} vs native ${b} (${isS ? 'abs' : 'rel'} ${d.toExponential(2)} > ${bar})`);
     return;
   }

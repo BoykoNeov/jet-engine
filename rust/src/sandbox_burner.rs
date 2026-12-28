@@ -29,7 +29,10 @@ use crate::nox::{
     SpatialLocalPdf, SpatialPdf, ThermalNoxOpts, TransportedPdf, Unmixedness, ZonedNoxOpts,
     ZonedNoxState,
 };
+use crate::charged_cooling::Path;
 use crate::sandbox::{self, DoesNotRun, GasModel, Settings};
+use crate::sandbox_cooled_design::exhaust;
+use crate::turbofan::{build_turbofan, is_refusal};
 use crate::visuals::Json;
 
 // ---- the fixed grids (plan § 13.2, level L1) ------------------------------------------------------
@@ -408,9 +411,8 @@ pub struct Inlet {
 pub fn design_run(design: &Settings) -> Result<(Engine, EngineResult, Inlet), DoesNotRun> {
     let mut s = *design;
     s.gas = GasModel::Equilibrium;
-    // Rung 112: the burner's temperatures, pressure and mixture do not depend on the turbine's cooling air, so neither does the
-    // emission index. The airflow through it does (less the cooling air), so the fuel and NOx FLOWS here are the uncooled
-    // engine's, as station 9 is; the page says both. The switch and its knobs' refusals do not reach this view.
+    // Rung 112: the cooling air skips the burner, so nothing it reads here moves with the switch (anchor § 20). What does, the
+    // flows and the nozzle, is read off the cooled engine by [`air_json`] and [`nozzle_json`].
     s.cooling = false;
     sandbox::precheck(&s)?;
     let engine = build_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses());
@@ -567,15 +569,56 @@ pub fn exhaust_x_no(b: &BurnerSettings, z: &ZonedNoxState) -> Option<f64> {
     }
 }
 
+/// What stands in front of the nozzle: rung 14's inputs, and the factor from the burner gas's NO fraction to this gas's.
+struct Entry { far: f64, t_mix: f64, p_mix: f64, tt9: f64, pt9: f64, p9: f64, dilution: Option<f64>, share: Option<f64> }
+
+/// The gas entering the nozzle behind `design`'s burner, before any afterburner. Uncooled it carries the burner's mixture;
+/// behind a bypass fan the core nozzle is the turbofan's own (rung 109). Cooled it is the last mixer's, and NO, which no
+/// mixer reacts, keeps its moles: `x9 = x4·(1 − ε)·n(burner gas)/n(last mixer's gas)` (anchor § 20.2).
+fn nozzle_entry(design: &Settings, o: &BurnerOutcome) -> Result<Entry, DoesNotRun> {
+    let i = &o.inlet;
+    let mut e = Entry { far: i.far, t_mix: i.tt4, p_mix: i.pt4, tt9: i.tt9, pt9: i.pt9, p9: i.p9, dilution: None, share: None };
+    if design.cooling {
+        let x = exhaust(design)?;
+        e.share = Some(x.total);
+        if x.path != Path::Uncooled {
+            let moles = |far, t, p| equilibrium_composition(far, t, p).iter().map(|&(_, n)| n).sum::<f64>();
+            let m = &x.mixed_at;
+            let dilution = (1.0 - x.total) * moles(i.far, o.z.t_mix, i.pt4) / moles(m.far, m.tt, m.pt);
+            return Ok(Entry { far: m.far, t_mix: m.tt, p_mix: m.pt, tt9: x.s9.tt, pt9: x.s9.pt, p9: x.p9,
+                              dilution: Some(dilution), ..e });
+        }
+    }
+    if design.alpha > 0.0 {
+        let s = Settings { gas: GasModel::Equilibrium, cooling: false, afterburner: false, ..*design };
+        sandbox::precheck(&s)?;
+        let tf = build_turbofan(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.fan());
+        let r = tf.try_run(&s.flight(), s.mdot).map_err(|a| {
+            if is_refusal(&a) { DoesNotRun(a.0) } else { DoesNotRun(format!("{} Model message: {}", sandbox::explain(&a.0), a.0)) }
+        })?;
+        let s9 = r.core.station("9");
+        (e.tt9, e.pt9, e.p9) = (s9.tt, s9.pt, r.core.p9);
+    }
+    Ok(e)
+}
+
+/// The air that reaches the burner once the turbine has taken its own, and the fuel it burns: the emission index is per
+/// kilogram of fuel and does not move, so the NOx flow falls by the same share.
+pub fn air_json(design: &Settings) -> Result<Json, DoesNotRun> {
+    let x = exhaust(design)?;
+    Ok(jobj! { "ok" => Json::Int(1), "air_share" => fin(x.total, "air share")?,
+               "fuel_flow" => fin(x.mixed_at.far * design.mdot, "fuel flow")? })
+}
+
 /// Rung 14 on this burner: the jet expanded frozen and in equilibrium, and how the exhaust NO sits
 /// against its own equilibrium at the nozzle exit. A separate request, so a failure here leaves the
 /// burner's numbers standing.
 pub fn nozzle_json(design: &Settings, b: &BurnerSettings) -> Result<Json, DoesNotRun> {
     let (engine, o) = burner_on(design, b)?;
-    let i = o.inlet;
-    let x = exhaust_x_no(b, &o.z);
-    let nf = engine.gas.nozzle_flow(i.far, i.tt4, i.pt4, i.tt9, i.pt9, i.p9, x);
-    Ok(jobj! {
+    let e = nozzle_entry(design, &o)?;
+    let x = exhaust_x_no(b, &o.z).map(|x| e.dilution.map_or(x, |d| x * d));
+    let nf = engine.gas.nozzle_flow(e.far, e.t_mix, e.p_mix, e.tt9, e.pt9, e.p9, x);
+    let mut j = jobj! {
         "ok" => Json::Int(1),
         "x_no_exhaust" => fin_opt(x, "exhaust NO")?,
         "t9_frozen" => fin(nf.t9_frozen, "jet temperature")?, "t9_equilibrium" => fin(nf.t9_equilibrium, "jet temperature")?,
@@ -585,7 +628,11 @@ pub fn nozzle_json(design: &Settings, b: &BurnerSettings) -> Result<Json, DoesNo
         "x_no_e_entry" => fin(nf.x_no_e_entry, "equilibrium NO")?, "x_no_e_exit" => fin(nf.x_no_e_exit, "equilibrium NO")?,
         "no_collapse_ratio" => fin(nf.no_collapse_ratio, "NO collapse")?,
         "max_a" => fin_opt(nf.max_a, "NO over its equilibrium")?,
-    })
+    };
+    if let (Some(share), Json::Obj(kv)) = (e.share, &mut j) {
+        kv.push(("air_share".to_string(), fin(share, "air share")?));
+    }
+    Ok(j)
 }
 
 /// The quench path — temperature against mixing progress `β` — for the front zone the knobs make
@@ -744,11 +791,31 @@ pub fn check_requests() -> Vec<String> {
     out
 }
 
+/// Rung 112's: the nozzle reading and the air behind a cooled engine, appended last in `sandbox::check_requests`. One shaft, the
+/// opening two, a turbofan (and the same one uncooled), a hot rich burner on a convergent nozzle, a design no row of which needs
+/// air, and two refusals.
+pub fn check_cooled_requests() -> Vec<String> {
+    let two = Settings { cooling: true, ..Settings::defaults() };
+    let rich = "{\"phi_p\":1.5,\"J\":25,\"quench\":\"jets\",\"closure\":\"two_stream\"}";
+    let req = |op: &str, s: &Settings, b: &str| format!("{{\"op\":\"{op}\",\"settings\":{},\"burner\":{b}}}", s.to_json().dump_compact());
+    let fan = Settings { alpha: 6.0, ..two };
+    let mut out = Vec::new();
+    for (s, b) in [(two, "{}"), (Settings { pi_f: 1.0, ..two }, rich), (fan, "{}"),
+                   (Settings { tt4: 1900.0, nozzle: sandbox::NozzleMode::Convergent, ..two }, rich), (Settings { tt4: 950.0, pi_c: 4.0, ..two }, "{}"),
+                   (Settings { cool_stages: 1.0, ..two }, "{}"), (Settings { afterburner: true, ..two }, "{}")] {
+        out.push(req("burner_air", &s, "{}"));
+        out.push(req("burner_nozzle", &s, b));
+    }
+    out.push(req("burner_nozzle", &Settings { cooling: false, ..fan }, "{}"));
+    out
+}
+
 /// Slice 5's ops, reached through [`crate::sandbox::call`]:
 /// - `burner_defaults` → the opening knobs, the mixing models' table, the fixed grids.
 /// - `burner_inlet` (`"settings"`: the design) → the inlet the burner reads.
 /// - `burner` (`"settings"`, `"burner"`) → one burner, every field.
 /// - `burner_path` → the quench path; `burner_nozzle` → rung 14's nozzle readout.
+/// - `burner_air` → with the cooling charged, the turbine's share of the air and the fuel the rest burns (anchor § 20).
 /// - `burner_grid` (+ `"axis"`: `"phi"` / `"J"`) → a sweep's values (the page asks `burner` at each).
 pub fn call_op(op: &str, req: &Json) -> Option<Json> {
     if !op.starts_with("burner") {
@@ -789,6 +856,7 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
         })),
         "burner" => done(burner(&design, &b).and_then(|o| burner_json(&b, &o))),
         "burner_path" => done(path_json(&design, &b)),
+        "burner_air" => done(air_json(&design)),
         "burner_nozzle" => done(nozzle_json(&design, &b)),
         "burner_grid" => {
             let axis = match req.get("axis") { Some(Json::Str(a)) => a.clone(), _ => String::new() };

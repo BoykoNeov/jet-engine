@@ -1616,7 +1616,7 @@ A design needing over half the compressor's air was first worded by that cap; th
 
 **Browser build** (Linux, Node and headless Chrome): all 585 replies within the page's existing bars; the re-set slam took 110 ms in the worker.
 
-**Not built then:** *Size the blades* (the rest of D16; since: § 17), *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17, and D14's
+**Not built then:** *Size the blades* (the rest of D16; since: § 17), *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17 (since: § 20), and D14's
 switch ON, which waits for them.
 
 ## 17. Part 8 — *Size the blades* charged (D16's second half; 2026-12-27)
@@ -1696,7 +1696,7 @@ compressor air as hot as the metal's limit, or too little pressure left at the n
 
 **Cost, native, a lever throttle:** perfect gas 3 → 22–38 ms (every row's vanes 50 → 155–225 ms); thermally perfect 37–117 → 160–585 ms.
 
-**Not built then:** *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17, and D14's switch ON.
+**Not built then:** *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17 (since: § 20), and D14's switch ON.
 
 ## 18. Part 9 — *Cool the turbine* charged (D28, D40; 2026-12-27)
 
@@ -1756,7 +1756,7 @@ moved by more than 1.6e-11. 14 400 random points (13 161 ran) and 450 knob forms
 **The knob form's end.** Throats cut for a heavily cooled engine have no point for a bare one far past its design; the search now stops at the hottest burner it solves at.
 Rung 93's engine is searched so too: the old search failed whenever 2400 K did not solve, so only such "no answer" replies can differ.
 
-**Not built then:** an afterburner with cooling in *Fly it* (since: § 19), D17, and D14's switch ON, which waits for them (§ 16).
+**Not built then:** an afterburner with cooling in *Fly it* (since: § 19), D17 (since: § 20), and D14's switch ON, which waits for them (§ 16).
 
 ## 19. Part 10 — the afterburner on the cooled engine, flown (2026-12-28)
 
@@ -1826,7 +1826,7 @@ common reason, and the extra air taken on two shafts is what outweighs it.
 - **Below choke** rung 102's dry throat, the core's over `π_fh`, passes less than the core's, so a standing engine whose nozzle is unchoked leaves
   its design point unlit by about 5 % in speed, cooled or not. That is rung 102's sizing rule, left alone.
 
-**Not built:** D17, and D14's switch ON, which waits for it (§ 16). Refused as before: an afterburner beside a fan or the vane law, and on two shafts the equilibrium
+**Not built then:** D17 (since: § 20), and D14's switch ON, which waits for it (§ 16). Refused as before: an afterburner beside a fan or the vane law, and on two shafts the equilibrium
 gas with one.
 
 ## 20. Part 11 — the *Burner* view's nozzle reading on the cooled engine (D17; 2026-12-28)
@@ -1868,3 +1868,26 @@ Engines: the opening two-shaft design and the same on one shaft, at `Tt4` 1500 a
 - **N4** The speed gained by re-reacting falls by more than half at 1900 K, and the CO entering the nozzle by more than half: the mixers already burned most of the CO, by
   assumption (D18).
 - **N5** The hotter burner widens both N3's ratio and the NOx flow's loss.
+
+### 20.5 Results
+
+`sandbox_cooled_design::exhaust` (one design run, no free-cooled twin), read by `sandbox_burner`'s `burner_nozzle` and the new op `burner_air`; gates
+`rust/tests/rung112_burner.rs`. About 1 ms a reading.
+
+| engine, `Tt4` | air | NO carried in, × | jet, K | NO over its equilibrium | § 20.4's size | re-reacting gain, % |
+|---|---|---|---|---|---|---|
+| two shafts, 1500 | 6.7 % | 0.935 | 812 → 782 | 250 → 382 (× 1.53) | × 1.56 | 0.0068 → 0.0003 |
+| two shafts, 1900 | 17.4 % | 0.832 | 1063 → 949 | 20 → 51 (× 2.50) | × 2.84 | 0.091 → 0.005 |
+| one shaft, 1500 | 8.4 % | 0.918 | 812 → 773 | 250 → 437 (× 1.75) | × 1.80 | 0.0068 → 0.0002 |
+| one shaft, 1900 | 19.3 % | 0.814 | 1063 → 933 | 20 → 60 (× 2.94) | × 3.38 | 0.091 → 0.004 |
+
+- **N1, N3, N4, N5 hold. N2 holds at 1500 K and misses at 1900 K**: the NO falls by 0.61 and 0.67 points less than the share, not within 0.3. I had
+  waved the moles away. Burning CH2 adds half a mole of gas per carbon (`0.5·28.96/14.03` = 1.03 per unit of fuel-air ratio), so the excess is
+  `1.03·f·ε(1 − ε)`; that gives 0.62 and 0.67.
+- **N3 is not a law of every engine.** Of 245 random designs that read both ways, 5 end up CLOSER to equilibrium. All have pressure ratios above 35:
+  the cooling costs so much turbine pressure that the jet expands less and comes out hardly colder, or hotter (542 → 578 K). Then the dilution wins. The
+  formula of N3 still calls the sign except near a tie.
+- **N4 is partly the assumption, not the nozzle**: D18 lets the gas react to balance at each mixer.
+- **The fan's fault (§ 20.3):** at bypass 6 the uncooled core jet reads 683 m/s where it read the turbojet's.
+
+**Not built:** D14's switch ON (`COOLING_OPENS`), nothing left in front of it. It waits for the user.

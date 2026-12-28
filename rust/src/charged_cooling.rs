@@ -549,6 +549,9 @@ impl ChargedDesign {
         &self.stations.iter().find(|(l, _)| *l == label).unwrap_or_else(|| panic!("no station {label}")).1
     }
 
+    /// The condition station 5's mixture was last re-balanced and frozen at (D18): the last mixer's outlet, not the burner's.
+    pub fn mixed_at(&self) -> &FlowState { &self.frozen_at }
+
     /// Fuel over FACE air — `f·(1 − Σε)`, station 5's own ratio.
     pub fn fuel(&self) -> f64 { self.station("5").far }
 

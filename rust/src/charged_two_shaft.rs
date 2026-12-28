@@ -278,6 +278,9 @@ impl TwoShaftDesign {
     pub fn station(&self, label: &str) -> &FlowState { self.result.core.station(label) }
     pub fn performance(&self) -> &Performance { &self.result.core.performance }
 
+    /// The condition station 5's mixture was last re-balanced and frozen at (D18): the last mixer's outlet, not the burner's.
+    pub fn mixed_at(&self) -> &FlowState { &self.frozen_at }
+
     /// Where the taps sit, for the same design on another gas (`None`: no taps were asked for).
     pub fn taps(&self) -> Option<Taps> { self.compressor.as_ref().map(|c| Taps::of(c, &self.rows)) }
 

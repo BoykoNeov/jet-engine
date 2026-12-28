@@ -1356,7 +1356,10 @@ footer h2.sec { margin: 8px 0 4px; }
       <p class="note" id="bn-nozzle-note">The jet expanded twice from the same turbine exit: with its gas frozen (what the engine model
         assumes) and re-reacting as it cools. NO is carried frozen; above 1 in the last row, the exhaust holds more NO than
         equilibrium would allow at the exit, and stays that way (rung 27 showed the freeze is earned).<span id="bn-nozzle-cool" hidden>
-        <b>Your Design view charges the turbine's cooling air; this reading does not yet:</b> it is the uncooled engine's nozzle.</span></p>
+        <b>The turbine's cooling air is counted.</b> It has mixed back in by here, and it thins the NO a little. Usually it
+        also cools the jet, and NO's equilibrium falls much faster than that, so the exhaust ends up further above it. At very high pressure ratios
+        the air can cost so much pressure that the jet comes out no colder, and then it does not. Little CO is left to burn in the nozzle, because the model lets
+        the gas react to balance each time cooling air mixes in.</span><span id="bn-nozzle-ab" hidden> This is the gas before your afterburner.</span></p>
     </div>
     <div class="card" id="eng-card" hidden>
       <h2 class="sec">The engine you designed, cut open</h2>
@@ -2132,7 +2135,8 @@ function showSettings() {
   // Rung 112: the design's cooling air; the card with each row's air is shown by a cooled reply (Design and Fly it).
   const charged = S.cooling === 1;
   $("cooling-on").checked = charged; $("cool-air-box").hidden = !charged; $("cool-air-off").hidden = charged;
-  $("bn-nozzle-cool").hidden = !charged;
+  if (!charged) $("bn-nozzle-cool").hidden = true;         // shown by a cooled reading (renderNozzle)
+  $("bn-nozzle-ab").hidden = S.afterburner !== 1;
   if (!(fly && cooledF()) && !(mode === "design" && charged)) $("fly-cool-card").hidden = true;
   for (const id of ["fly-set", "fly-ab-set", "fly-cool-set", "fly-tiles", "map-card", "slam-set", "slam-card"]) $(id).hidden = !fly;
   $("fly-tiles").hidden = !fly || twoF(); $("fly2-tiles").hidden = !fly || !twoF();       // rung 111
@@ -3565,7 +3569,10 @@ async function runBurner() {
   if (my !== bnGen || t.killed) return;
   $("timing").textContent = `${t.ms < 1000 ? t.ms.toFixed(0) + " ms" : (t.ms / 1000).toFixed(1) + " s"} in the ${model.mode}`;
   if (t.trap || !t.reply.ok) { bnBad(t, "This burner does not run"); return; }
-  bnRun = t.reply;
+  // Rung 112: with the cooling air charged only part of the air reaches the burner, which itself does not change.
+  const ta = S.cooling === 1 ? await bnAsk(JSON.stringify({ op: "burner_air", settings: S })) : null;
+  if (my !== bnGen || (ta && ta.killed)) return;
+  bnRun = ta ? { ...t.reply, air: ta.trap ? { ok: 0, reason: ta.trap.plain } : ta.reply } : t.reply;
   $("bad").classList.remove("show");
   for (const id of ["bn-out", "bn-card", "bn-bell-card", "bn-jet-card"]) $(id).classList.remove("stale");
   $("status").textContent = `Burner of the Design engine, on the equilibrium gas: ${{ instant: "instant dilution", time: "dilution over a set time",
@@ -3642,12 +3649,12 @@ const BN_ROWS = [
   ["NO made, total (g per kg of fuel)", r => r.ei_total, 4],
   ["…of which thermal (the Zeldovich reactions)", r => r.ei_thermal, 4],
   ["…of which prompt (its size imposed)", r => (r.burner.prompt ? r.ei_prompt : null), 4],
-  ["NOx flow (g/s)", r => r.nox_flow, 4],
+  ["NOx flow (g/s)", r => bnFlow(r), 4],
   ["If the burner were perfectly mixed, rung 7 (g/kg)", r => r.ei_mixed, 3],
   ["Air into the burner: temperature (K)", r => r.inlet.Tt3, 5],
   ["Air into the burner: pressure (kPa)", r => r.inlet.pt4 / 1e3, 4],
   ["Burner as a whole: richness", r => r.inlet.phi, 4],
-  ["Fuel flow (kg/s)", r => r.inlet.fuel_flow, 4],
+  ["Fuel flow (kg/s)", r => bnFuel(r), 4],
   ["Front zone: share of the air (%)", st("alpha", 100), 4],
   ["Front zone: flame temperature (K)", st("t_primary"), 5],
   ["Front zone: NO, % of its equilibrium", st("fraction_of_equil", 100), 3],
@@ -3670,11 +3677,18 @@ const BN_ROWS = [
   ["Rich pockets lingering longest: extra-NO ratio (above 1 adds NO)", r => r.state.corr_ratio ?? r.state.corr_ratio_local ?? null, 4],
   ["Dwell shape factor F (its minimum is the best jet)", st("f_shape"), 4],
 ];
+// The fuel this burner really burns (kg/s), and its NOx (g/s): null where the cooled design does not run.
+const bnFuel = r => !r.air ? r.inlet.fuel_flow : r.air.ok ? r.air.fuel_flow : null;
+const bnFlow = r => !r.air ? r.nox_flow : r.air.ok ? r.ei_total * r.air.fuel_flow : null;
 function renderBurner() {
   const r = bnRun, p = bnPinned;
   if (!r) return;
   const tile = (id, f, up) => { $("v-" + id).textContent = fmt(f(r), 4); $("d-" + id).textContent = p ? delta(f(r), f(p), up)[0] : ""; };
-  tile("bei", x => x.ei_total, false); tile("bflow", x => x.nox_flow, false);
+  tile("bei", x => x.ei_total, false); 
+  const flow = bnFlow(r), pflow = p ? bnFlow(p) : null;
+  $("v-bflow").textContent = flow === null ? "–" : fmt(flow, 4);
+  $("d-bflow").textContent = flow !== null && pflow !== null ? delta(flow, pflow, false)[0]
+    : r.air && r.air.ok && !p ? `${fmt(r.air.air_share * 100, 3)} % of the air cools the turbine instead` : "";
   tile("btp", x => x.state.t_primary, false); tile("bmix", x => x.ei_mixed, false);
   if (!p) {
     $("d-bei").textContent = r.burner.prompt ? `thermal ${fmt(r.ei_thermal, 3)} + prompt ${fmt(r.ei_prompt, 3)}` : "thermal NO";
@@ -3683,10 +3697,11 @@ function renderBurner() {
   }
   const i = r.inlet;
   $("bn-inlet").textContent = `Read off the Design engine on the equilibrium gas: air arrives at ${fmt(i.Tt3, 4)} K and ${fmt(i.pt4 / 1e3, 4)} kPa, ` +
-    `leaves at ${fmt(i.Tt4, 4)} K, burning ${fmt(i.fuel_flow * 1e3, 4)} g/s of fuel (richness ${fmt(i.phi, 3)} overall). ` +
-    `A higher pressure ratio sends hotter air in, and the front zone burns hotter: try it with the cycle knobs.` +
-    (S.cooling === 1 ? " The fuel and NOx flows are for all the compressor's air: your Design view takes the turbine's cooling air out of it first, " +
-      "which this view does not do yet, so there both flows are smaller by that share. The grams per kilogram of fuel are the same." : "");
+    `leaves at ${fmt(i.Tt4, 4)} K, ` + (bnFuel(r) === null ? "" : `burning ${fmt(bnFuel(r) * 1e3, 4)} g/s of fuel `) + `(richness ${fmt(i.phi, 3)} overall). ` +
+    (!r.air ? "" : !r.air.ok ? `How much fuel and NOx that makes is not known, because the cooled engine does not run: ${r.air.reason} `
+      : r.air.air_share > 0 ? `The turbine's cooling takes ${fmt(r.air.air_share * 100, 3)} % of the compressor's air before it gets here, so less fuel is burned and less NOx made. ` +
+        `The grams per kilogram of fuel do not change. ` : "No row of this turbine needs cooling air. ") +
+    `A higher pressure ratio sends hotter air in, and the front zone burns hotter: try it with the cycle knobs.`;
   $("bn-pin-head").textContent = p ? "Pinned" : "";
   const tb = $("bn-table").tBodies[0]; tb.innerHTML = "";
   for (const [name, f, sig] of BN_ROWS) {
@@ -3712,6 +3727,7 @@ function renderNozzle() {
   const z = bnNozzle, p = bnPinned && bnPinned.nozzle;
   const tb = $("bn-nozzle").tBodies[0]; tb.innerHTML = "";
   $("bn-nz-pin-head").textContent = p ? "Pinned" : "";
+  $("bn-nozzle-cool").hidden = !(z && z.ok && z.air_share > 0);
   if (!z) return;
   if (!z.ok) {
     const tr = tb.insertRow(), c = tr.insertCell(); c.colSpan = 3; c.className = "nomod";
