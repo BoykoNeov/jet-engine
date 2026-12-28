@@ -1,0 +1,7 @@
+pinned Tt4 1100: nu 1.000 Choked  slopes with speed at held fuel: compressor power 3.35, turbine power 1.15 (airflow 2.12, Tt4 -0.95); compressor power over design 1.000; 1/rate 0.4538 tau
+pinned Tt4 1004: nu 0.950 Choked  slopes with speed at held fuel: compressor power 3.36, turbine power 1.18 (airflow 2.07, Tt4 -0.87); compressor power over design 0.852; 1/rate 0.4859 tau
+pinned Tt4 914: nu 0.900 Subsonic  slopes with speed at held fuel: compressor power 3.35, turbine power 1.40 (airflow 2.00, Tt4 -0.77); compressor power over design 0.721; 1/rate 0.5754 tau
+pinned Tt4 847: nu 0.850 Subsonic  slopes with speed at held fuel: compressor power 3.35, turbine power 1.69 (airflow 1.93, Tt4 -0.70); compressor power over design 0.603; 1/rate 0.7229 tau
+pinned Tt4 758: nu 0.750 Subsonic  slopes with speed at held fuel: compressor power 3.32, turbine power 2.14 (airflow 1.76, Tt4 -0.60); compressor power over design 0.407; 1/rate 1.1737 tau
+page Tt4 1500: nu 1.000 Choked  slopes with speed at held fuel: compressor power 3.45, turbine power 1.16 (airflow 2.43, Tt4 -1.21); compressor power over design 1.000; 1/rate 0.4361 tau
+page Tt4 941: nu 0.750 Choked  slopes with speed at held fuel: compressor power 3.68, turbine power 1.43 (airflow 2.34, Tt4 -0.88); compressor power over design 0.389; 1/rate 0.6421 tau

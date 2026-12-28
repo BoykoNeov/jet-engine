@@ -1,0 +1,35 @@
+PINNED pi_c 5, 1100 K, sea-level static: nu 1.0000  63% time 0.4525 tau (half the step 0.4525; -1% fuel 0.4551)  speed change per fuel change 0.238
+   nu 1.0000 (Tt4 1100 K): 0.4525 tau, x nu = 0.4525, against nu 1: +0.0 %
+   nu 0.9500 (Tt4 1004 K): 0.4845 tau, x nu = 0.4603, against nu 1: +1.7 %
+   nu 0.9000 (Tt4 914 K): 0.5703 tau, x nu = 0.5133, against nu 1: +13.4 %
+   nu 0.8500 (Tt4 847 K): 0.7165 tau, x nu = 0.6091, against nu 1: +34.6 %
+   nu 0.8000 (Tt4 796 K): 0.9051 tau, x nu = 0.7241, against nu 1: +60.0 %
+   nu 0.7500 (Tt4 758 K): 1.1596 tau, x nu = 0.8697, against nu 1: +92.2 %
+  sensitivity pi_c 4: nu 1.0000  63% time 0.4368 tau (half the step 0.4368; -1% fuel 0.4395)  speed change per fuel change 0.239
+   nu 1.0000 (Tt4 1100 K): 0.4368 tau, x nu = 0.4368, against nu 1: +0.0 %
+   nu 0.9500 (Tt4 999 K): 0.4891 tau, x nu = 0.4646, against nu 1: +6.4 %
+   nu 0.9000 (Tt4 921 K): 0.6145 tau, x nu = 0.5531, against nu 1: +26.6 %
+   nu 0.8500 (Tt4 865 K): 0.7737 tau, x nu = 0.6577, against nu 1: +50.6 %
+   nu 0.8000 (Tt4 824 K): 0.9872 tau, x nu = 0.7897, against nu 1: +80.8 %
+   nu 0.7500 (Tt4 796 K): 1.2932 tau, x nu = 0.9699, against nu 1: +122.0 %
+  sensitivity pi_c 6: nu 1.0000  63% time 0.4669 tau (half the step 0.4669; -1% fuel 0.4696)  speed change per fuel change 0.237
+   nu 1.0000 (Tt4 1100 K): 0.4669 tau, x nu = 0.4669, against nu 1: +0.0 %
+   nu 0.9500 (Tt4 1009 K): 0.4993 tau, x nu = 0.4744, against nu 1: +1.6 %
+   nu 0.9000 (Tt4 918 K): 0.5494 tau, x nu = 0.4944, against nu 1: +5.9 %
+   nu 0.8500 (Tt4 844 K): 0.6919 tau, x nu = 0.5881, against nu 1: +26.0 %
+   nu 0.8000 (Tt4 788 K): 0.8733 tau, x nu = 0.6986, against nu 1: +49.6 %
+   nu 0.7500 (Tt4 744 K): 1.1130 tau, x nu = 0.8347, against nu 1: +78.8 %
+  sensitivity convergent nozzle: nu 1.0000  63% time 0.4525 tau (half the step 0.4525; -1% fuel 0.4551)  speed change per fuel change 0.238
+   nu 1.0000 (Tt4 1100 K): 0.4525 tau, x nu = 0.4525, against nu 1: +0.0 %
+   nu 0.9500 (Tt4 1004 K): 0.4845 tau, x nu = 0.4603, against nu 1: +1.7 %
+   nu 0.9000 (Tt4 914 K): 0.5703 tau, x nu = 0.5133, against nu 1: +13.4 %
+   nu 0.8500 (Tt4 847 K): 0.7165 tau, x nu = 0.6091, against nu 1: +34.6 %
+   nu 0.8000 (Tt4 796 K): 0.9051 tau, x nu = 0.7241, against nu 1: +60.0 %
+   nu 0.7500 (Tt4 758 K): 1.1596 tau, x nu = 0.8697, against nu 1: +92.2 %
+  sensitivity page design, fan ratio 1, no charge: nu 1.0000  63% time 0.4349 tau (half the step 0.4349; -1% fuel 0.4373)  speed change per fuel change 0.254
+   nu 1.0000 (Tt4 1500 K): 0.4349 tau, x nu = 0.4349, against nu 1: +0.0 %
+   nu 0.9500 (Tt4 1390 K): 0.4598 tau, x nu = 0.4368, against nu 1: +0.4 %
+   nu 0.9000 (Tt4 1279 K): 0.4910 tau, x nu = 0.4419, against nu 1: +1.6 %
+   nu 0.8500 (Tt4 1166 K): 0.5305 tau, x nu = 0.4509, against nu 1: +3.7 %
+   nu 0.8000 (Tt4 1053 K): 0.5792 tau, x nu = 0.4634, against nu 1: +6.6 %
+   nu 0.7500 (Tt4 941 K): 0.6401 tau, x nu = 0.4800, against nu 1: +10.4 %

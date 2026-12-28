@@ -3,7 +3,8 @@
 **Status: SKELETON, 2026-12-07.** The sources, the time-scale definition and the pre-registered predictions (§ 4)
 are written BEFORE any code. Open design choices are listed in § 7; none is settled by measuring.
 **CHECKED against rung 112's page 2026-12-28 (§ 8), still before any rung-113 code: D6's turbine rule cannot be built as written
-(O12), and P5–P7 name engines the page no longer opens on (O13). Both are open; read § 8 before §§ 3.2 and 4.**
+(O12), and P5–P7 name engines the page no longer opens on (O13). Both are open; read § 8 before §§ 3.2 and 4.
+P1 and P1b are SCORED, both MISS (§ 8.5).**
 
 **Renumbered and split 2026-12-07 (D19, the user's):** this was the rung-112 anchor. The turbine cooling air it
 decided to charge (D7) became **rung 112, built first** — its decisions (D8–D10, D12–D19) and items (O7–O11) moved to
@@ -406,3 +407,29 @@ speed rung 112 charged the spin-up at. On the opening LP turbine that leaves out
   `τ`, at a step of 0.005 τ. Bar [0.7, 1.4].
 - **P1b:** the same step from the steady points at `ν` = 0.75, 0.80, … 1.00; every `τ_small·ν` within ±25 % of its value at `ν` = 1.
 - **Sensitivities, no bar:** `π_c` 4 and 6; a convergent nozzle; the page's opening design at fan ratio 1, cooling off.
+
+### 8.5 P1 SCORED (2026-12-28) — both halves MISS, and it matters for the page
+
+`docs/plans/scratch-archive/rung113/p1.txt`, existing code only (rungs 34/35's spool as the page's one-shaft slam builds it).
+
+| | bar | measured | |
+|---|---|---|---|
+| P1 | [0.7, 1.4] τ | **0.4525 τ** (0.4525 at half the step; 0.455 for −1 % fuel) | **MISS** |
+| P1b | `τ_small·ν` within ±25 % over `ν` 0.75–1 | +1.7 % at 0.95, +13.4 % at 0.90, **+34.6 %** at 0.85, **+92 %** at 0.75 | **MISS** |
+
+Sensitivities: 0.437 / 0.467 τ at `π_c` 4 / 6; the convergent nozzle identical; the page's opening design at fan ratio 1, 0.435 τ, and its `τ_small·ν`
+stays within +10.4 % down to `ν` 0.75.
+
+**Why P1 misses.** Near a steady point the time is `τ` over the difference between the two power slopes with speed, at held fuel. The model's
+are 3.35 (compressor) and 1.15 (turbine), so `1/2.20` = 0.454 τ. As TORQUE slopes, 2.35 and 0.15. The RM's eq. 12, which makes its time constant equal
+`τ`, needs 1 and 0. It does not derive the 1: it takes the turbine's slope as zero (pp. 5, 7) and fits `n = 1` to "the measured responses of several
+engines" (p. 6). So the model agrees with the RM on the turbine and not on the compressor, whose torque climbs over twice as fast with speed
+as those engines' responses implied. I had read `τ_RM = I·N/Q` as a property of any engine; it is a fit. What the real engines
+have that the model lacks (heat soaking into metal, fuel-system lag, a different chart) is NOT established here.
+
+**Why P1b misses.** On that engine the nozzle unchokes between `ν` 0.95 and 0.90; below that the turbine's slope climbs (1.18 → 2.14) and the net slope falls. The
+page's cruise engine keeps its nozzle choked throughout and nearly follows the RM's rule.
+
+**What it means for the rung.** `τ = I·ω²/P_ref` still converts `τ` into seconds exactly (§ 1). But a model engine with an RM engine's own
+inertia would answer a small fuel step 1.8 to 2.8 times faster than that engine was measured to. The page must say so beside its seconds: a right
+rotor weight does not make the model's response time right. P2's `τ` bar compares `I·ω²/P`, so it is not touched.
