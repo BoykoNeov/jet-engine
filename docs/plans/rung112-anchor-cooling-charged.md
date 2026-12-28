@@ -1911,12 +1911,14 @@ blades*, *Cool the turbine*) says nothing about the Design engine, which stays a
 **A fault found on the way, older than this rung.** A shared *Design* link set the knobs and never ran them: the boxes said pressure ratio 20, the
 numbers were the opening engine's at 10. The only link check used *Fly it*, which runs. The Design engine is now run as soon as the link has set it.
 
-**The words.** Every *Try this* entry and every number in `EXPERIMENTS.md` was read again on the charged engine. All the directions
-hold. New or changed:
+**The words.** Every *Try this* entry and every number in `EXPERIMENTS.md` was read again on the charged engine. The directions
+hold, bar the ones below. New or changed:
 
 - *Pay for the turbine's cooling air* had become the opening, so it is turned round: *Cool the turbine for free*, on *Design* and on *Fly it*.
 - Part way back the charged engine pushes HARDER than the free-cooled one (1300 K: 11.31 against 10.73 kN), though less at the design throttle. The air a
   cooler turbine no longer needs drives the shafts, which slow less (§ 17's finding, now in thrust).
+- *Thrust asked for, beside the limiter* said the thrust comes about as late as in the opening run; it comes sooner (1.22 against 1.42 τ), exactly as late as the
+  same fast move without the governor. It says that now.
 - Overall efficiency no longer rises all the way with flight speed: 41.7 % at Mach 2, 44.5 % at 2.2, 41.3 % at 2.5, where the air takes 23 %.
 
 **Held by** `sandbox_experiments.rs` (its settings are the page's opening, read off the template's constant; the guide's words too) and

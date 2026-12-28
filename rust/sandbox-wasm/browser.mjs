@@ -1621,7 +1621,7 @@ try {
   check('reset_brings_back_the_charged_opening', JSON.stringify(await ev('window.sandbox.last')) === JSON.stringify(oD), 'differs');
   const enter = async (v, ready) => { const t = Date.now(); await ev(`document.getElementById('mode-${v}').click()`);
     const ok = await waitFor(`window.sandbox.view() === '${v}' && (${ready})`, 120000); times[v] = ok ? Date.now() - t : 0; return ok; };
-  const oE = await enter('engine', `window.sandbox.cut || window.sandbox.last`) && await ev(`S.cooling`);
+  const oE = await enter('engine', `window.sandbox.engState === 'done'`) && await ev(`engCut.real`);
   await enter('burner', `window.sandbox.bnLast`);
   const oB = await waitFor(`window.sandbox.bnLast && window.sandbox.bnLast.air`, 60000) && await ev('window.sandbox.bnLast.air');
   const oBn = natLike('burner_air', 'settings', await ev('S'));
@@ -1633,16 +1633,17 @@ try {
   const oS = await enter('blades', `window.sandbox.state === 'ran' && window.sandbox.last.lp && window.sandbox.lever === 9`) && await ev('window.sandbox.last');
   const oSn = natLike('blade_size', 'blades', await ev('B'));
   const oC = await enter('controls', `window.sandbox.ctlState === 'done' && window.sandbox.last.controls`) && await ev('window.sandbox.last');
-  check('every_view_opens_charged', oE === 1 && !!oB && !!oBn && !close(oB, oBn.air ?? oBn)
+  const oEn = natFor('cutaway', { cooling: 1 });
+  check('every_view_opens_charged', oE && oE.run.cooling && !!oEn && !close(oE, oEn) && !!oB && !!oBn && !close(oB, oBn.air ?? oBn)
         && oF && oF[0] === 'reset' && Math.abs(oF[1] - 1) < 1e-5 && Math.abs(oF[2] - oF[4]) < 1e-5 && oF[3] && !!oFn && !close(oFl, oFn)
         && !!oSn && !close(oS, oSn) && !close(oC, ctlCooled.reply),
-        JSON.stringify([oE, oB, oBn && close(oB, oBn.air ?? oBn), oF, oFn ? close(oFl, oFn) : 'no native fly', oSn && close(oS, oSn), close(oC, ctlCooled.reply)]));
+        JSON.stringify([oEn ? close(oE, oEn) : 'no native cutaway', oB, oBn && close(oB, oBn.air ?? oBn), oF, oFn ? close(oFl, oFn) : 'no native fly', oSn && close(oS, oSn), close(oC, ctlCooled.reply)]));
   console.log('  openings, ms: ' + JSON.stringify(times));
   // Links. An old one names no switch: off, and the numbers are that setup's (a Design link used to show the opening's).
   const says = [];
   for (const [v, body, ready, read] of [
     ['design', { design: { pi_c: 20 } }, `window.sandbox.state === 'ran'`, `[window.sandbox.last.settings.pi_c === 20, !window.sandbox.last.cooling, S.cooling === 0]`],
-    ['engine', { design: { pi_c: 20 } }, `window.sandbox.view() === 'engine'`, `[S.pi_c === 20, S.cooling === 0]`],
+    ['engine', { design: { pi_c: 20 } }, `window.sandbox.view() === 'engine' && window.sandbox.engState === 'done'`, `[Math.abs(engCut.real.run.settings.pi_c - 20) < 1e-9, !engCut.real.run.cooling, S.cooling === 0]`],
     ['burner', { burner: { phi_p: 1.5 } }, `window.sandbox.bnLast && window.sandbox.bnLast.burner.phi_p === 1.5`, `[!window.sandbox.bnLast.air, S.cooling === 0]`],
     ['fly', { fly: { Tt4: 1300 } }, `window.sandbox.last.fly && window.sandbox.last.fly.Tt4 === 1300`, `[!window.sandbox.last.cooling, F.cooling === 'off', F.design.cooling === 0]`],
     ['blades', { blades: { Tt4: 1450 } }, `window.sandbox.last.lp && window.sandbox.last.blades.Tt4 === 1450`, `[!window.sandbox.last.cooling, B.cooling === 'off', S.cooling === 1]`],

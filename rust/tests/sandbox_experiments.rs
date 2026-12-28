@@ -626,6 +626,10 @@ fn the_charged_opening_does_what_the_guides_words_say() {
         assert!(num(paid.at("cooling").at("total")) < num(fly(&[]).at("cooling").at("total")), "{t} K: the air does not shrink");
     }
     assert!(kn(&fly(&[])) < kn(&fly(&[("cooling", s("off"))])));
+    // *Try this*, Controls: beside the limiter the governor's head start is gone (the thrust comes as late as without it).
+    let fast = |p: &[(&str, Json)]| to_frac(&controls(&[&[("ramp", f(0.1))][..], p].concat()), 0.95);
+    let limited = fast(&[("hold", s("thrust")), ("govern", i(1)), ("redline_on", i(1))]);
+    assert!(limited >= fast(&[]) - 1e-9 && limited > 3.0 * fast(&[("hold", s("thrust")), ("govern", i(1))]), "{limited}");
     let ov = |m: f64| pct(&design(&[("M0", f(m))]), "eta_overall");
     assert!(ov(2.2) > ov(2.0) && ov(2.5) < ov(2.0));
 }
