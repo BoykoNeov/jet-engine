@@ -1475,9 +1475,17 @@ try {
   // Lit AND charged: the Design view runs it, Fly it says in words that it cannot yet.
   await ev(`window.sandbox.design()`);
   const litOn = await ev(`window.sandbox.set({afterburner: 1})`, 60000), litOnFly = await ev(`window.sandbox.fly({})`, 60000);
-  const litWords = await ev(`document.getElementById('bad-plain').textContent`);
-  check('a_charged_afterburner_runs_on_design_and_is_refused_in_words_on_fly_it', litOn === 'ran' && litOnFly === 'does-not-run'
-        && /not charged with an afterburner fitted yet/.test(litWords), JSON.stringify([litOn, litOnFly, litWords]));
+  const coolLit = await ev(`(({afterburner: a, cooling: c}) => ({mode: a && a.mode, fab: a && a.f_ab, air: c && c.total, box: !document.getElementById('fly-cool-card').hidden}))(window.sandbox.last)`);
+  check('a_charged_afterburner_runs_on_design_and_on_fly_it', litOn === 'ran' && litOnFly === 'ran'
+        && coolLit.mode === 'lit' && coolLit.fab > 0 && coolLit.air > 0 && coolLit.box, JSON.stringify([litOn, litOnFly, coolLit]));
+  // The tiles stand beside the same engine unlit: held at its dry size the lit engine makes less thrust, by the rule more, and the rows' air is shown.
+  const litRead = async p => { await ev(`window.sandbox.fly(${JSON.stringify(p)})`, 60000);
+    return ev(`(() => { const r = window.sandbox.last, a = r.afterburner; return a ? [r.thrust / a.dry.thrust, a.a8_ratio, document.getElementById('v-ab-a8').textContent,
+      r.stations.some(x => x.label === '7'), document.querySelector('#out').textContent.includes('NaN')] : null; })()`); };
+  const litHeld = await litRead({ab: 'lit', a8_match: 0, a8_ratio: 1}), litRule = await litRead({ab: 'lit', a8_match: 1});
+  check('a_cooled_afterburner_needs_its_nozzle_opened', litHeld && litRule && litHeld[0] < 1 && litRule[0] > 1.2 && litHeld[1] === 1 && litRule[1] > 1.1
+        && litRule[2] === String(+litRule[1].toFixed(3)) && litRule[3] && !litRule[4], JSON.stringify([litHeld, litRule]));
+  if (process.env.SANDBOX_SHOTS) { await shot('fly-cooled-lit'); await shot('fly-cooled-lit-phone', 390); }
   await ev(`window.sandbox.design()`);
   await ev(`window.sandbox.set({afterburner: 0})`, 60000);
   await ev(`window.sandbox.design()`);

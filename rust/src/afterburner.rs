@@ -422,13 +422,28 @@ pub const REFUSED: &str = "afterburner refused";
 
 fn refused(what: &str) -> Abort { Abort(format!("{REFUSED}: {what}")) }
 
+/// A bare refusal ([`REFUSED`]) as a sentence that names the wall alone, no temperature.
+pub(crate) fn refusal_words(e: &Abort, tt7: f64) -> Abort {
+    let wall = e.0.trim_start_matches(REFUSED).trim_start_matches(": ");
+    Abort(match wall {
+        "too hot" => format!("The afterburner cannot reach {:.0} K at this throttle and flight: burning all the \
+                              oxygen left in the gas falls short.", tt7),
+        "too cold" => format!("The afterburner cannot cool the gas: it leaves the turbine hotter than the {:.0} K \
+                               asked at this throttle and flight.", tt7),
+        "the duct entry chokes" => "The gas leaves the turbine faster than the afterburner duct can pass it at \
+                                    this throttle and flight: it would choke at the duct's entry.".to_string(),
+        _ => format!("Heating the gas to {:.0} K would choke the afterburner duct at this throttle and flight.",
+                     tt7),
+    })
+}
+
 /// Is this the afterburner (or its duct) saying no — named or not — rather than the core failing?
 pub fn is_refusal(e: &Abort) -> bool {
     e.0.starts_with(REFUSED) || e.0.starts_with("The afterburner cannot") || e.0.contains("the afterburner duct")
 }
 
 /// [`try_afterburn`], with its refusals named (`name`) or bare ([`REFUSED`]).
-fn afterburn(
+pub(crate) fn afterburn(
     gas: &Gas, s4: &FlowState, s5: &FlowState, mdot_air: f64, ab: &Afterburner, mode: AbMode, name: bool,
 ) -> Result<(FlowState, AbDetail), Abort> {
     let (tt5, f5) = (s5.tt, s5.far);
@@ -694,7 +709,7 @@ fn t_sonic(gas: &Gas, far: f64, tt: f64) -> Result<f64, Abort> {
 }
 
 /// The duct area passing `mdot` at `(tt, pt, far)` at Mach `m` — the design capture of `A6`.
-fn area_at_mach(gas: &Gas, far: f64, tt: f64, pt: f64, mdot: f64, m: f64) -> f64 {
+pub(crate) fn area_at_mach(gas: &Gas, far: f64, tt: f64, pt: f64, mdot: f64, m: f64) -> f64 {
     let (t, p, v) = static_at_mach(gas, far, tt, 1.0, m);
     mdot * powp(tt, 0.5) / (pt * (p / (gas.r_t_at(far) * t) * v * powp(tt, 0.5)))
 }
@@ -703,7 +718,7 @@ fn area_at_mach(gas: &Gas, far: f64, tt: f64, pt: f64, mdot: f64, m: f64) -> f64
 /// bisection on the static temperature (one enthalpy and one pressure ratio a step). A flow even Mach 1 cannot pass is
 /// a refusal.
 #[allow(clippy::too_many_arguments)]
-fn m6_in_duct(gas: &Gas, far: f64, tt: f64, pt: f64, mdot: f64, a6: f64, m6_design: f64, name: bool)
+pub(crate) fn m6_in_duct(gas: &Gas, far: f64, tt: f64, pt: f64, mdot: f64, a6: f64, m6_design: f64, name: bool)
     -> Result<f64, Abort>
 {
     if a6.is_infinite() {
@@ -1202,17 +1217,7 @@ impl<'a> FlyAfterburner<'a> {
                 }
             }
         }
-        let wall = e.0.trim_start_matches(REFUSED).trim_start_matches(": ");
-        Abort(match wall {
-            "too hot" => format!("The afterburner cannot reach {:.0} K at this throttle and flight: burning all the \
-                                  oxygen left in the gas falls short.", self.ab.tt7),
-            "too cold" => format!("The afterburner cannot cool the gas: it leaves the turbine hotter than the {:.0} K \
-                                   asked at this throttle and flight.", self.ab.tt7),
-            "the duct entry chokes" => "The gas leaves the turbine faster than the afterburner duct can pass it at \
-                                        this throttle and flight: it would choke at the duct's entry.".to_string(),
-            _ => format!("Heating the gas to {:.0} K would choke the afterburner duct at this throttle and flight.",
-                         self.ab.tt7),
-        })
+        refusal_words(e, self.ab.tt7)
     }
 
     /// The point at throttle `tt4` with the throat set by `throat`. *Match*: the dry engine first, then the area the

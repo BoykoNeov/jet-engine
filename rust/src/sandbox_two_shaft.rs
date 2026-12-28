@@ -104,6 +104,9 @@ pub fn words(e: Abort, lead: &str) -> DoesNotRun {
     } else if m.starts_with("rung-103:") {
         "At this throttle and flight the engine makes more drag than thrust: the jets' push no longer pays for the drag \
          of the air the engine takes in. This is below idle; raise the throttle."
+    } else if m.starts_with("speed-line bracket fails") && m.rsplit(": ").next().is_some_and(|g| g.split(", ").all(|x| x.starts_with('-'))) {
+        "One of the compressors would have to turn faster than twice its design speed, the highest speed its chart covers: \
+         the engine has no running point here. Lower the throttle, or open the nozzle less."
     } else if m.starts_with("speed-line bracket fails") {
         "The high-pressure compressor would have to turn slower than a tenth of its design speed, below the lowest speed \
          its chart covers: the engine has no running point here. Raise the throttle."

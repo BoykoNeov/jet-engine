@@ -31,10 +31,11 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use crate::afterburner::try_score_total_or_static;
+use crate::afterburner::{try_score_total_or_static, AbMode, Afterburner, FlyAfterburner, FlyPoint, Throat, NU_DESIGN};
 use crate::charged_cooling::{check_shares, kind, row_metal, shares_of, try_charged_design, try_charged_design_on, try_expand,
                              try_row_need, Charge, ChargedDesign, Expansion, RowReading, Taps, TAP_MARGIN};
-use crate::components::{choked_mfp, ram_recovery, Nozzle, NozzleExit, Turbine};
+use crate::components::{choked_mfp, ram_recovery, NozzleExit, Turbine};
+use crate::cooled_afterburner::{too_small, way_out, Behind, Burnt, Edge, Fitted, Out, CLOSED};
 use crate::engine::{build_turbojet, EngineResult, FlightCondition, Losses, Performance};
 use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::hp_vane::{HpCapacity, HpVane};
@@ -90,6 +91,10 @@ pub struct CooledInstant {
     pub dh_stage: f64,
     /// `true`: no row needs air here — today's instant, untouched.
     pub uncooled: bool,
+    /// Part 10: with an afterburner fitted, its two stations, and the throat over the dry one. `inst`'s thrust and nozzle
+    /// readings are then station 7's, on both fuels.
+    pub burnt: Option<Burnt>,
+    pub throat: f64,
     s4: FlowState,
     exit: NozzleExit,
     /// The gas the state was worked out on, its mixtures still frozen (a `clone` of a [`Gas`] forgets them).
@@ -104,7 +109,7 @@ impl CooledInstant {
     pub fn over_limit(&self) -> f64 { self.rows.iter().map(|r| r.metal - r.limit).fold(f64::NEG_INFINITY, f64::max) }
 }
 
-/// A steady point with its station table: 0 2 3 4 5 9.
+/// A steady point with its station table: 0 2 3 4 5 (7) 9.
 #[derive(Clone, Debug)]
 pub struct CooledPoint {
     pub at: CooledInstant,
@@ -146,7 +151,7 @@ impl From<&CooledInstant> for Start {
 }
 
 /// The turbine at converged work, with the nozzle behind it.
-struct Turbined { x: Expansion, dh: f64, exit: NozzleExit }
+struct Turbined { x: Expansion, dh: f64, out: Out }
 
 /// The cooled one-shaft design as hardware: rung 34's spool on the cooled design's throats, plus the turbine's rows.
 pub struct FlownCooling {
@@ -160,6 +165,8 @@ pub struct FlownCooling {
     eps_d: Vec<f64>,
     u2_d: f64,
     hp: HpCapacity,
+    /// Part 10: the afterburner fitted behind it.
+    pub fit: Option<Fitted>,
 }
 
 /// What a design is, for this module: the page's knobs.
@@ -202,7 +209,18 @@ impl FlownCooling {
             _ => vec![None; eps_d.len()],
         };
         let u2_d = design.blade_speed * design.blade_speed;
-        Ok(FlownCooling { st, charge, shares, design, tap, eps_d, u2_d, hp })
+        Ok(FlownCooling { st, charge, shares, design, tap, eps_d, u2_d, hp, fit: None })
+    }
+
+    /// The same engine with an afterburner fitted, its duct and dry throat sized on the cooled design (anchor § 19.1).
+    pub fn with_afterburner(mut self, ab: Afterburner) -> Self {
+        self.fit = Some(if self.design.total_share > 0.0 {
+            Fitted::capture(&self.design.gas, self.design.station("5"), self.st.inner.inner.a8, ab)
+        } else {
+            let FlyAfterburner { a6, a8_dry, .. } = FlyAfterburner::capture(&self.st, ab);      // rung 102's own
+            Fitted { ab, a6, a8_dry, cold_passes: false }
+        });
+        self
     }
 
     fn cmap(&self, cmap: Option<&ComponentMap>) -> ComponentMap { *cmap.unwrap_or(&self.st.inner.comp_map) }
@@ -220,25 +238,26 @@ impl FlownCooling {
         }).collect()
     }
 
-    /// The stage work at which the nozzle passes the turbine's gas, searched from `dh0`.
+    /// The stage work at which what stands behind the turbine passes its gas, searched from `dh0`.
     #[allow(clippy::too_many_arguments)]
     fn try_turbine(
         &self, s4: FlowState, mdot: f64, eta_t: f64, eps: &[f64], cool: &[(f64, f64)], q: f64, p0: f64, dh0: f64, step: f64,
+        behind: Option<&Behind>,
     ) -> Result<Turbined, Abort> {
         let mm = &self.st.inner.inner;
         let (gas, n) = (mm.gas(), self.charge.stages);
         let turbine = Turbine::new(eta_t, None);
-        let at = |dh: f64| -> Result<(Expansion, Option<NozzleExit>, f64), Abort> {
+        let edge = Edge::default();
+        let at = |dh: f64| -> Result<(Expansion, Result<Out, Abort>), Abort> {
             let x = try_expand(gas, s4, mdot, &turbine, n, eps, cool, dh, q)?;
-            let s5 = x.end.s;
-            match Nozzle::convergent(p0, mm.pi_n).try_apply(&s5, &x.gas) {
-                Ok(e) => {
-                    let passes = mm.a8 * e.p9 / (x.gas.r_t_at(s5.far) * e.t9) * e.v9;
-                    Ok((x, Some(e), passes - s5.mdot))
-                }
-                // Expanded past the outside pressure: nothing gets out.
-                Err(e) if e.0.starts_with("nozzle back-pressure") => Ok((x, None, -s5.mdot)),
-                Err(e) => Err(e),
+            let out = way_out(behind, mm.pi_n, mm.a8, &x.gas, &x.end.frozen_at, &x.end.s, p0, false);
+            Ok((x, out))
+        };
+        let resid = |dh: f64| -> Result<f64, Abort> {
+            match at(dh)? {
+                (_, Ok(o)) => Ok(o.passes - o.arrives),
+                // Expanded past the outside pressure: nothing gets out. With an afterburner, a refused trial (§ 19.1).
+                (x, Err(e)) => Ok(edge.side(e)? * x.end.s.mdot),
             }
         };
         // Enthalpy is counted from 0 K, so 0.6 of the inlet's leaves even the ideal exit of a cold turbine on the tables.
@@ -248,12 +267,18 @@ impl FlownCooling {
             g.h_t(s4.tt, s4.far) / n as f64
         };
         let (lo, hi) = (1e-4 * whole, 0.6 * eta_t * whole);
-        let dh = illinois_from(|dh| Ok(at(dh)?.2), dh0, step * dh0, lo, hi, 1e-13 * whole)
+        let dh = illinois_from(resid, dh0, step * dh0, lo, hi, 1e-13 * whole)
             .map_err(|e| if e.0.contains("does not bracket") {
-                Abort("rung-112: no turbine expansion lets the nozzle pass the engine's gas here.".into()) } else { e })?;
-        let (x, exit, _) = at(dh)?;
-        let exit = exit.ok_or_else(|| Abort("rung-112: the gas behind the turbine cannot get out of the nozzle.".into()))?;
-        Ok(Turbined { x, dh, exit })
+                behind.map_or_else(|| Abort("rung-112: no turbine expansion lets the nozzle pass the engine's gas here.".into()),
+                                   |b| edge.why(b)) } else { e })?;
+        let (x, out) = at(dh)?;
+        let out = match (out, behind) {
+            (Ok(o), Some(b)) if !((o.passes - o.arrives).abs() <= CLOSED * o.arrives) => return Err(edge.why(b)),
+            (Ok(o), _) => o,
+            (Err(e), Some(b)) => return Err(if crate::afterburner::is_refusal(&e) { e } else { too_small(b) }),
+            (Err(_), None) => return Err(Abort("rung-112: the gas behind the turbine cannot get out of the nozzle.".into())),
+        };
+        Ok(Turbined { x, dh, out })
     }
 
     /// Rung 34's (or 35's) compressor closure with the vane throat passing only the burner's share of the face air.
@@ -276,6 +301,7 @@ impl FlownCooling {
 
     fn try_at(
         &self, fl: &FlightCondition, nu: f64, throttle: Throttle, cmap: &ComponentMap, valves: Valves, start: Option<&Start>,
+        behind: Option<&Behind>,
     ) -> Result<CooledInstant, Abort> {
         let mm = &self.st.inner.inner;
         let gas = mm.gas();
@@ -297,12 +323,15 @@ impl FlownCooling {
         // TODAY'S ENGINE first: where no row needs air this is the answer, untouched.
         if eps.iter().all(|e| *e == 0.0) {
             let today = match throttle {
-                Throttle::Tt4(t) => self.st.try_instant_marched(fl, nu, t, Some(cmap)),
+                Throttle::Tt4(t) => match behind {
+                    None => self.st.try_instant_marched(fl, nu, t, Some(cmap)),
+                    Some(b) => b.fit.uncooled(&self.st).try_instant_below_choke(fl, nu, t, cmap, b.mode, b.a8).map(|p| p.eq),
+                },
                 Throttle::Fuel(w) => self.st.try_instant_fuel_marched(fl, nu, w, Some(cmap)),
             };
             match today {
                 Ok(i) => {
-                    let read = self.read_uncooled(i, fl, v0, &open, matches!(valves, Valves::Steady))?;
+                    let read = self.read_uncooled(i, fl, &open, matches!(valves, Valves::Steady), behind)?;
                     if self.shares == Shares::Fixed { return Ok(read.0) }
                     if read.1.iter().all(|w| *w == 0.0) { return Ok(read.0) }
                     dh0 = read.0.dh_stage;
@@ -328,7 +357,8 @@ impl FlownCooling {
                 let eta_t = cmap.eta_t_at(mm.eta_t, nu_t);
                 let s4 = FlowState { tt: tt4, pt: c.pt4, mdot: c.mdot_air * burner * (1.0 + f), far: f };
                 let cool = self.coolants(gas, tt2, pt2, c.tt3, c.pi_c * pt2, &open);
-                let t = self.try_turbine(s4, c.mdot_air, eta_t, &eps, &cool, q, fl.p0, dh0, if near { 1e-3 } else { 1e-2 })?;
+                let t = self.try_turbine(s4, c.mdot_air, eta_t, &eps, &cool, q, fl.p0, dh0, if near { 1e-3 } else { 1e-2 },
+                                         behind)?;
                 dh0 = t.dh;
                 near = true;
                 let off = self.hp.a4_at(c.gas(mm), t.x.end.s.pt / s4.pt, tt4, f, eta_t)? - a4;
@@ -368,7 +398,7 @@ impl FlownCooling {
             }
             check_shares(&eps, tt4)?;
             if total == 0.0 {
-                if warm { return self.try_at(fl, nu, throttle, cmap, valves, None) }
+                if warm { return self.try_at(fl, nu, throttle, cmap, valves, None, behind) }
                 if let Some(e) = today_failed { return Err(e) }
             }
 
@@ -382,9 +412,13 @@ impl FlownCooling {
             let sum_b: f64 = eps.iter().skip(1).step_by(2).sum();
             let p_net = mm.eta_m * (t.dh * sum_r - q * sum_b) - work_c;
 
-            let (m9, e) = (s5.mdot / c.mdot_air, t.exit);
-            assert!((m9 - (burner * (1.0 + f) + total)).abs() <= 1e-10 * m9, "rung-112: air lost on the way to the nozzle");
-            let push = m9 * t.x.gas.r_t_at(s5.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9;
+            let m5 = s5.mdot / c.mdot_air;
+            assert!((m5 - (burner * (1.0 + f) + total)).abs() <= 1e-10 * m5, "rung-112: air lost on the way to the nozzle");
+            // THE JET: station 5's gas, or station 7's with both fuels.
+            let (e, burnt) = (t.out.exit, self.reading_mach(&t.x.gas, t.out.burnt, behind)?);
+            let jet = burnt.map_or(s5, |b| b.s7);
+            let m9 = jet.mdot / c.mdot_air;
+            let push = m9 * t.x.gas.r_t_at(jet.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9;
             let sp_thrust = m9 * e.v9 - v0 + push;
             let pi_t = s5.pt / s4.pt;
             let inst = Instant {
@@ -392,11 +426,12 @@ impl FlownCooling {
                 tau_c: c.tau_c, eta_c: c.eta_c, eta_t, m: c.m, n, flowcoef: c.phi, mdot_air: c.mdot_air, f, pi_t,
                 tau_t: s5.tt / tt4, tt3: c.tt3, tt5: s5.tt, nu_t, p_net_spec: p_net,
                 phi: c.mdot_air * p_net / (self.st.p_ref * nu), sp_thrust, thrust: c.mdot_air * sp_thrust, m9: e.m9,
-                pt9_over_p0: mm.pi_n * s5.pt / fl.p0, tt2, pt2, v0,
+                pt9_over_p0: mm.pi_n * jet.pt / fl.p0, tt2, pt2, v0,
             };
             let readings = (0..rows).map(|r| self.reading(r, entering(r), cool[r], eps[r], c.mdot_air, open[r])).collect();
             return Ok(CooledInstant { inst, fuel: s4.mdot * f / (1.0 + f), rows: readings, open, margin, passes: pass,
-                                      dh_stage: t.dh, uncooled: false, s4, exit: e, gas: Rc::new(t.x.gas) });
+                                      dh_stage: t.dh, uncooled: false, burnt, throat: throat(behind), s4,
+                                      exit: e, gas: Rc::new(t.x.gas) });
         }
         Err(Abort("rung-112: the cooling that holds the turbine's metal did not settle at this point.".into()))
     }
@@ -423,7 +458,7 @@ impl FlownCooling {
 
     /// Today's instant with its turbine's rows read, and what each would need: `(reading, needs)`.
     fn read_uncooled(
-        &self, i: Instant, fl: &FlightCondition, v0: f64, open: &[bool], steady: bool,
+        &self, i: Instant, fl: &FlightCondition, open: &[bool], steady: bool, behind: Option<&Behind>,
     ) -> Result<(CooledInstant, Vec<f64>), Abort> {
         let mm = &self.st.inner.inner;
         let (gas, n, rows) = (mm.gas(), self.charge.stages, open.len());
@@ -447,25 +482,35 @@ impl FlownCooling {
         // Only a re-set engine asks: an uncooled FIXED one just reads its metal.
         let needs = if self.shares == Shares::Fixed { needs.unwrap_or(zero) } else { needs? };
         let s5 = FlowState { tt: i.tt5, pt: i.pi_t * s4.pt, ..s4 };
-        let exit = Nozzle::convergent(fl.p0, mm.pi_n).try_apply(&s5, g)?;
-        debug_assert!(v0 == i.v0);
+        let out = way_out(behind, mm.pi_n, mm.a8, g, &s4, &s5, fl.p0, true)?;
+        let burnt = self.reading_mach(g, out.burnt, behind)?;
         let readings = (0..rows).map(|r| self.reading(r, entering(r), cool[r], 0.0, i.mdot_air, open[r])).collect();
         Ok((CooledInstant { fuel: i.f * i.mdot_air, inst: i, rows: readings, open, margin, passes: 0, dh_stage: dh,
-                            uncooled: true, s4, exit, gas: Rc::new(w.unwrap_or_else(|| gas.clone())) }, needs))
+                            uncooled: true, burnt, throat: throat(behind), s4, exit: out.exit, gas: Rc::new(w.unwrap_or_else(|| gas.clone())) }, needs))
+    }
+
+    /// Unlit, the duct's Mach number is only a reading: worked out once, here.
+    fn reading_mach(&self, gas: &Gas, burnt: Option<Burnt>, behind: Option<&Behind>) -> Result<Option<Burnt>, Abort> {
+        let (Some(mut b), Some(at)) = (burnt, behind) else { return Ok(burnt) };
+        if b.detail.mode == AbMode::Unlit {
+            let m = at.fit.unlit_mach(gas, &b.s5)?;
+            (b.detail.m6, b.detail.m7) = (m, m);
+        }
+        Ok(Some(b))
     }
 
     /// The state at a shaft speed, the valves decided as at a steady point.
     pub fn try_instant(
         &self, fl: &FlightCondition, nu: f64, throttle: Throttle, cmap: Option<&ComponentMap>,
     ) -> Result<CooledInstant, Abort> {
-        self.try_at(fl, nu, throttle, &self.cmap(cmap), Valves::Steady, None)
+        self.try_at(fl, nu, throttle, &self.cmap(cmap), Valves::Steady, None, None)
     }
 
     /// [`try_instant`](Self::try_instant) with the fixed point started from given shares — the start-independence gate's.
     pub fn try_instant_from(
         &self, fl: &FlightCondition, nu: f64, throttle: Throttle, cmap: Option<&ComponentMap>, start: &Start,
     ) -> Result<CooledInstant, Abort> {
-        self.try_at(fl, nu, throttle, &self.cmap(cmap), Valves::Steady, Some(start))
+        self.try_at(fl, nu, throttle, &self.cmap(cmap), Valves::Steady, Some(start), None)
     }
 
     /// The shaft speed where the power balances. Rung 33's two balances: the stable one is the higher, and it is met
@@ -473,29 +518,101 @@ impl FlownCooling {
     pub fn try_equilibrium(
         &self, fl: &FlightCondition, tt4: f64, cmap: Option<&ComponentMap>,
     ) -> Result<CooledInstant, Abort> {
-        let map = self.cmap(cmap);
-        let today = self.st.try_equilibrium(fl, tt4, Some(&map));
+        self.try_balance(fl, tt4, &self.cmap(cmap), None, None)
+    }
+
+    /// Part 10: the point with the afterburner set to `mode` and `throat`, and the DRY engine beside it (fitted, unlit, its
+    /// throat at the dry size), which a lit solve starts from and a refusal is named at.
+    pub fn try_fitted(
+        &self, fl: &FlightCondition, tt4: f64, cmap: Option<&ComponentMap>, mode: AbMode, throat: Throat,
+    ) -> Result<(CooledInstant, CooledInstant), Abort> {
+        let (map, fit) = (self.cmap(cmap), self.fit.as_ref().expect("an afterburner is fitted"));
+        let dry = self.try_balance(fl, tt4, &map, Some(&fit.dry()), None)?;
+        let point = match (mode, throat) {
+            (AbMode::Unlit, Throat::Match) => dry.clone(),
+            (AbMode::Unlit, Throat::Held(s)) if s == 1.0 => dry.clone(),
+            (AbMode::Lit, Throat::Match) if dry.uncooled => {
+                let (i, b) = (&dry.inst, dry.burnt.expect("fitted"));
+                let at = FlyPoint { eq: *i, detail: b.detail, s5: b.s5, s7: b.s7, a8: fit.a8_dry, s: 1.0 };
+                let p = fit.uncooled(&self.st).try_lit_matched(fl, tt4, &map, &at)?;
+                let behind = Behind { fit: *fit, mode, a8: p.a8 };
+                self.read_uncooled(p.eq, fl, &vec![false; self.eps_d.len()], true, Some(&behind))?.0
+            }
+            (AbMode::Lit, Throat::Match) => self.relight(&dry, fl)?,
+            (_, Throat::Held(s)) => self.try_balance(fl, tt4, &map, Some(&fit.at(mode, s)), Some(&dry))
+                .map_err(|e| match mode {
+                    AbMode::Lit if e.0.starts_with(NO_SPEED) || e.0.contains("subsonic turbine does not bracket") => Abort(format!(
+                        "rung-112: with the nozzle at {s:.2} times its dry size and the afterburner lit, no shaft speed balances: the hot \
+                         gas backs up into the turbine, which then cannot keep the compressor turning. Open the nozzle further, or raise \
+                         the throttle.")),
+                    _ => fit.name(e, &dry.gas, &dry.burnt.expect("fitted")),
+                })?,
+        };
+        Ok((point, dry))
+    }
+
+    /// *Match*: the dry point's own turbine exit, lit, through the throat that needs. Nothing ahead of the duct can move.
+    fn relight(&self, dry: &CooledInstant, fl: &FlightCondition) -> Result<CooledInstant, Abort> {
+        let (mm, fit) = (&self.st.inner.inner, self.fit.as_ref().expect("fitted"));
+        let (b, o) = fit.matched(mm.pi_n, &dry.gas, &dry.burnt.expect("fitted"), fl.p0)?;
+        let (e, s7, i) = (o.exit, o.burnt.expect("lit").s7, &dry.inst);
+        let m9 = s7.mdot / i.mdot_air;
+        let push = m9 * dry.gas.r_t_at(s7.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9;
+        let sp_thrust = m9 * e.v9 - i.v0 + push;
+        let inst = Instant { branch: if e.p9 > fl.p0 + 1e-6 { Branch::Choked } else { Branch::Subsonic }, sp_thrust,
+                             thrust: i.mdot_air * sp_thrust, m9: e.m9, pt9_over_p0: mm.pi_n * s7.pt / fl.p0, ..*i };
+        Ok(CooledInstant { inst, burnt: o.burnt, throat: throat(Some(&b)), exit: e, ..dry.clone() })
+    }
+
+    /// The engine that takes no cooling air, at its own balance: rung 34's, or rung 102's with the afterburner fitted.
+    fn try_today(&self, fl: &FlightCondition, tt4: f64, map: &ComponentMap, behind: Option<&Behind>, nu: f64) -> Result<Instant, Abort> {
+        match behind {
+            None => self.st.try_equilibrium(fl, tt4, Some(map)),
+            Some(b) => b.fit.uncooled(&self.st).try_equilibrium_from(fl, tt4, map, b.mode, b.a8, Some(nu)).map(|p| p.eq),
+        }
+    }
+
+    /// `near`: a point of the same engine to start from. The answer does not hang on it, but the uncooled engine then need not
+    /// be solved first.
+    fn try_balance(
+        &self, fl: &FlightCondition, tt4: f64, map: &ComponentMap, behind: Option<&Behind>, near: Option<&CooledInstant>,
+    ) -> Result<CooledInstant, Abort> {
+        let map = *map;
         let cold = |i: &Instant| -> Result<Option<CooledInstant>, Abort> {
-            let (read, needs) = self.read_uncooled(*i, fl, i.v0, &vec![false; self.eps_d.len()], true)?;
+            let (read, needs) = self.read_uncooled(*i, fl, &vec![false; self.eps_d.len()], true, behind)?;
             Ok(match self.shares {
                 Shares::Fixed => self.eps_d.iter().all(|e| *e == 0.0),
                 Shares::ReSet => needs.iter().all(|w| *w == 0.0),
             }.then_some(read))
         };
-        if let Ok(i) = &today {
-            if let Ok(Some(read)) = cold(i) { return Ok(read) }
-        }
-        // Each trial starts from the last one's shares; the first starts from zero, so the point depends on nothing before.
-        let last: RefCell<Option<Start>> = RefCell::new(None);
+        let hint = near.map_or(NU_DESIGN, |n| n.inst.nu);
+        let near = near.filter(|n| !n.uncooled);
+        let start = match near {
+            Some(n) => n.inst.nu,
+            None => {
+                let today = self.try_today(fl, tt4, &map, behind, hint);
+                if let Ok(i) = &today {
+                    if let Ok(Some(read)) = cold(i) { return Ok(read) }
+                }
+                today.map_or(1.0, |i| i.nu)
+            }
+        };
+        // Each trial starts from the last one's shares; the first starts from zero (or from `near`), so the point depends on
+        // nothing before.
+        let last: RefCell<Option<Start>> = RefCell::new(near.map(Start::from));
         let at = |nu: f64| -> Result<CooledInstant, Abort> {
             let from = last.borrow().clone();
-            let c = self.try_at(fl, nu, Throttle::Tt4(tt4), &map, Valves::Steady, from.as_ref())?;
+            let c = self.try_at(fl, nu, Throttle::Tt4(tt4), &map, Valves::Steady, from.as_ref(), behind)?;
             *last.borrow_mut() = Some(Start::from(&c));
             Ok(c)
         };
         let phi = |nu: f64| at(nu).map(|c| c.inst.phi);
-        let nu = self.balance(phi, today.as_ref().map_or(1.0, |i| i.nu))?;
+        let nu = self.balance(phi, start)?;
         let c = at(nu)?;
+        if near.is_some() && c.uncooled {
+            // Started from a point that took air, ended on one that takes none: the uncooled engine's own balance.
+            if let Ok(Some(read)) = self.try_today(fl, tt4, &map, behind, hint).and_then(|i| cold(&i)) { return Ok(read) }
+        }
         if c.inst.phi.abs() > BALANCED {
             // Either the search stopped short of a balance, or the shaft's pull JUMPS past zero. Close in on it and see.
             let left_over = Abort(format!("rung-112: the cooled engine's shaft does not balance at {tt4:.2} K (left over \
@@ -545,7 +662,7 @@ impl FlownCooling {
         loop {
             let b = a + dir * step;
             let ended = if !(BOTTOM..=TOP).contains(&b) {
-                Some(Abort(format!("rung-112: no shaft speed from {BOTTOM} to {TOP} of design balances the cooled engine.")))
+                Some(Abort(format!("{NO_SPEED} from {BOTTOM} to {TOP} of design balances the cooled engine.")))
             } else {
                 match phi(b) {
                     Ok(fb) if fa * fb <= 0.0 && dir * fa > 0.0 => return illinois(&phi, a, fa, b, fb),
@@ -583,10 +700,12 @@ impl FlownCooling {
         let s2 = FlowState { pt: i.pt2, ..s0 };
         let tapped: f64 = at.rows.iter().filter(|r| r.coolant_tt != i.tt3).map(|r| r.share).sum();
         let s3 = FlowState { tt: i.tt3, pt: i.pi_c * i.pt2, mdot: mdot * (1.0 - tapped), far: 0.0 };
-        let s5 = FlowState { tt: i.tt5, pt: i.pi_t * at.s4.pt, mdot: e.state.mdot, far: e.state.far };
-        let stations = vec![("0", s0), ("2", s2), ("3", s3), ("4", at.s4), ("5", s5), ("9", e.state)];
+        let s5 = at.burnt.map_or(FlowState { tt: i.tt5, pt: i.pi_t * at.s4.pt, mdot: e.state.mdot, far: e.state.far }, |b| b.s5);
+        let mut stations = vec![("0", s0), ("2", s2), ("3", s3), ("4", at.s4), ("5", s5)];
+        if let Some(b) = &at.burnt { stations.push(("7", b.s7)) }
+        stations.push(("9", e.state));
         let g = &at.gas;
-        let performance = try_score_total_or_static(g, &stations, s5.far, v0, e.t9, e.v9, e.p9, fl.p0, g.hpr())?;
+        let performance = try_score_total_or_static(g, &stations, e.state.far, v0, e.t9, e.v9, e.p9, fl.p0, g.hpr())?;
         Ok(CooledPoint { at, stations, performance })
     }
 
@@ -604,7 +723,7 @@ impl FlownCooling {
         let step = |nu: f64, s: f64| -> Result<Instant, Abort> {
             let opening = call % 4 == 0;
             call += 1;
-            let mut c = self.try_at(fl, nu, throttle(s), &map, Valves::Held(&open), last.as_ref())?;
+            let mut c = self.try_at(fl, nu, throttle(s), &map, Valves::Held(&open), last.as_ref(), None)?;
             if opening {
                 let next: Vec<bool> = (0..open.len()).map(|r| match c.margin[r] {
                     Some(m) if open[r] => m <= VALVE_CLOSE,
@@ -613,7 +732,7 @@ impl FlownCooling {
                 }).collect();
                 if next != open {
                     open = next;
-                    c = self.try_at(fl, nu, throttle(s), &map, Valves::Held(&open), last.as_ref())?;
+                    c = self.try_at(fl, nu, throttle(s), &map, Valves::Held(&open), last.as_ref(), None)?;
                 }
                 points.borrow_mut().push(SlamPoint { s, at: c.clone() });
             }
@@ -625,6 +744,10 @@ impl FlownCooling {
         Slam { points: points.into_inner(), stop: stop.into_inner() }
     }
 }
+
+fn throat(b: Option<&Behind>) -> f64 { b.map_or(1.0, |b| b.a8 / b.fit.a8_dry) }
+
+const NO_SPEED: &str = "rung-112: no shaft speed";
 
 /// The search on a known bracket. An unworkable speed inside it ends the search with that speed's own words.
 fn illinois(phi: impl Fn(f64) -> Result<f64, Abort>, a: f64, fa: f64, b: f64, fb: f64) -> Result<f64, Abort> {

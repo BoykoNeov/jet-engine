@@ -236,3 +236,9 @@ Still not charged: the Burner's nozzle reading (D17), *Fly it* with an afterburn
 **Lessons:** (1) a slope measured on one sizing does not carry to another: this engine and a fresh one cross where their `Tt3` are equal, so
 predict from that. (2) A solve that needs a second special rule needs a better step: rules on the scalar step fixed one engine and
 lost others, Broyden on all the moving numbers fixed them all. (3) Hunt every form of a view: the knob form gave up where the sweep never did.
+**2026-12-28: PART 10 BUILT** (the afterburner in the cooled *Fly it*, `rust/src/cooled_afterburner.rs`, anchor § 19), one shaft and two; B1-B5 46 of 48
+(B3 misses twice: thrust is push minus intake drag, I predicted from the airflow alone). NEXT: D17, then D14's switch ON.
+**Lessons:** (1) a continuation must carry ALL its unknowns: the walk restarted the cooling shares at zero, so its first trial was the uncooled
+engine running away, and I had called the resulting chart-edge refusals genuine. (2) A refusal's direction is part of it: "too slow" was
+printed for a compressor asked to go too fast (the sign of the two bracket numbers tells). (3) "Did not settle" next to a clean edge: scan close
+to the edge; speeds falling like a square root say it is the edge.

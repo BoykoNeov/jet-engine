@@ -363,7 +363,8 @@ footer h2.sec { margin: 8px 0 4px; }
           gas needs a bigger throat, so it backs up into the turbine, the turbine does less work, the shafts slow and the
           compressors are pushed toward stall. Open the throat and both come back; at the rule's size the engine core runs
           exactly as it does unlit, and all the extra heat goes into the jet. The flame holders, the combustion efficiency
-          and the burning zone's speed are the design's (Design view); the duct and the dry throat are sized there.</p>
+          and the burning zone's speed are the design's (Design view); the duct and the dry throat are sized there.
+          With the turbine's cooling air charged (below), they are sized on the cooled engine, and the afterburner burns behind it.</p>
       </div>
     </fieldset>
     <!-- Rung 112: the turbine's cooling air charged to the engine you fly (one shaft or two). -->
@@ -1665,7 +1666,8 @@ footer h2.sec { margin: 8px 0 4px; }
   has no rotor inertias to tell them apart), so time is counted in the high-pressure shaft's τ. The chart and the map
   show the shaft and compressor you pick; the stall line is that compressor's own. With the turbine's cooling air charged
   (rung 112) the slam runs on the cooled engine, one shaft or two; the fuel then moves between the cooled engine's own two
-  steady fuel flows, and the chart can show the air taken and the hottest metal against its limit.</p>
+  steady fuel flows, and the chart can show the air taken and the hottest metal against its limit. With an afterburner fitted
+  the slam is refused, cooled or not.</p>
   <p data-views="blades"><b>Blades.</b> Rung 85 on its own two-spool engine (a separate engine from <b>Design</b>'s, which has one
   compressor). Each compressor's front row is sized from two limits, how fast the air may meet the blade tips (an
   efficiency target) and the blade material's strength at the root, and the stage count, blade speeds and the
@@ -1985,6 +1987,8 @@ const EXPERIMENTS = /* JSON */ [
    "text": "Lighting the afterburner LOWERS thrust here. Hotter gas is thinner and needs a bigger hole. Behind a throat held at its dry size it backs up into the turbine: the turbine does less work, both shafts slow and both compressors are pushed toward stall. Now try the next entry, with the nozzle opened."},
   {"view": "fly", "title": "Afterburner lit, nozzle opened by the rule", "patch": {"ab": "lit", "a8_match": 1},
    "text": "The nozzle throat now opens to the size that keeps the engine running where it runs unlit, and thrust rises well above the opening engine's. Every afterburning engine has a variable nozzle for this reason."},
+  {"view": "fly", "title": "Afterburner lit, the turbine's cooling air charged", "patch": {"ab": "lit", "a8_match": 1, "cooling": "reset"},
+   "text": "The engine now pays for the air that cools its turbine, with the afterburner lit and the nozzle opened by the rule. Unlit, that air costs thrust but saves fuel per thrust. Lit, most of the lost thrust comes back, because the afterburner heats the cooler gas to the same temperature; but it takes extra fuel to do it, so the fuel per thrust goes up instead. The nozzle also opens wider: colder gas swells more on the way to that temperature."},
   {"view": "burner", "title": "Burn lean: richness 0.6", "patch": {"phi_p": 0.6},
    "text": "The front zone now has spare air, and its flame is cooler. NO falls by orders of magnitude. Nitrogen oxides need two things at once: very high temperature and spare oxygen. The richness sweep below draws the whole bell."},
   {"view": "burner", "title": "Burn rich: richness 1.5", "patch": {"phi_p": 1.5},

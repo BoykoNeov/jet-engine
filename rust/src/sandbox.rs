@@ -704,6 +704,9 @@ fn ts_leg(gas: &Gas, pts: &[(&'static str, f64, f64)], a: &str, b: &str, far: f6
     (0..TS_CURVE_POINTS)
         .map(|i| {
             let t = ta + (tb - ta) * i as f64 / (TS_CURVE_POINTS - 1) as f64;
+            if ta == tb {
+                return (sa + residual * i as f64 / (TS_CURVE_POINTS - 1) as f64, t);     // no heat added: a pressure loss alone
+            }
             (sa + shape(t, ta) + residual * (t - ta) / (tb - ta), t)
         })
         .collect()
@@ -1370,7 +1373,6 @@ pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
     // RUNG 111: a turbofan flies (two shafts, `sandbox_two_shaft`); that engine's own refusals are there.
     crate::sandbox_two_shaft::precheck(s)?;
-    sandbox_cooled_fly::precheck(s)?;
     if s.design.compressor_polytropic || s.design.turbine_polytropic {
         return no("Flying the engine uses the isentropic efficiencies: the off-design solver reads the \
                    compressor and turbine through them. Switch both efficiency knobs to isentropic.");

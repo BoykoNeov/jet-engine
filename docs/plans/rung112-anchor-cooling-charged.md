@@ -1480,7 +1480,7 @@ compressor), now a refusal in words. A design needing no air is the
 uncooled one number for number. The mixed-in air closes stations 41 and 5 from the reply alone. The chart's best beats a 60-point
 grid. The browser check holds every drawn row, stream, share and shaft speed to the native reply.
 
-**Not built then:** the cooled slam on the page (since: § 15), an afterburner with cooling in *Fly it*, D17 (the Burner's nozzle reading; its fuel and
+**Not built then:** the cooled slam on the page (since: § 15), an afterburner with cooling in *Fly it* (since: § 19), D17 (the Burner's nozzle reading; its fuel and
 NOx flows are the uncooled engine's too, both said on that view), D16, D28, D40, D41, and D14's switch ON, one page constant (`COOLING_OPENS`) that waits for the user.
 
 ## 15. BUILT, part 6 — the throttle slam, on two shafts and on the page (2026-12-26)
@@ -1567,7 +1567,7 @@ All 585 page-check replies are byte-identical. Tests: `sandbox_two_slam.rs`, `sa
 
 **Off is off:** all 558 earlier native replies, 42 slams among them, are byte-identical to the build of the commit before.
 
-**Not built then** (*Controls* since: § 16; *Size the blades*: § 17): an afterburner with cooling in *Fly it*, D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
+**Not built then** (*Controls* since: § 16; *Size the blades*: § 17): an afterburner with cooling in *Fly it* (since: § 19), D17, D16 (*Controls* and *Size the blades*), D28, D40, D41, D14's switch ON, the
 turbofan's slam (rung 114). Then the score of what is left of § 4, the spec, and CLAUDE.md's row.
 
 ## 16. Part 7 — the *Controls* engine charged (D16's first half, D41; 2026-12-27)
@@ -1616,7 +1616,7 @@ A design needing over half the compressor's air was first worded by that cap; th
 
 **Browser build** (Linux, Node and headless Chrome): all 585 replies within the page's existing bars; the re-set slam took 110 ms in the worker.
 
-**Not built then:** *Size the blades* (the rest of D16; since: § 17), *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it*, D17, and D14's
+**Not built then:** *Size the blades* (the rest of D16; since: § 17), *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17, and D14's
 switch ON, which waits for them.
 
 ## 17. Part 8 — *Size the blades* charged (D16's second half; 2026-12-27)
@@ -1696,7 +1696,7 @@ compressor air as hot as the metal's limit, or too little pressure left at the n
 
 **Cost, native, a lever throttle:** perfect gas 3 → 22–38 ms (every row's vanes 50 → 155–225 ms); thermally perfect 37–117 → 160–585 ms.
 
-**Not built then:** *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it*, D17, and D14's switch ON.
+**Not built then:** *Cool the turbine* (D28, D40; since: § 18), an afterburner with cooling in *Fly it* (since: § 19), D17, and D14's switch ON.
 
 ## 18. Part 9 — *Cool the turbine* charged (D28, D40; 2026-12-27)
 
@@ -1756,7 +1756,7 @@ moved by more than 1.6e-11. 14 400 random points (13 161 ran) and 450 knob forms
 **The knob form's end.** Throats cut for a heavily cooled engine have no point for a bare one far past its design; the search now stops at the hottest burner it solves at.
 Rung 93's engine is searched so too: the old search failed whenever 2400 K did not solve, so only such "no answer" replies can differ.
 
-**Not built:** an afterburner with cooling in *Fly it*, D17, and D14's switch ON, which waits for them (§ 16).
+**Not built then:** an afterburner with cooling in *Fly it* (since: § 19), D17, and D14's switch ON, which waits for them (§ 16).
 
 ## 19. Part 10 — the afterburner on the cooled engine, flown (2026-12-28)
 
@@ -1792,3 +1792,34 @@ Thermally perfect gas, the opening design, its own flight; one shaft and two; `T
 | B3 | So a nozzle HELD at its dry size hurts more: lit over unlit thrust is LOWER than the free-cooled engine's, throttle 1500 K | 6 |
 | B4 | Held and lit, re-set air MOVES BACK along the turbine: vane 1 takes less (the shafts slow, so the coolant is cooler), the last row that takes air takes more (the front turned the gas by less work, so it arrives hotter), throttle 1500 K | 12 |
 | B5 | With the air fixed at the design's the same shows in the metal: held and lit, vane 1 runs cooler than unlit and the last vane hotter, throttle 1500 K | 12 |
+
+### 19.3 Results
+
+`rust/src/cooled_afterburner.rs` behind `flown_cooling.rs` and `flown_two_cooling.rs`; page `sandbox_cooled_fly.rs`; gates `rust/tests/rung112_flown_ab.rs`.
+**Predictions: 46 of 48.** B1 6/6 (+1.3 to +3.4 %), B2 12/12 (1.361–1.371 against 1.322 at 1500 K and `Tt7` 2000 K), **B3 4/6**, B4 12/12, B5 12/12.
+
+**B3's two misses** (one shaft, `Tt7` 1900 and 2000 K: 0.782 against 0.775, 0.750 against 0.740). The nozzle does choke the cooled engine
+harder: its airflow falls further than the free-cooled one's in all six cells. But I read thrust off the airflow. Thrust is the jet's push less the
+drag of the air taken in. On one shaft the two engines' push falls alike (0.728 against 0.731, 0.695 against 0.694), so losing more air sheds
+more drag. On two shafts the cooled engine's push itself falls further (0.726 against 0.740), and the prediction holds. The air re-set on the way is
+not the reason: held fixed, one shaft misses the same two cells.
+
+| the opening engine (two shafts, 1500 K, `Tt7` 2000 K) | free-cooled | charged | |
+|---|---|---|---|
+| unlit: thrust, kN; fuel per thrust, mg/(N·s) | 14.83; 36.8 | 14.14; 36.0 | −4.6 %; −2.2 % |
+| lit, nozzle by the rule | 20.71; 51.0 | 20.48; 51.6 | −1.1 %; +1.3 % |
+| lit, nozzle held at its dry size | 11.13; 54.2 | 10.55; 55.3 | −5.2 %; +1.9 % |
+
+- **Gates.** At its design's own flight and throttle the flown engine is part 5's lit cooled design, held or matched, choked or standing with the
+  nozzle unchoked: 2e-9 (equilibrium 1.3e-6). Matched, the core does not move, and that throat held gives it back. No row takes air ⇒ rung 102's engine to 1e-11.
+- **Off or without an afterburner nothing moved:** 2 215 replies compared with the build before; 18 differ, all uncooled two-shaft runs that were wrong:
+  16 were refused with "a non-finite entropy" (the gas reached the afterburner hotter than `Tt7`) and now run, and 2 refusals said
+  a compressor must turn too SLOW where the chart asks for more than twice its design speed.
+- **The solver.** 7 500 random engines more: about nine in ten run, no panic, none "did not settle". On two shafts a throat far from the matched
+  one is reached by a walk from it that carries the state AND the shares; restarted without the shares it ran away. As a throat closes
+  the speeds fall like a square root to an edge (1.33 on one engine), and past it the reply says the gas cannot get out.
+- **Below choke** rung 102's dry throat, the core's over `π_fh`, passes less than the core's, so a standing engine whose nozzle is unchoked leaves
+  its design point unlit by about 5 % in speed, cooled or not. That is rung 102's sizing rule, left alone.
+
+**Not built:** D17, and D14's switch ON, which waits for it (§ 16). Refused as before: an afterburner beside a fan or the vane law, and on two shafts the equilibrium
+gas with one.

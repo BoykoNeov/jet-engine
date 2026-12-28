@@ -173,9 +173,9 @@ fn a_two_shaft_design_that_needs_no_air_replies_as_today() {
 #[test]
 fn what_is_not_built_is_refused_in_words() {
     let no = |s: &FlySettings| match ask("fly", s).get("reason") { Some(Json::Str(m)) => m.clone(), o => panic!("{o:?}") };
-    for s in [on(Shares::ReSet), two(0.0, Shares::ReSet)] {
-        assert!(no(&FlySettings { ab: Some(AbMode::Lit), ..s }).contains("afterburner"));
-    }
+    // An afterburner flies now (`rung112_flown_ab.rs`); with a fan it is refused as without the air.
+    let fan = FlySettings { ab: Some(AbMode::Lit), ..two(6.0, Shares::ReSet) };
+    assert_eq!(no(&fan), no(&FlySettings { cooling: None, ..fan }));
     // The two-shaft engine's own refusals keep their words; below idle names no rung.
     let vanes = FlySettings { hp_vane: turbojet::hp_vane::HpVane::law(), ..two(6.0, Shares::ReSet) };
     assert_eq!(no(&vanes), no(&FlySettings { cooling: None, ..vanes }));

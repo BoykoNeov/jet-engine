@@ -570,17 +570,38 @@ pub fn ts_gas(s: &FlySettings, p: &FlownPoint) -> Result<Gas, DoesNotRun> {
 /// one-shaft reply's `afterburner` block, its `dry` beside it carrying each shaft's own under `two`.
 pub fn fly_ab_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
     let (t, p, dry) = fly_ab(s)?;
-    let fl = s.flight();
-    let lit = s.ab == Some(AbMode::Lit);
     let st = t.ft.stall_of(p.point.clone());
     let dst = t.ft.stall_of(dry.point.clone());
     let mut j = crate::sandbox_two_shaft::point_json(s, &t, &st)?;
     let gas = ts_gas(s, &st.point)?;
+    let di = &dry.inst;
+    push_ab(s, &mut j, &gas, &AbReply {
+        st: &st, dry: &dst, f_main: p.inst.close.f, detail: p.at.map(|a| a.detail), a8_ratio: p.a8_ratio,
+        dry_tsfc: di.close.f / di.sp_thrust, dry_fuel: di.close.f * di.close.mdot_air,
+    })?;
+    Ok(j)
+}
+
+/// What the `afterburner` block of a two-shaft reply is read from: the point and the dry engine beside it.
+pub(crate) struct AbReply<'a> {
+    pub st: &'a crate::flown_turbofan::FlownStall,
+    pub dry: &'a crate::flown_turbofan::FlownStall,
+    pub f_main: f64,
+    /// `None` unlit.
+    pub detail: Option<crate::afterburner::AbDetail>,
+    pub a8_ratio: f64,
+    pub dry_tsfc: f64,
+    pub dry_fuel: f64,
+}
+
+/// The afterburner's T–s leg and its block, on a two-shaft reply (rung 112's cooled engine writes them too).
+pub(crate) fn push_ab(s: &FlySettings, j: &mut Json, gas: &Gas, p: &AbReply) -> Result<(), DoesNotRun> {
+    let (st, dst, lit, fl) = (p.st, p.dry, s.ab == Some(AbMode::Lit), s.flight());
     let e = &st.point.core_exit;
     let result = crate::engine::EngineResult { stations: st.point.stations.clone(), performance: st.point.performance,
                                                v0: st.point.v0, v9: e.v9, m9: e.m9, t9: e.t9, p9: e.p9 };
-    let ts = crate::sandbox::ts_points(&gas, &result, &fl);
-    let curve = if lit { crate::sandbox::ts_afterburner_leg(&gas, &result, &ts) } else { Vec::new() };
+    let ts = crate::sandbox::ts_points(gas, &result, &fl);
+    let curve = if lit { crate::sandbox::ts_afterburner_leg(gas, &result, &ts) } else { Vec::new() };
     let fin = |x: f64, what: &str| crate::sandbox::finite(x, what);
     let mut leg = Vec::new();
     for &(sv, tt) in &curve {
@@ -590,27 +611,24 @@ pub fn fly_ab_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
         crate::flown_turbofan::StallMargin::Margin(x) => Json::Float(x),
         _ => Json::Null,
     };
-    let di = &dry.inst;
-    let f4 = p.inst.close.f;
-    let (f_ab, pi_ab, pi_heat, m6, m7, passes) = match p.at {
-        Some(a) => (a.detail.f7 - a.detail.f5, a.detail.pi_ab, a.detail.pi_r, Json::Float(a.detail.m6),
-                    Json::Float(a.detail.m7), a.detail.passes),
+    let d = &dst.point;
+    let (f_ab, pi_ab, pi_heat, m6, m7, passes) = match p.detail {
+        Some(a) => (a.f7 - a.f5, a.pi_ab, a.pi_r, Json::Float(a.m6), Json::Float(a.m7), a.passes),
         None => (0.0, s.afterburner().pi_fh, 1.0, Json::Null, Json::Null, 0),
     };
     let block = jobj! {
         "mode" => if lit { "lit" } else { "unlit" }, "match" => Json::Int(s.a8_match as i64),
-        "f_main" => f4, "f_ab" => f_ab, "pi_ab" => pi_ab, "pi_heat" => pi_heat, "M6" => m6, "M7" => m7,
+        "f_main" => p.f_main, "f_ab" => f_ab, "pi_ab" => pi_ab, "pi_heat" => pi_heat, "M6" => m6, "M7" => m7,
         "passes" => Json::Int(passes as i64), "a8_ratio" => fin(p.a8_ratio, "nozzle area ratio")?,
         "dry" => jobj! {
-            "thrust" => fin(dry.point.thrust, "thrust")?, "tsfc" => fin(di.close.f / di.sp_thrust, "TSFC")?,
-            "fuel_flow" => di.close.f * di.close.mdot_air, "pi_c" => di.close.pi_lpc * di.close.pi_hpc,
-            "mdot" => di.close.mdot_air,
-            "two" => jobj! { "nu_fan" => di.nu_lp, "nu_hp" => di.nu_hp, "sm_fan" => sm(dst.fan), "sm_hp" => sm(dst.hp) },
+            "thrust" => fin(d.thrust, "thrust")?, "tsfc" => fin(p.dry_tsfc, "TSFC")?,
+            "fuel_flow" => p.dry_fuel, "pi_c" => d.pi_f * d.pi_hpc, "mdot" => d.mdot_core,
+            "two" => jobj! { "nu_fan" => d.n_fan_map, "nu_hp" => d.n_hp_map, "sm_fan" => sm(dst.fan), "sm_hp" => sm(dst.hp) },
         },
     };
-    if let Json::Obj(kv) = &mut j {
+    if let Json::Obj(kv) = j {
         kv.push(("ts_afterburner".into(), Json::List(leg)));
         kv.push(("afterburner".into(), block));
     }
-    Ok(j)
+    Ok(())
 }

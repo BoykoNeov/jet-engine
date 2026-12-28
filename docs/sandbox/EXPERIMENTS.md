@@ -184,6 +184,12 @@ the rule**: 20.71 kN.
 into the turbine; the turbine does less work, both shafts slow and both compressors are pushed toward
 stall. Every afterburning engine has a variable nozzle for this reason.
 
+**Then make the engine pay for cooling its turbine** (*Turbine cooling air*, re-set at every throttle). With the
+afterburner unlit the thrust falls from 14.83 to 14.14 kN, and the fuel per thrust falls too, from 36.8 to 36.0 mg/(N·s).
+Lit, with the nozzle opened by the rule, the thrust falls only from 20.71 to 20.48 kN, but the fuel per thrust *rises*,
+from 51.0 to 51.6. The cooling air leaves the turbine colder. The afterburner heats it back to the same temperature, so
+the thrust returns, and that heat is fuel burned at low pressure.
+
 ---
 
 ## Burner

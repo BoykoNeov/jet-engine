@@ -225,6 +225,10 @@ fn design(p: &[(&str, Json)]) -> Json {
 fn fly(p: &[(&str, Json)]) -> Json {
     ask(obj(&[("op", s("fly")), ("fly", merged(&defaults("fly_defaults", None), p))]))
 }
+/// The opening engine with an afterburner (lit: its nozzle opened by the rule), its turbine's cooling air charged or not.
+fn cooled_ab(mode: &str, cooling: Option<&str>) -> Json {
+    fly(&[("ab", s(mode)), ("a8_match", i((mode == "lit") as i64)), ("cooling", s(cooling.unwrap_or("off")))])
+}
 /// Fly it's slam, from its starting throttle up to the fly throttle (as the page sends it).
 fn slam(ramp: f64, mode: &str) -> Json {
     let fl = defaults("fly_defaults", None);
@@ -403,6 +407,10 @@ fn experiments() -> Vec<Exp> {
             ("thrust *falls* from {} kN ({} with the afterburner fitted but unlit) to {} kN. Now tick **Open the nozzle by the rule**: {} kN.",
              || vec![kn(&fly(&[])), kn(&fly(&[("ab", s("unlit"))])), kn(&fly(&[("ab", s("lit"))])),
                      kn(&fly(&[("ab", s("lit")), ("a8_match", i(1))]))]),
+            ("afterburner unlit the thrust falls from {} to {} kN, and the fuel per thrust falls too, from {} to {} mg/(N·s).",
+             || { let [u, c] = [None, Some("reset")].map(|c| cooled_ab("unlit", c)); vec![kn(&u), kn(&c), tsfc(&u), tsfc(&c)] }),
+            ("the thrust falls only from {} to {} kN, but the fuel per thrust *rises*, from {} to {}.",
+             || { let [u, c] = [None, Some("reset")].map(|c| cooled_ab("lit", c)); vec![kn(&u), kn(&c), tsfc(&u), tsfc(&c)] }),
         ], exempt: &[] },
         Exp { key: "12", table: Some(|row, col| {
             let r = burner(&[("phi_p", f(knob(col)))]);

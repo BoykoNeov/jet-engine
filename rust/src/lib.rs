@@ -148,6 +148,7 @@ pub mod charged_rig;
 pub mod charged_steady;
 pub mod charged_fixed;
 pub mod charged_two_shaft;
+pub mod cooled_afterburner;
 pub mod flown_cooling;
 pub mod flown_two_cooling;
 pub mod components;

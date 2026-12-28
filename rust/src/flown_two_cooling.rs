@@ -30,9 +30,10 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use crate::afterburner::try_score_total_or_static;
+use crate::afterburner::{is_refusal, refusal_words, try_score_total_or_static, AbMode, Throat, TwoShaftAb, TwoShaftFit, REFUSED};
 use crate::charged_cooling::{check_shares, kind, row_metal, shares_of, try_expand_from, try_row_need, Charge, RowReading, StageGas,
                              Stream, TAP_MARGIN};
+use crate::cooled_afterburner::{too_small, way_out, Behind, Burnt, Edge, Fitted, CLOSED, NO_GETTING_OUT};
 use crate::charged_two_shaft::{try_two_shaft_design, try_two_shaft_design_on, TwoShaftDesign};
 use crate::components::{choked_mfp, ram_recovery, try_choked_mfp, Nozzle, NozzleExit, Turbine};
 use crate::engine::FlightCondition;
@@ -43,7 +44,7 @@ use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::hp_vane::{HpCapacity, HpVane};
 use crate::map::ComponentMap;
 use crate::matcher::Branch;
-use crate::sandbox_two_slam::RHO;
+use crate::sandbox_two_slam::{ab_point, RHO};
 use crate::steady_unchoked::below_idle;
 use crate::turbine_law::{illinois_from, LpCapacity};
 use crate::turbofan::{score_two_jets, Fan};
@@ -55,6 +56,10 @@ const PASSES: usize = 400;
 /// The passes of one marched instant: shares, the LP turbine's efficiency and the vane's area settle together.
 const INSTANT_PASSES: usize = 120;
 const NEWTON: usize = 12;
+const NOT_SETTLED: &str = "did not settle";
+/// A loop still moving after this many passes is taken to be circling its answer: its shares then go half-way.
+const CIRCLING: usize = 100;
+
 /// The coldest gas a trial's ideal turbine exit may reach, K: below it there is no engine, only a search gone too far.
 const T_COLDEST: f64 = 200.0;
 const TOO_DEEP: &str = "rung-112: the turbine cannot take that much work from its gas";
@@ -80,7 +85,7 @@ struct Part { stages: Vec<StageGas>, end: Stream, p_in: Vec<f64> }
 struct HpTrial { x: Part, own: Option<Gas>, mdot: f64, a4: f64 }
 
 /// Both turbines and the core nozzle at one state.
-struct Turned { hp: HpTrial, lp: Part, exit: NozzleExit, own: Option<Gas>, dh: [f64; 2], q: [f64; 2],
+struct Turned { hp: HpTrial, lp: Part, exit: NozzleExit, burnt: Option<Burnt>, own: Option<Gas>, dh: [f64; 2], q: [f64; 2],
                 slope: Option<[[f64; 2]; 2]> }
 
 struct Pass {
@@ -88,6 +93,9 @@ struct Pass {
     /// Corrected flow and speed on each chart, and each pressure ratio, `[HP, LP]`.
     map: [(f64, f64); 2], pi: [f64; 2],
 }
+
+/// Where a neighbouring point settled: its state and its shares.
+type Near = (State, Vec<f64>);
 
 struct Settled { p: Pass, st: State, eps: Vec<f64>, passes: usize }
 
@@ -109,6 +117,9 @@ pub struct TwoCooledPoint {
     pub passes: usize,
     /// The gas the point was worked out on, its mixtures frozen; `None`: no row takes air, today's engine's own.
     pub gas: Option<Rc<Gas>>,
+    /// Part 10: what the afterburner did, where one is lit (or, unlit, was passed through), and its throat over the dry one.
+    pub burnt: Option<Burnt>,
+    pub throat: f64,
 }
 
 impl TwoCooledPoint {
@@ -133,6 +144,8 @@ pub struct FlownTwoCooling {
     eps_d: Vec<f64>,
     /// The nested search alone, Newton off: for the gate that holds the two together.
     pub nested: Cell<bool>,
+    /// Part 10: the afterburner fitted behind the LP turbine, and rung 102's own uncooled plant with it, on these throats.
+    pub fit: Option<(Fitted, FuelTransientCore)>,
 }
 
 /// The gas must hold more than the work asked of it: `air` joins `s`, then an ideal expansion.
@@ -204,7 +217,28 @@ impl FlownTwoCooling {
             _ => vec![None; design.rows.len()],
         };
         let eps_d = design.rows.iter().map(|r| r.share).collect();
-        Ok(FlownTwoCooling { ft, plant, design, charge, shares, tap, eps_d, nested: Cell::new(false) })
+        Ok(FlownTwoCooling { ft, plant, design, charge, shares, tap, eps_d, nested: Cell::new(false), fit: None })
+    }
+
+    /// The same engine with an afterburner fitted, its duct and dry throat sized on the cooled design (anchor § 19.1).
+    pub fn with_afterburner(mut self, flight: &FlightCondition, fit: TwoShaftFit) -> Self {
+        let (own, d) = (self.core(), &self.design);
+        let engine = d.components.engine(own.base.gas(), flight.p0).with_afterburner(fit);
+        let mut plant = FuelTransientCore::new(engine, *flight, d.station("2").mdot, own.map_lp(), own.map_hp(), RHO);
+        let m = &mut plant.inner.inner;
+        m.base.below_choke.set(true);
+        m.base.standing.set(true);
+        m.base.idle_rule.set(IdleRule::Refuse);
+        if d.total_share > 0.0 {
+            (m.base.a8, m.base.pi_n) = (own.base.a8, own.base.pi_n);      // the core's nozzle, before the flame holders join
+            resize(m, d, flight.p0, HpVane::default());
+            let ab = TwoShaftAb::capture(&d.gas, d.station("5"), m.base.a8, m.base.pi_n, fit);
+            (m.base.a8, m.base.pi_n) = (ab.a8_dry, ab.pi_n * fit.ab.pi_fh);
+            m.base.afterburner = Some(ab);
+        }
+        let ab = m.base.afterburner.expect("fitted");
+        self.fit = Some((Fitted { ab: fit.ab, a6: ab.a6, a8_dry: ab.a8_dry, cold_passes: true }, plant));
+        self
     }
 
     fn core(&self) -> &TwoSpoolMapCore { self.ft.map_core().expect("two shafts") }
@@ -214,7 +248,9 @@ impl FlownTwoCooling {
     /// Both residuals are "what the throat passes over what arrives, less one". At one HP work the nozzle's falls as the LP
     /// work grows (less pressure left). Along that line the LP inlet's falls as the HP work grows: the gas entering is
     /// thinner and its own drop smaller, and an unchoked vane 1 only lets more in. So each has one root.
-    fn turn(&self, p0: f64, tt4: f64, st: &State, eps: &[f64], cool: &[(f64, f64)], step: f64) -> Result<Turned, Abort> {
+    #[allow(clippy::too_many_arguments)]
+    fn turn(&self, p0: f64, tt4: f64, st: &State, eps: &[f64], cool: &[(f64, f64)], step: f64, behind: Option<&Behind>)
+        -> Result<Turned, Abort> {
         let b = &self.core().base;
         let (eq, n) = (b.gas().is_equilibrium(), self.charge.stages);
         let burner = 1.0 - eps.iter().sum::<f64>();
@@ -235,7 +271,7 @@ impl FlownTwoCooling {
             let mdot = a4 * st.pt4 * try_choked_mfp(gas, tt4, st.f)? / powp(tt4, 0.5) / g4;
             Ok(HpTrial { x: Part { stages, end, p_in }, own, mdot, a4 })
         };
-        let lp_at = |hp: &HpTrial, dh: f64| -> Result<(Part, NozzleExit, f64, Option<Gas>), Abort> {
+        let lp_at = |hp: &HpTrial, dh: f64| -> Result<(Part, NozzleExit, Option<Burnt>, f64, Option<Gas>), Abort> {
             let own = eq.then(|| b.gas().clone());
             let gas = own.as_ref().unwrap_or(b.gas());
             if eq {
@@ -245,9 +281,16 @@ impl FlownTwoCooling {
             try_deep(gas, &hp.x.end.s, eps[2], cool[2].0, (n - 1) as f64 * dh, st.eta_t[1])?;
             let (stages, end, _, p_in) =
                 try_expand_from(gas, hp.x.end.clone(), 1.0, &turbines[1], n - 1, &eps[2..], &cool[2..], dh, q[1])?;
+            if behind.is_some() {
+                // The duct and the burner read real flows; the exit goes back to a kg of face air.
+                let s5 = FlowState { mdot: end.s.mdot * hp.mdot, ..end.s };
+                let o = way_out(behind, b.pi_n, b.a8, gas, &end.frozen_at, &s5, p0, false)?;
+                let e = NozzleExit { state: FlowState { mdot: o.exit.state.mdot / hp.mdot, ..o.exit.state }, ..o.exit };
+                return Ok((Part { stages, end, p_in }, e, o.burnt, o.passes / o.arrives - 1.0, own));
+            }
             let e = Nozzle::convergent(p0, b.pi_n).try_apply(&end.s, gas)?;
             let flux = b.a8 * e.p9 / (gas.r_t_at(end.s.far) * e.t9) * e.v9;
-            Ok((Part { stages, end, p_in }, e, flux / (hp.mdot * gas_out) - 1.0, own))
+            Ok((Part { stages, end, p_in }, e, None, flux / (hp.mdot * gas_out) - 1.0, own))
         };
         let inlet = |hp: &HpTrial, lp: &Part| -> Result<f64, Abort> {
             let (gas, s45) = (hp.own.as_ref().unwrap_or(b.gas()), hp.x.end.s);
@@ -259,8 +302,8 @@ impl FlownTwoCooling {
         // (above), so where it lands is the answer; where it does not land in a few steps the nested search decides.
         let both = |d: [f64; 2]| -> Result<([f64; 2], Turned), Abort> {
             let hp = hp_at(d[0])?;
-            let (lp, exit, r, own) = lp_at(&hp, d[1])?;
-            Ok(([inlet(&hp, &lp)?, r], Turned { hp, lp, exit, own, dh: d, q, slope: None }))
+            let (lp, exit, burnt, r, own) = lp_at(&hp, d[1])?;
+            Ok(([inlet(&hp, &lp)?, r], Turned { hp, lp, exit, burnt, own, dh: d, q, slope: None }))
         };
         let newton = || -> Option<Turned> {
             let mut d = st.dh;
@@ -298,12 +341,16 @@ impl FlownTwoCooling {
         }
 
         // The LP work at an HP work; `None`: the nozzle cannot pass the gas even with no LP work.
+        let edge = Edge::default();
+        // Lit, the refusal or the throat; else the engine's own lack of pressure (`settle` words it).
+        let lit = behind.filter(|b| b.mode == AbMode::Lit);
+        let none = |at: &str| lit.map_or_else(|| Abort(format!("{NO_WAY_OUT}{at}.")), |b| edge.why(b));
         let warm = Cell::new((st.dh[1], step));
         let lp_work = |hp: &HpTrial| -> Result<Option<f64>, Abort> {
             let resid = |dh: f64| match lp_at(hp, dh) {
-                Ok((_, _, r, _)) => Ok(r),
+                Ok((_, _, _, r, _)) => Ok(r),
                 Err(e) if stuck(&e) => Ok(-1.0),
-                Err(e) => Err(e),
+                Err(e) => edge.side(e),
             };
             let s45 = hp.x.end.s;
             let top = hp.own.as_ref().unwrap_or(b.gas()).h_t(s45.tt, s45.far) / (n - 1) as f64;
@@ -314,21 +361,31 @@ impl FlownTwoCooling {
             warm.set((dh, 0.01));
             Ok(Some(dh))
         };
+        // With an afterburner the LP search can end on the edge of a refusal: no root there, so the HP turbine took too much.
+        let let_out = |hp: &HpTrial, dl: f64| -> Result<Option<(Part, NozzleExit, Option<Burnt>, Option<Gas>)>, Abort> {
+            match lp_at(hp, dl) {
+                Ok((lp, e, burnt, r, own)) if behind.is_none() || r.abs() <= CLOSED => Ok(Some((lp, e, burnt, own))),
+                Ok(_) => Ok(None),
+                Err(e) if behind.is_some() => edge.side(e).map(|_| None),
+                Err(e) => Err(e),
+            }
+        };
         let outer = |dh: f64| -> Result<f64, Abort> {
             let hp = match hp_at(dh) { Err(e) if stuck(&e) => return Ok(-1.0), x => x? };
             let Some(dl) = lp_work(&hp)? else { return Ok(-1.0) };
-            inlet(&hp, &lp_at(&hp, dl)?.0)
+            match let_out(&hp, dl)? { Some(x) => inlet(&hp, &x.0), None => Ok(-1.0) }
         };
         let d0 = st.dh[0];
         let dh = illinois_from(outer, d0, step * d0, 1e-3 * d0, 0.9 * tt4 * 1300.0, 1e-13 * d0).map_err(|e| {
             if e.0.starts_with("rung-104: the turbine flow law does not bracket") {
-                Abort(format!("{NO_WAY_OUT} at any stage work."))
+                none(" at any stage work")
             } else { e }
         })?;
         let hp = hp_at(dh)?;
-        let dl = lp_work(&hp)?.ok_or_else(|| Abort(format!("{NO_WAY_OUT}.")))?;
-        let (lp, exit, _, own) = lp_at(&hp, dl)?;
-        Ok(Turned { hp, lp, exit, own, dh: [dh, dl], q, slope: None })
+        let dl = lp_work(&hp)?.ok_or_else(|| none(""))?;
+        let (lp, exit, burnt, own) = let_out(&hp, dl)?.ok_or_else(|| none(""))?;
+        if behind.is_some() && !(inlet(&hp, &lp)?.abs() <= CLOSED) { return Err(none("")) }
+        Ok(Turned { hp, lp, exit, burnt, own, dh: [dh, dl], q, slope: None })
     }
 
     /// Each row's cooling air: compressor-exit air, or its tap's while the valve is shut (D35's held share of the rise).
@@ -353,7 +410,8 @@ impl FlownTwoCooling {
     }
 
     /// One pass of the joint loop: the turbines at this state, then the compressors that the shafts and the vane's flow give.
-    fn pass(&self, p0: f64, tt4: f64, (tt2, pt2): (f64, f64), st: &State, eps: &[f64], open: &[bool], step: f64)
+    #[allow(clippy::too_many_arguments)]
+    fn pass(&self, p0: f64, tt4: f64, (tt2, pt2): (f64, f64), st: &State, eps: &[f64], open: &[bool], step: f64, behind: Option<&Behind>)
         -> Result<Pass, Abort> {
         let core = self.core();
         let b = &core.base;
@@ -361,7 +419,7 @@ impl FlownTwoCooling {
         let gas = owned.as_ref().unwrap_or(b.gas());
         let burner = 1.0 - eps.iter().sum::<f64>();
         let cool = self.coolants(gas, st, open);
-        let t = self.turn(p0, tt4, st, eps, &cool, step)?;
+        let t = self.turn(p0, tt4, st, eps, &cool, step, behind)?;
 
         let [w_h, w_l] = delivered(b, &t, eps);
         let (h2, pr2) = (gas.h_c(tt2), gas.pr_c(tt2));
@@ -398,15 +456,17 @@ impl FlownTwoCooling {
         Ok(Pass { next, t, cool, fan, map: [(hp.m, hp.n), (m_l, n_l)], pi: [hp.pi, pi_l] })
     }
 
-    /// The operating point at a held valve state.
-    fn settle(&self, p0: f64, tt4: f64, face: (f64, f64), open: &[bool], from: State) -> Result<Settled, Abort> {
+    /// The operating point at a held valve state, its shares started from `eps` (`None`: from none).
+    #[allow(clippy::too_many_arguments)]
+    fn settle(&self, p0: f64, tt4: f64, face: (f64, f64), open: &[bool], from: State, eps: Option<&[f64]>, behind: Option<&Behind>)
+        -> Result<Settled, Abort> {
         let fixed = self.shares == Shares::Fixed;
         let mut st = from;
-        let mut eps = if fixed { self.eps_d.clone() } else { vec![0.0; self.eps_d.len()] };
+        let mut eps = if fixed { self.eps_d.clone() } else { eps.map_or_else(|| vec![0.0; self.eps_d.len()], <[f64]>::to_vec) };
         let mut held = fixed;
         let mut step = 0.05;
         for passes in 1..=PASSES {
-            let p = self.pass(p0, tt4, face, &st, &eps, open, step).map_err(|e| {
+            let p = self.pass(p0, tt4, face, &st, &eps, open, step, behind).map_err(|e| {
                 check_shares(&eps, tt4).err().unwrap_or(if e.0.starts_with(NO_WAY_OUT) { cannot_run(tt4) } else { e })
             })?;
             let moved = |a: f64, b: f64| (a / b - 1.0).abs();
@@ -423,40 +483,140 @@ impl FlownTwoCooling {
             if off <= TOL && still { return Ok(Settled { p, st, eps, passes }) }
             // The shares follow until they stand still, then are held while the rest converges at them.
             held = still && (held || off < 1e-3);
-            if !held { eps = new }
+            if !held {
+                // Near the end of what a throat lets run, the shares and the speeds chase each other round the answer.
+                let part = if passes > CIRCLING { 0.5 } else { 1.0 };
+                eps = if part == 1.0 { new } else { eps.iter().zip(&new).map(|(a, b)| if *b == 0.0 { 0.0 } else { a + part * (b - a) }).collect() };
+            }
             step = (3.0 * off).clamp(1e-6, 0.05);
             st = p.next;
         }
-        Err(Abort(format!("rung-112: the cooled two-shaft engine did not settle at {tt4:.0} K, at the edge of running.")))
+        Err(Abort(format!("rung-112: the cooled two-shaft engine {NOT_SETTLED} at {tt4:.0} K, at the edge of running.")))
     }
 
     /// The steady point at a flight and a turbine-inlet temperature. The exit-air valves (D35) start shut, as if arriving
     /// from design; each opens where its tap has under 2 % to spare.
     pub fn try_point(&self, fl: &FlightCondition, tt4: f64) -> Result<TwoCooledPoint, Abort> {
+        self.point(fl, tt4, None, None).map(|x| x.0)
+    }
+
+    /// Part 10: the point with the afterburner lit or not, at its own throat setting, and the DRY engine beside it (fitted,
+    /// unlit, its throat at the dry size).
+    pub fn try_fitted(&self, fl: &FlightCondition, tt4: f64, mode: AbMode) -> Result<(TwoCooledPoint, TwoCooledPoint), Abort> {
+        let (fit, plant) = self.fit.as_ref().expect("an afterburner is fitted");
+        let (dry, on) = self.point(fl, tt4, Some(&fit.dry()), None)?;
+        let point = match (mode, plant.inner.inner.base.afterburner.expect("fitted").fit.throat) {
+            (AbMode::Unlit, _) => dry.clone(),
+            (AbMode::Lit, Throat::Match) if dry.gas.is_none() => self.today(fl, tt4, Some(&fit.at(mode, 1.0)))
+                .map(|(point, burnt, throat)| TwoCooledPoint { point, burnt, throat, ..dry.clone() })?,
+            (AbMode::Lit, Throat::Match) => self.relight(&dry, fl)?,
+            (AbMode::Lit, Throat::Held(s)) => match self.point(fl, tt4, Some(&fit.at(mode, s)), Some(&on)) {
+                Ok(p) => p.0,
+                Err(e) => self.walk(&dry, on, fl, tt4, s, e).map_err(|e| self.name(e, &dry, fl, tt4))?,
+            },
+        };
+        Ok((point, dry))
+    }
+
+    /// A throat far from the matched one moves both shafts far from the dry point, and the joint loop may not follow in one go.
+    /// At the MATCHED throat the dry point is the lit one: from there the throat walks to `s`, each point starting the next; `why` is the last reason met.
+    fn walk(&self, dry: &TwoCooledPoint, mut near: Near, fl: &FlightCondition, tt4: f64, s: f64, mut why: Abort)
+        -> Result<TwoCooledPoint, Abort> {
+        let fit = &self.fit.as_ref().expect("fitted").0;
+        if dry.gas.is_none() { return Err(why) }
+        let Ok(lit) = self.relight(dry, fl) else { return Err(why) };
+        let mut at = lit.throat;
+        let mut step = 0.5 * (s - at);
+        let least = step.abs() / 32.0;
+        while step.abs() >= least {
+            let to = if (s - at).abs() <= step.abs() { s } else { at + step };
+            match self.point(fl, tt4, Some(&fit.at(AbMode::Lit, to)), Some(&near)) {
+                Ok((p, _)) if to == s => return Ok(p),
+                Ok((_, on)) => (at, near) = (to, on),
+                Err(e) => (why, step) = (e, 0.5 * step),
+            }
+        }
+        // Narrowed until no balance is left: at such an edge the loop slows down as often as it stops, for the one reason.
+        let backed_up = s < lit.throat && [NO_GETTING_OUT, NOT_SETTLED, "speed-line bracket fails"].iter().any(|w| why.0.contains(w));
+        Err(if backed_up { too_small(&fit.at(AbMode::Lit, s)) } else { why })
+    }
+
+    /// A bare refusal of the lit engine in words, read at this throttle's dry engine.
+    fn name(&self, e: Abort, dry: &TwoCooledPoint, fl: &FlightCondition, tt4: f64) -> Abort {
+        if !e.0.starts_with(REFUSED) { return e }
+        let fit = &self.fit.as_ref().expect("fitted").0;
+        match (&dry.gas, &dry.burnt) {
+            (Some(g), Some(b)) => fit.name(e, g, b),
+            _ => match self.today(fl, tt4, Some(&fit.at(AbMode::Lit, 1.0))) {
+                Err(w) if is_refusal(&w) && !w.0.starts_with(REFUSED) => w,
+                _ => refusal_words(&e, fit.ab.tt7),
+            },
+        }
+    }
+
+    /// *Match*: the dry point's own turbine exit, lit, through the throat that needs. Nothing ahead of the duct can move.
+    fn relight(&self, dry: &TwoCooledPoint, fl: &FlightCondition) -> Result<TwoCooledPoint, Abort> {
+        let (fit, gas) = (&self.fit.as_ref().expect("fitted").0, dry.gas.as_ref().expect("a cooled point"));
+        let (b, o) = fit.matched(self.core().base.pi_n, gas, &dry.burnt.expect("fitted"), fl.p0)?;
+        let (e, d) = (o.exit, &dry.point);
+        let mut stations: Vec<_> = d.stations.iter().filter(|(l, _)| *l != "9").copied().collect();
+        stations.push(("7", o.burnt.expect("lit").s7));
+        stations.push(("9", e.state));
+        let performance = try_score_total_or_static(gas, &stations, e.state.far, d.v0, e.t9, e.v9, e.p9, fl.p0, gas.hpr())?;
+        let point = FlownPoint { stations, performance, thrust: d.mdot_core * performance.specific_thrust,
+                                 core_thrust: performance.specific_thrust, core_exit: e, ..d.clone() };
+        Ok(TwoCooledPoint { point, burnt: o.burnt, throat: b.a8 / fit.a8_dry, ..dry.clone() })
+    }
+
+    /// The engine that takes no cooling air: rung 111's, or rung 102's with the afterburner fitted.
+    fn today(&self, fl: &FlightCondition, tt4: f64, behind: Option<&Behind>) -> Result<(FlownPoint, Option<Burnt>, f64), Abort> {
+        let Some(b) = behind else { return Ok((self.ft.try_match(fl, tt4)?, None, 1.0)) };
+        let plant = &self.fit.as_ref().expect("fitted").1;
+        let p = ab_point(plant, &self.ft, fl, tt4, if b.mode == AbMode::Lit { 1.0 } else { 0.0 })?;
+        let (s4, s5) = (*p.point.station("4"), *p.point.station("5"));
+        let s5 = FlowState { mdot: p.point.mdot_core * (1.0 + s5.far), ..s5 };
+        Ok((p.point, p.at.map(|a| Burnt { s5, s7: a.s7, detail: a.detail, frozen_at: s4 }), p.a8_ratio))
+    }
+
+    /// `near`: a state of the same engine to start from; the answer does not hang on it.
+    fn point(&self, fl: &FlightCondition, tt4: f64, behind: Option<&Behind>, near: Option<&Near>)
+        -> Result<(TwoCooledPoint, Near), Abort> {
         let b = &self.core().base;
         let (s0, v0) = b.try_freestream_for(fl)?;
         let face = (s0.tt, b.pi_d_max * ram_recovery(fl.m0) * s0.pt);
         let mut open = vec![false; self.eps_d.len()];
-        // From the design's own state; where that does not settle, from the uncooled engine's point.
-        let mut at = match self.settle(fl.p0, tt4, face, &open, self.design_state(face, tt4)) {
+        // From `near` (alone), or the design's own state; where that does not settle, from the uncooled engine's point.
+        let alone = near.is_some();
+        let from = near.map_or_else(|| self.design_state(face, tt4), |n| n.0);
+        let mut at = match self.settle(fl.p0, tt4, face, &open, from, near.map(|n| &n.1[..]), behind) {
             Ok(x) => x,
-            Err(e) => match self.ft.try_match(fl, tt4) {
-                Ok(p) => self.settle(fl.p0, tt4, face, &open, self.state_of(&p))?,
+            Err(e) if alone => return Err(e),
+            Err(e) => match self.today(fl, tt4, behind) {
+                Ok((p, ..)) => self.settle(fl.p0, tt4, face, &open, self.state_of(&p), None, behind)?,
                 Err(_) => return Err(e),
             },
         };
         if at.eps.iter().all(|e| *e == 0.0) {
             let (rows, margin) = self.read(&at, &open);
-            let point = self.ft.try_match(fl, tt4)?;
+            let (point, burnt, throat) = match (self.today(fl, tt4, behind), behind) {
+                (Ok(x), _) => x,
+                // Rung 102's plant searches the two speeds from the design's and can miss a far-off point this loop has found.
+                (Err(_), Some(_)) => {
+                    let on = (at.st, at.eps.clone());
+                    return Ok((self.out(fl, tt4, face, (s0, v0), at, open, behind)?, on));
+                }
+                (Err(e), None) => return Err(e),
+            };
             let stages = stages(&at.p.t, point.mdot_core);
-            return Ok(TwoCooledPoint { point, rows, open, margin, stages, dh_stage: at.p.t.dh, passes: at.passes, gas: None });
+            return Ok((TwoCooledPoint { point, rows, open, margin, stages, dh_stage: at.p.t.dh, passes: at.passes, gas: None,
+                                        burnt, throat }, (at.st, at.eps)));
         }
         loop {
             for r in (0..open.len()).filter(|r| open[*r]) {
                 // Were the tap feeding, at the speeds and the air the engine settled at, would it still be short?
                 let mut shut = open.clone();
                 shut[r] = false;
-                let read = self.pass(fl.p0, tt4, face, &at.st, &at.eps, &shut, 1e-3)?;
+                let read = self.pass(fl.p0, tt4, face, &at.st, &at.eps, &shut, 1e-3, behind)?;
                 if !(self.margin(&read.t, &at.st, r).expect("a valve has a tap") < TAP_MARGIN) {
                     return Err(Abort(format!(
                         "rung-112: at {tt4:.2} K the exit-air valve of stage {}'s vanes sits at its switch point: with the tap \
@@ -471,10 +631,11 @@ impl FlownTwoCooling {
                 m(a).total_cmp(&m(b))
             }) else { break };
             open[r] = true;
-            at = self.settle(fl.p0, tt4, face, &open, at.st)?;
+            at = self.settle(fl.p0, tt4, face, &open, at.st, None, behind)?;
         }
         check_shares(&at.eps, tt4)?;
-        self.out(fl, tt4, face, (s0, v0), at, open)
+        let on = (at.st, at.eps.clone());
+        Ok((self.out(fl, tt4, face, (s0, v0), at, open, behind)?, on))
     }
 
     fn read(&self, at: &Settled, open: &[bool]) -> (Vec<RowReading>, Vec<Option<f64>>) {
@@ -523,7 +684,9 @@ impl FlownTwoCooling {
     }
 
     /// The settled state as a flown point, its books checked.
-    fn out(&self, fl: &FlightCondition, tt4: f64, (tt2, pt2): (f64, f64), (s0, v0): (FlowState, f64), at: Settled, open: Vec<bool>)
+    #[allow(clippy::too_many_arguments)]
+    fn out(&self, fl: &FlightCondition, tt4: f64, (tt2, pt2): (f64, f64), (s0, v0): (FlowState, f64), at: Settled, open: Vec<bool>,
+           behind: Option<&Behind>)
         -> Result<TwoCooledPoint, Abort> {
         let b: &TwoSpoolCore = &self.core().base;
         let (rows, margin) = self.read(&at, &open);
@@ -545,11 +708,15 @@ impl FlownTwoCooling {
         let tapped: f64 = rows.iter().filter(|r| r.coolant_tt != st.s3.0).map(|r| r.share).sum();
         let mut stations = vec![("0", FlowState { mdot, ..s0 }), ("2", s2), ("25", air(st.s25, mdot)),
                                 ("3", air(st.s3, mdot * (1.0 - tapped))), ("4", s4), ("45", real(&p.t.hp.x.end.s)), ("5", s5)];
+        // THE JET: station 5's gas, or station 7's with both fuels.
+        let burnt = p.t.burnt;
+        let jet_far = burnt.map_or(far, |b| b.s7.far);
+        if let (Some(b), Some(Behind { mode: AbMode::Lit, .. })) = (&burnt, behind) { stations.push(("7", b.s7)) }
         stations.push(("9", real(&e.state)));
         let alpha = p.fan.map_or(0.0, |f| f.alpha);
 
         // Below idle first: the shared scores cannot take a negative thrust.
-        let core_push = (1.0 + far) * (e.v9 + gas.r_t_at(s5.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9) - v0;
+        let core_push = (1.0 + jet_far) * (e.v9 + gas.r_t_at(e.state.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9) - v0;
         let (performance, fan) = match (&b.fan, &p.fan) {
             (Some(hw), Some(sp)) => {
                 let by = Bypass { eta_f: sp.eta_f, ..hw.bypass };
@@ -562,7 +729,7 @@ impl FlownTwoCooling {
             }
             _ => {
                 if !(core_push > 0.0) { return Err(below_idle(tt4, core_push)) }
-                (try_score_total_or_static(gas, &stations, s5.far, v0, e.t9, e.v9, e.p9, fl.p0, gas.hpr())?, None)
+                (try_score_total_or_static(gas, &stations, e.state.far, v0, e.t9, e.v9, e.p9, fl.p0, gas.hpr())?, None)
             }
         };
         if !gas.is_equilibrium() {
@@ -587,7 +754,8 @@ impl FlownTwoCooling {
         };
         let dh_stage = p.t.dh;
         let gas = Some(Rc::new(own.unwrap_or_else(|| b.gas().clone())));
-        Ok(TwoCooledPoint { point, rows, open, margin, stages, dh_stage, passes, gas })
+        Ok(TwoCooledPoint { point, rows, open, margin, stages, dh_stage, passes, gas, burnt,
+                            throat: behind.map_or(1.0, |b| b.a8 / b.fit.a8_dry) })
     }
 }
 
@@ -708,7 +876,7 @@ impl FlownTwoCooling {
                 dh: warm.dh, slope: warm.slope,
             };
             let cool = self.coolants(gas, &st, open);
-            let t = self.turn(fl.p0, tt4, &st, &eps, &cool, if from.is_some() { 0.002 } else { 0.05 })
+            let t = self.turn(fl.p0, tt4, &st, &eps, &cool, if from.is_some() { 0.002 } else { 0.05 }, None)
                 .map_err(|e| check_shares(&eps, tt4).err().unwrap_or(e))?;
             let tt45 = t.hp.x.end.s.tt;
             *from = Some(Warm { dh: t.dh, slope: t.slope, tt45 });

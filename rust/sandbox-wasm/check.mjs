@@ -81,6 +81,10 @@ const GAP_REL = 1e-12;
 // (The slam's `cooling.air` is the rows' sum, the same scale: it falls to zero through a throttle cut.)
 const SHARE = /\.cooling\.(rows\.\d+\.share|(start\.|end\.)?air(\.\d+)?)$/;
 const SHARE_ABS = 1e-11;
+// A STALL MARGIN is a ratio minus 1 (natural scale 1), so near the stall line its relative gap is magnified: the fan's 0.0118
+// behind a lit afterburner whose nozzle stays shut read 2.25e-13 relative on a gap of 2.7e-15, twelve last places of 1 (check
+// request #518, 2026-12-28). So a margin also passes when its gap is within its kind's bar at the scale of 1.
+const MARGIN = /\.sm_(n|flow)$/;
 // RUNG 112's slam: `cooling.over` is the hottest row's metal MINUS its limit, two temperatures of ~1000 K, and re-set air
 // holds it at 0 to a few mK, so its relative gap is meaningless. It takes its kind's relative bar at the metal's own scale:
 // 1e-6 K on the table gases, 1e-10 K on the perfect gas.
@@ -127,7 +131,7 @@ function compare(a, b, path, fails, kind) {
     const key = kind + (isGap ? ' thrust-gap parts (abs)' : isS ? (kind === 'march' ? ' settled gap (abs)' : ' entropy (abs)') : ' relative');
     if (!worst[key] || d > worst[key].d) worst[key] = { d, where: path };
     const gapRel = isGap && d <= GAP_REL * Math.max(Math.abs(a), Math.abs(b));
-    const shareAbs = SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS;
+    const shareAbs = (SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS) || (MARGIN.test(path) && Math.abs(a - b) <= bar);
     if (!(d <= bar) && !gapRel && !shareAbs) fails.push(`${path}: browser ${a} vs native ${b} (${isS ? 'abs' : 'rel'} ${d.toExponential(2)} > ${bar})`);
     return;
   }

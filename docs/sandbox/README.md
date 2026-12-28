@@ -554,7 +554,12 @@ point took 0.5 s.
 both ways of moving the throttle. The chart gains *Cooling air* and *Metal vs its limit*, the table three rows, and the
 reply a `cooling` object (`air`, `over`, `switched` columns, and both steady ends).
 
-Refused in words so far: an afterburner; the slam of a turbofan and on the equilibrium gas, as without the cooling air.
+**With an afterburner** (part 10, 2026-12-28, `cooled_afterburner.rs`, anchor § 19) it runs as well, unlit or lit, one shaft and two:
+the duct and the dry throat are sized on the cooled engine, and the afterburner burns the oxygen its diluted gas has left. At a
+throat the engine cannot run behind, the reply says which way the hot gas blocks it.
+
+Refused in words so far: an afterburner with a fan, and the slam of a turbofan or on the equilibrium gas, as without the cooling air. So is a slam
+with an afterburner fitted.
 
 ### …and on *Controls* (part 7, 2026-12-27)
 
