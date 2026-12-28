@@ -27,6 +27,7 @@ use crate::flown_cooling::Shares;
 use crate::hp_vane::HpVane;
 use crate::jobj;
 use crate::map::ComponentMap;
+use crate::rotor_inertia::RotorKnobs;
 use crate::matcher::{Branch, Rebuilt};
 use crate::spool::SpoolTransient;
 use crate::turbofan::{best_pi_f, build_turbofan, BestFan, CoreTo4, Fan, Turbofan, TurbofanResult};
@@ -164,6 +165,11 @@ pub struct Settings {
     pub cool_stages: f64,
     pub cool_loading: f64,
     pub cool_pre_swirl: f64,
+    /// RUNG 113 — what the rotors' weights are worked out from (`sandbox_seconds`; no cycle number reads them): the axial Mach
+    /// number leaving each turbine rotor, the turbine's least hub-to-tip ratio, and the discs' safety factor.
+    pub rotor_exit_mach: f64,
+    pub rotor_hub_tip: f64,
+    pub rotor_safety: f64,
 }
 
 impl Settings {
@@ -174,6 +180,7 @@ impl Settings {
         let l = real_losses();
         let ab = Afterburner::default();
         let ch = Charge::default();
+        let rk = RotorKnobs::default();
         Settings {
             t0: f.t0, p0: f.p0, m0: f.m0, pi_c: PI_C, tt4: TT4, mdot: 20.0,
             pi_d_max: l.pi_d, compressor_polytropic: false, eta_c: l.eta_c, e_c: 0.90,
@@ -183,6 +190,7 @@ impl Settings {
             afterburner: false, tt7: ab.tt7, eta_ab: ab.eta_ab, pi_fh: ab.pi_fh, m6: ab.m6,
             alpha: 0.0, pi_f: Fan::default().pi_f, eta_f: Fan::default().eta_f, e_f: 0.90, pi_fn: Fan::default().pi_fn,
             cooling: false, cool_stages: ch.stages as f64, cool_loading: ch.loading, cool_pre_swirl: ch.pre_swirl,
+            rotor_exit_mach: rk.exit_mach, rotor_hub_tip: rk.hub_tip, rotor_safety: rk.safety,
         }
     }
 
@@ -256,10 +264,12 @@ impl Settings {
                                ("e_f", self.e_f, d.e_f), ("pi_fn", self.pi_fn, d.pi_fn)] {
                 if v != dv { kv.push((k.into(), Json::Float(v))); }
             }
-            // Rung 112's four, likewise.
+            // Rung 112's four and rung 113's three, likewise.
             if self.cooling { kv.push(("cooling".into(), Json::Int(1))); }
             for (k, v, dv) in [("cool_stages", self.cool_stages, d.cool_stages), ("cool_loading", self.cool_loading, d.cool_loading),
-                               ("cool_pre_swirl", self.cool_pre_swirl, d.cool_pre_swirl)] {
+                               ("cool_pre_swirl", self.cool_pre_swirl, d.cool_pre_swirl),
+                               ("rotor_exit_mach", self.rotor_exit_mach, d.rotor_exit_mach),
+                               ("rotor_hub_tip", self.rotor_hub_tip, d.rotor_hub_tip), ("rotor_safety", self.rotor_safety, d.rotor_safety)] {
                 if v != dv { kv.push((k.into(), Json::Float(v))); }
             }
         }
@@ -312,6 +322,9 @@ impl Settings {
         num("cool_stages", &mut s.cool_stages)?;
         num("cool_loading", &mut s.cool_loading)?;
         num("cool_pre_swirl", &mut s.cool_pre_swirl)?;
+        num("rotor_exit_mach", &mut s.rotor_exit_mach)?;
+        num("rotor_hub_tip", &mut s.rotor_hub_tip)?;
+        num("rotor_safety", &mut s.rotor_safety)?;
         for (k, into) in [("afterburner", &mut s.afterburner), ("cooling", &mut s.cooling)] {
             match j.get(k) {
                 None => {}
@@ -1017,6 +1030,7 @@ fn refusal(reason: &str) -> Json {
 ///   view (roadmap A9), [`crate::sandbox_cutaway::call_op`].
 /// - `cooled_fan_point` (with `"settings":{…}` and `"alpha"`) → one bypass ratio of the fan chart with the cooling air
 ///   charged (rung 112), [`crate::sandbox_cooled_design::call_op`].
+/// - `rotors` → the rotors' weights and the seconds in a `τ` (rung 113), [`crate::sandbox_seconds::call_op`].
 pub fn call(request: &str) -> String {
     let req = Json::parse(request);
     let op = match req.get("op") { Some(Json::Str(s)) => s.as_str(), _ => "" };
@@ -1034,7 +1048,8 @@ pub fn call(request: &str) -> String {
                 kv.push(("afterburner".into(), Json::Int(0)));
                 for (k, v) in [("Tt7", s.tt7), ("eta_ab", s.eta_ab), ("pi_fh", s.pi_fh), ("M6", s.m6),
                                ("alpha", s.alpha), ("pi_f", s.pi_f), ("eta_f", s.eta_f), ("e_f", s.e_f), ("pi_fn", s.pi_fn),
-                               ("cool_stages", s.cool_stages), ("cool_loading", s.cool_loading), ("cool_pre_swirl", s.cool_pre_swirl)] {
+                               ("cool_stages", s.cool_stages), ("cool_loading", s.cool_loading), ("cool_pre_swirl", s.cool_pre_swirl),
+                               ("rotor_exit_mach", s.rotor_exit_mach), ("rotor_hub_tip", s.rotor_hub_tip), ("rotor_safety", s.rotor_safety)] {
                     kv.push((k.into(), Json::Float(v)));
                 }
                 kv.push(("cooling".into(), Json::Int(0)));
@@ -1138,6 +1153,7 @@ pub fn call(request: &str) -> String {
             .or_else(|| crate::sandbox_cooling::call_op(other, &req))
             .or_else(|| crate::sandbox_cutaway::call_op(other, &req))
             .or_else(|| crate::sandbox_cooled_design::call_op(other, &req))
+            .or_else(|| crate::sandbox_seconds::call_op(other, &req))
             .unwrap_or_else(|| refusal(&format!("unknown op {other:?}"))),
     };
     out.dump_compact()
@@ -1908,6 +1924,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_blades::check_cooled_requests());
     out.extend(crate::sandbox_cooling::check_cooled_requests());
     out.extend(crate::sandbox_burner::check_cooled_requests());
+    out.extend(crate::sandbox_seconds::check_requests());
     out
 }
 
@@ -1956,7 +1973,7 @@ pub fn check_two_slam_requests() -> Vec<String> {
     [(1500.0, 640.0, 0.06), (800.0, 1500.0, 0.02)].iter()
         .map(|&(from, to, ramp)| {
             let s = crate::sandbox_transient::SlamSettings { fly, from, to, ramp, settle: 3.0,
-                                                            mode: crate::sandbox_transient::ThrottleMode::Fuel };
+                                                            mode: crate::sandbox_transient::ThrottleMode::Fuel, weights: false };
             jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact()
         })
         .collect()

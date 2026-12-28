@@ -6,7 +6,7 @@
 //! 110 (`split_rung109`), the low-pressure compressor on `FlySettings::fan_map` / `phi_surge_fan`, the HP compressor on
 //! `map` / `phi_surge`, and every switch that engine's core carries set the same way here
 //! (`tests/sandbox_two_slam.rs` holds both endpoints to *Fly it*'s own points). The shaft-inertia ratio `ρ = τ_L/τ_H`
-//! is fixed at 1 (the *Controls* view has the knob); time is in HP-spool time constants.
+//! is 1 unless rung 113's switch derives it (the *Controls* view has the knob); time is in HP-spool time constants.
 //!
 //! The request is the one-shaft slam's (`sandbox_transient::SlamSettings`), dispatched on `two_shafts`. The reply keeps
 //! the one-shaft keys that do not name a shaft (`s`, `Tt4`, `fuel`, `thrust`, `choked`, …) and carries each shaft's own
@@ -33,8 +33,14 @@ use crate::two_spool::IdleRule;
 use crate::two_spool_transient::Instant2;
 use crate::visuals::Json;
 
-/// The shaft-inertia ratio of *Fly it*'s two-shaft slam (anchor D8, the user's decision).
+/// The shaft-inertia ratio of *Fly it*'s two-shaft slam (anchor D8, the user's decision) unless rung 113's switch derives it from the
+/// rotors' weights ([`slam_rho`]).
 pub const RHO: f64 = 1.0;
+
+/// The ratio this slam runs at.
+pub fn slam_rho(s: &SlamSettings) -> Result<f64, DoesNotRun> {
+    if s.weights { crate::sandbox_seconds::derived_rho(&s.fly) } else { Ok(RHO) }
+}
 
 /// The two-shaft transient plant on *Fly it*'s own engine: the fuel-metered core (rung 43), whose `inner` is the
 /// temperature-commanded one (rung 40). Built exactly as `sandbox_two_shaft::build` builds the steady engine, and with
@@ -195,6 +201,8 @@ pub struct TwoSlamOutcome {
     /// Each recorded point, re-read (`TwoAt::of` at the march's own state).
     pub points: Vec<(f64, TwoAt)>,
     pub stop: Option<Stop>,
+    /// The shaft-inertia ratio it ran at.
+    pub rho: f64,
 }
 
 /// The steady ends' faster starts (both shafts, over design speed), tried only where rung 40's own refused: hot of a cool
@@ -256,7 +264,8 @@ fn steady_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64)
 impl TwoSlamSolver {
     /// Build the plant, solve both endpoints (rung 40's equilibrium — *Fly it*'s point), and the schedule.
     pub fn new(s: &SlamSettings) -> Result<Self, DoesNotRun> {
-        let core = plant(&s.fly)?;
+        let mut core = plant(&s.fly)?;
+        core.inner.rho = slam_rho(s)?;
         let eq = |which: &str, tt4: f64| steady_end(&core, s, which, tt4).map(|i| TwoAt::of(&i));
         let (start, end) = (eq("starting", s.from)?, eq("final", s.to)?);
         // The Controls view's lean wall (plan § 40): rung 43's 0.004 is a search bound, and a steady end can burn
@@ -395,7 +404,7 @@ pub fn slam(s: &SlamSettings) -> Result<TwoSlamOutcome, DoesNotRun> {
     fuel_reach_check(&sv)?;
     let points = sv.march();
     let stop = sv.stop_reason(&points);
-    Ok(TwoSlamOutcome { settings: *s, start: sv.start, end: sv.end, points, stop })
+    Ok(TwoSlamOutcome { settings: *s, start: sv.start, end: sv.end, points, stop, rho: sv.core.rho() })
 }
 
 fn num_or_null(x: f64) -> Json { if x.is_finite() { Json::Float(x) } else { Json::Null } }
@@ -422,7 +431,7 @@ pub fn slam_json(o: &TwoSlamOutcome) -> Json {
         "thrust" => col(&|x| x.thrust),
         "choked" => Json::List(p.iter().map(|(_, x)| Json::Int(x.choked as i64)).collect()),
         "two" => jobj! {
-            "rho" => RHO, "phi_surge_fan" => fly.phi_surge_fan, "phi_surge_hp" => fly.phi_surge,
+            "rho" => o.rho, "phi_surge_fan" => fly.phi_surge_fan, "phi_surge_hp" => fly.phi_surge,
             "nu_lp" => col(&|x| x.nu_lp), "nu_hp" => col(&|x| x.nu_hp),
             "pi_lpc" => col(&|x| x.pi_lpc), "pi_hpc" => col(&|x| x.pi_hpc),
             "phi_lp" => col(&|x| x.phi_lp), "phi_hp" => col(&|x| x.phi_hp),

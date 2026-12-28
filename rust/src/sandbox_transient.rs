@@ -71,6 +71,9 @@ pub struct SlamSettings {
     /// How long the run continues AFTER the move, in spool time constants.
     pub settle: f64,
     pub mode: ThrottleMode,
+    /// RUNG 113 (D3), two shafts only: the shafts' weights from the rotors' sizes (`sandbox_seconds::derived_rho`), or equal
+    /// (`false`, the default). One shaft has no ratio to set. Written to a reply only when on.
+    pub weights: bool,
 }
 
 impl SlamSettings {
@@ -79,17 +82,19 @@ impl SlamSettings {
     pub fn defaults() -> Self {
         let fly = FlySettings::defaults();
         SlamSettings { fly, from: fly.design.tt4 - 400.0, to: fly.design.tt4, ramp: 0.5, settle: 3.0,
-                       mode: ThrottleMode::Temperature }
+                       mode: ThrottleMode::Temperature, weights: false }
     }
 
     /// The fly settings at one endpoint's throttle — what the steady solves and slice 3's pre-checks read.
     pub fn at(&self, tt4: f64) -> FlySettings { FlySettings { tt4, ..self.fly } }
 
     pub fn to_json(&self) -> Json {
-        jobj! {
+        let mut j = jobj! {
             "fly" => self.fly.to_json(), "from" => self.from, "to" => self.to, "ramp" => self.ramp,
             "settle" => self.settle, "mode" => self.mode.key(),
-        }
+        };
+        if let (true, Json::Obj(kv)) = (self.weights, &mut j) { kv.push(("weights".into(), "rotors".into())); }
+        j
     }
 
     /// Read slam settings; a missing key keeps its default (a missing `fly` is the opening one).
@@ -116,6 +121,11 @@ impl SlamSettings {
             None => {}
             Some(Json::Str(m)) => s.mode = ThrottleMode::from_key(m)?,
             Some(o) => return Err(format!("setting \"mode\" must be text, got {o:?}")),
+        }
+        match j.get("weights") {
+            None => {}
+            Some(Json::Str(w)) if w == "equal" || w == "rotors" => s.weights = w == "rotors",
+            Some(o) => return Err(format!("setting \"weights\" must be \"equal\" or \"rotors\", got {o:?}")),
         }
         Ok(s)
     }
@@ -507,7 +517,11 @@ fn num_or_null(x: f64) -> Json { if x.is_finite() { Json::Float(x) } else { Json
 pub fn call_op(op: &str, req: &Json) -> Option<Json> {
     let refusal = |m: &str| jobj! { "ok" => Json::Int(0), "reason" => m };
     Some(match op {
-        "slam_defaults" => jobj! { "slam" => SlamSettings::defaults().to_json(), "ds" => DS, "max_run" => MAX_RUN },
+        "slam_defaults" => {
+            let mut j = SlamSettings::defaults().to_json();
+            if let Json::Obj(kv) = &mut j { kv.push(("weights".into(), "equal".into())); }
+            jobj! { "slam" => j, "ds" => DS, "max_run" => MAX_RUN }
+        }
         "slam" => {
             let empty = Json::Obj(Vec::new());
             match SlamSettings::from_json(req.get("slam").unwrap_or(&empty)) {
@@ -542,7 +556,7 @@ pub fn check_requests_on(base: FlySettings) -> Vec<String> {
     for gas in [GasModel::Perfect, GasModel::ThermallyPerfect, GasModel::Reacting, GasModel::ForkB] {
         for mode in ThrottleMode::ALL {
             for (from, to, ramp) in [(1100.0, 1500.0, 0.5), (1500.0, 1000.0, 0.1)] {
-                let s = SlamSettings { fly: FlySettings { gas, ..base }, from, to, ramp, settle: 1.5, mode };
+                let s = SlamSettings { fly: FlySettings { gas, ..base }, from, to, ramp, settle: 1.5, mode, weights: false };
                 out.push(jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact());
             }
         }
@@ -550,7 +564,7 @@ pub fn check_requests_on(base: FlySettings) -> Vec<String> {
     let stops = [(GasModel::ThermallyPerfect, ThrottleMode::Fuel, 1000.0, 1500.0, 0.1),
                  (GasModel::Perfect, ThrottleMode::Temperature, 1500.0, 640.0, 0.06)];
     for (gas, mode, from, to, ramp) in stops {
-        let s = SlamSettings { fly: FlySettings { gas, ..base }, from, to, ramp, settle: 3.0, mode };
+        let s = SlamSettings { fly: FlySettings { gas, ..base }, from, to, ramp, settle: 3.0, mode, weights: false };
         out.push(jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact());
     }
     out

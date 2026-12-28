@@ -105,7 +105,7 @@ fn stops_and_refusals_are_in_words() {
     // Rung 40 words a flame-out as a bracket that failed; the page names it (the temperature commanded is the compressors' own).
     let cut = FlySettings { gas: GasModel::Perfect, t0: 216.65, p0: 12_000.0, m0: 2.2, cooling: Some(Shares::Fixed),
                             design: Settings { pi_c: 25.0, tt4: 1800.0, ..FlySettings::defaults().design }, ..FlySettings::defaults() };
-    let r = slam(&SlamSettings { fly: cut, from: 1500.0, to: 800.0, ramp: 0.02, settle: 2.0, mode: ThrottleMode::Temperature });
+    let r = slam(&SlamSettings { fly: cut, from: 1500.0, to: 800.0, ramp: 0.02, settle: 2.0, mode: ThrottleMode::Temperature, weights: false });
     assert_eq!(text(&r, "stop.kind"), "flame_out");
     let d = FlySettings::defaults();
     // Hotter than two shafts can cool: refused at the end it belongs to, without the model's tag.
@@ -124,7 +124,7 @@ fn a_cooled_slam_whose_trial_point_leaves_the_tables_runs_and_a_thrustless_desig
     let fly = FlySettings { gas: GasModel::Reacting, design: d(38.03588178001821, 1075.0206545630647, 1.905904881213512),
                             t0: 219.83440491339744, p0: 97641.87514300543, m0: 1.725394780481829,
                             cooling: Some(Shares::Fixed), ..FlySettings::defaults() };
-    let s = SlamSettings { fly, from: 2275.9373672586976, to: 2082.505504578254, ramp: 0.98, settle: 0.5, mode: ThrottleMode::Fuel };
+    let s = SlamSettings { fly, from: 2275.9373672586976, to: 2082.505504578254, ramp: 0.98, settle: 0.5, mode: ThrottleMode::Fuel, weights: false };
     assert!(reply(&s).starts_with("{\"ok\":1"), "{:.300}", reply(&s));
     let fly = FlySettings { gas: GasModel::Perfect, design: d(37.94703313112846, 1003.2606386572139, 1.0),
                             t0: 226.2274833778746, p0: 32265.694068711877, m0: 0.0, cooling: Some(Shares::ReSet), ..fly };

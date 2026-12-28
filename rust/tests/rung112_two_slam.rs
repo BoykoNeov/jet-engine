@@ -83,7 +83,7 @@ fn a_slam_that_needs_no_air_is_todays() {
         assert_eq!(e.design.total_share, 0.0);
         for mode in ThrottleMode::ALL {
             let f = FlySettings { hp_vane: law, ..fly(gas, opening(0.0, 950.0)) };
-            let sv = TwoSlamSolver::new(&SlamSettings { fly: f, from: 850.0, to: 950.0, ramp: 0.2, settle: 0.8, mode })
+            let sv = TwoSlamSolver::new(&SlamSettings { fly: f, from: 850.0, to: 950.0, ramp: 0.2, settle: 0.8, mode, weights: false })
                 .unwrap_or_else(|x| panic!("{}", x.0));
             let old = sv.march();
             let mut start = e.try_point(&cruise(), 850.0).unwrap();

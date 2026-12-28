@@ -57,7 +57,7 @@ use turbojet::sandbox_two_slam::{slam, TwoSlamSolver};
 use turbojet::fuel_transient::FuelLimiters;
 
 fn slam_at(fly: FlySettings, from: f64, to: f64, ramp: f64, settle: f64, mode: ThrottleMode) -> SlamSettings {
-    SlamSettings { fly, from, to, ramp, settle, mode }
+    SlamSettings { fly, from, to, ramp, settle, mode, weights: false }
 }
 
 /// The re-read points ARE the march's own evaluations, and the replay IS the march's step — bit for bit, both modes.

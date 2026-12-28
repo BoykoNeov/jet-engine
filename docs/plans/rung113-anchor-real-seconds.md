@@ -547,3 +547,20 @@ Sources: rung 43 (the overshoot rises with `ρ`), rungs 44/45 (over 25× in `ρ`
 - **W3:** fuel metered, the peak turbine-inlet temperature RISES, by **5 to 50 K**.
 - **W4:** the LP shaft's time to 90 % of its speed change, in `τ_H`, is **1.2 to 1.75×** the equal-shaft run's; the HP shaft's is longer too, by **under 1.3×**; both modes.
 - **Settled by construction, no credit:** the steady ends do not move.
+
+## 12. PART 2a BUILT (2026-12-28) — the request, the knobs and the switch, in the model; W1–W4 scored
+
+`rust/src/sandbox_seconds.rs` (op `rotors`), `SlamSettings::weights`, three knobs on `Settings`; gates in `rust/tests/sandbox_seconds.rs`. All 642 earlier check requests reply byte for
+byte as before. The weighed power is the marching plant's own to 1e−9 on four gases, cooled (both ways) and not, one shaft and two. The opening slam's unit of time is **0.372 s**.
+
+| | bar | measured, equal → the rotors' own weights | score |
+|---|---|---|---|
+| W1 `ρ` | [1.70, 1.80] | **1.750** | hit |
+| W2 lowest `φ` | under 1 % | temperature: LP 0.8970 → 0.8996, HP 0.9195 → 0.9198; fuel: LP 0.8912 → 0.8936, HP 0.9132 → 0.9132 | 4 of 4 |
+| W3 peak temperature, fuel | +5 to +50 K | 1697.8 → 1712.9 K, **+15 K** | hit |
+| W4 LP time to 90 % | 1.2 to 1.75× | 1.94 → 2.62 τ (1.35×); fuel 1.44 → 2.08 (1.44×) | 2 of 2 |
+| W4 HP time to 90 % | longer, under 1.3× | 1.90 → 1.88 τ; fuel 1.46 → **1.38** | **0 of 2** |
+
+**Why the HP half of W4 misses.** I reasoned that a shaft waiting on a slower partner waits longer. The plant says otherwise. Probed at one HP speed with the LP 3 % slower: at a held temperature the HP's
+rate does not move (0.0655 both ways; a colder, thinner inlet, rung 39's one-way street), and at held fuel it RISES (0.0754 → 0.0835), because a slower LP delivers less air, the same fuel burns hotter, and
+the hotter gas drives the HP turbine harder. So on metered fuel a heavy LP shaft makes the HP shaft quicker and its turbine hotter: W3 and W4's miss are one effect.

@@ -442,7 +442,7 @@ fn a_slam_whose_end_does_not_run_is_refused_in_words() {
                     let base = one();
                     let fly = FlySettings { gas: GasModel::Perfect, t0, p0, m0,
                                             design: Settings { pi_c, tt4, ..base.fly.design }, ..base.fly };
-                    let s = SlamSettings { fly, from, to, ramp: 0.5, settle: 0.5, mode };
+                    let s = SlamSettings { fly, from, to, ramp: 0.5, settle: 0.5, mode, weights: false };
                     if slam_precheck(&s).is_err() { continue }
                     let flies = |tt4: f64| {
                         let f = s.at(tt4);
@@ -471,7 +471,7 @@ fn a_very_cold_end_on_the_reacting_gas_is_refused_in_words() {
     for (pi_c, tt4, t0, p0, m0, end) in [(15.09, 1673.0, 240.77, 19_937.0, 0.0, 454.0), (27.62, 1780.0, 216.38, 80_551.0, 0.0, 454.0)] {
         let fly = FlySettings { gas: GasModel::Reacting, t0, p0, m0,
                                 design: Settings { pi_c, tt4, pi_f: 1.0, ..Settings::defaults() }, ..FlySettings::defaults() };
-        let s = SlamSettings { fly, from: end, to: 1300.0, ramp: 0.5, settle: 0.5, mode: ThrottleMode::Temperature };
+        let s = SlamSettings { fly, from: end, to: 1300.0, ramp: 0.5, settle: 0.5, mode: ThrottleMode::Temperature, weights: false };
         match slam(&s) {
             Err(e) => assert!(e.0.starts_with("At the starting throttle (454 K): ") && e.0.contains("idle"), "{}", e.0),
             Ok(_) => panic!("ran"),
@@ -491,7 +491,7 @@ fn very_cold_throttles_and_a_choked_off_design_are_answered_in_words() {
             for end in [260.0, 290.0, 330.0, 400.0, 454.0, 600.0] {
                 for mode in ThrottleMode::ALL {
                     let fly = FlySettings { gas, hp_vane, t0: 220.0, p0: 60_000.0, m0: 0.0, design: d, ..FlySettings::defaults() };
-                    let s = SlamSettings { fly, from: end, to: 1300.0, ramp: 0.5, settle: 0.2, mode };
+                    let s = SlamSettings { fly, from: end, to: 1300.0, ramp: 0.5, settle: 0.2, mode, weights: false };
                     if let Err(e) = slam(&s) { refused += 1; assert!(e.0.starts_with("At the starting throttle"), "{}", e.0) }
                 }
             }
@@ -500,6 +500,6 @@ fn very_cold_throttles_and_a_choked_off_design_are_answered_in_words() {
     assert!(refused > 0);
     let weak = FlySettings { gas: GasModel::Perfect, design: Settings { pi_c: 38.0, tt4: 1010.0, eta_c: 0.76, eta_t: 0.76, m0: 0.0, ..d },
                              ..FlySettings::defaults() };
-    let s = SlamSettings { fly: weak, from: 1000.0, to: 1300.0, ramp: 0.5, settle: 0.2, mode: ThrottleMode::Temperature };
+    let s = SlamSettings { fly: weak, from: 1000.0, to: 1300.0, ramp: 0.5, settle: 0.2, mode: ThrottleMode::Temperature, weights: false };
     if let Err(e) = slam(&s) { assert!(e.0.contains("The design does not run"), "{}", e.0) } else { panic!("ran") }
 }

@@ -96,7 +96,9 @@ fn one_shaft(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
 }
 
 fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
-    let e = two_solver(&s.fly)?;
+    let mut e = two_solver(&s.fly)?;
+    let rho = two::slam_rho(s)?;
+    e.plant.as_mut().expect("no bypass stream").inner.rho = rho;
     let fl = s.fly.flight();
     let end_at = |which: &str, tt4: f64| e.try_point(&fl, tt4).map_err(|x| end_words(which, tt4, two_words(x)));
     let (a, b) = (end_at("starting", s.from)?, end_at("final", s.to)?);
@@ -138,7 +140,7 @@ fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
     let cool = CoolRun { design_air: e.design.total_share, start: cool_at(&a.rows, &a.open), end: cool_at(&b.rows, &b.open),
                          points: run.points.iter().map(|(_, i)| cool_at(&i.rows, &i.open)).collect() };
     let points = run.points.iter().map(|(s, i)| (*s, at(i))).collect();
-    Ok(Cooled::Two(two::TwoSlamOutcome { settings: *s, start, end, points, stop }, cool))
+    Ok(Cooled::Two(two::TwoSlamOutcome { settings: *s, start, end, points, stop, rho }, cool))
 }
 
 /// The uncooled slam's reply, plus `cooling`.
@@ -168,7 +170,7 @@ pub fn check_requests() -> Vec<String> {
     let ask = |s: SlamSettings| jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact();
     let (one, two) = (FlySettings::one_shaft(), FlySettings::defaults());
     let on = |base: FlySettings, gas, shares, mode, from, to| SlamSettings {
-        fly: FlySettings { gas, tt4: to, cooling: Some(shares), ..base }, from, to, ramp: 0.5, settle: 1.0, mode };
+        fly: FlySettings { gas, tt4: to, cooling: Some(shares), ..base }, from, to, ramp: 0.5, settle: 1.0, mode, weights: false };
     let mut out = Vec::new();
     for base in [one, two] {
         for (gas, shares) in [(GasModel::ThermallyPerfect, Shares::ReSet), (GasModel::Reacting, Shares::Fixed)] {
