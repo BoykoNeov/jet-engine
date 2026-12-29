@@ -1925,6 +1925,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_cooling::check_cooled_requests());
     out.extend(crate::sandbox_burner::check_cooled_requests());
     out.extend(crate::sandbox_seconds::check_requests());
+    out.extend(crate::sandbox_seconds::check_controls_requests());
     out
 }
 

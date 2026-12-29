@@ -213,6 +213,8 @@ fn spool_key(s: Spool) -> &'static str {
 }
 
 /// RUNG 112's two knobs' defaults ([`crate::charged_cooling::Charge`]'s) and the loading's range (the Design view's).
+/// Rung 113's turbine stage count, rung 112's default.
+pub const STAGES: f64 = 3.0;
 pub const COOL_LOADING: f64 = 2.0;
 pub const COOL_PRE_SWIRL: f64 = 0.5;
 pub const LOADING_MIN: f64 = 1.0;
@@ -374,6 +376,11 @@ pub struct ControlsSettings {
     pub cooling: Option<Shares>,
     pub cool_loading: f64,
     pub cool_pre_swirl: f64,
+    /// RUNG 113 (O28): the turbine's stages in all — one on the HP shaft, the rest on the LP one. It moves the rotors' weights
+    /// only (`sandbox_seconds::controls_rotors`); and `weights`: `rho` from those rotors, in place of the knob. Written to a
+    /// reply only off their defaults; with `weights` on, a reply's `rho` is the one the run used.
+    pub stages: f64,
+    pub weights: bool,
 }
 
 /// Rung 96's switch: where a governed thrust is read from.
@@ -498,6 +505,7 @@ impl ControlsSettings {
             turbine: TurbineLaw::default(),
             hp_vane: HpVane::default(),
             cooling: None, cool_loading: COOL_LOADING, cool_pre_swirl: COOL_PRE_SWIRL,
+            stages: STAGES, weights: false,
         }
     }
 
@@ -544,7 +552,7 @@ impl ControlsSettings {
         self.reads_metal().then(|| self.limit())
     }
 
-    fn limit(&self) -> MetalLimit {
+    pub(crate) fn limit(&self) -> MetalLimit {
         MetalLimit::new(TECHNOLOGIES[self.metal_tech].1, mt::allowable(Row::Vane, self.metal_year, self.metal_life),
                         mt::allowable(Row::Blade, self.metal_year, self.metal_life))
     }
@@ -710,6 +718,9 @@ impl ControlsSettings {
             if self.cooling.is_some() { kv.push(("cooling".into(), Json::from(cooling_key(self.cooling)))); }
             if self.cool_loading != COOL_LOADING { kv.push(("cool_loading".into(), Json::Float(self.cool_loading))); }
             if self.cool_pre_swirl != COOL_PRE_SWIRL { kv.push(("cool_pre_swirl".into(), Json::Float(self.cool_pre_swirl))); }
+            // Rung 113's two, likewise.
+            if self.stages != STAGES { kv.push(("stages".into(), Json::Float(self.stages))); }
+            if self.weights { kv.push(("weights".into(), "rotors".into())); }
         }
         // Rung 104's law, likewise; and rung 105's.
         self.turbine.push_json(&mut j);
@@ -782,8 +793,15 @@ impl ControlsSettings {
                           ("exhaust_tau", &mut s.exhaust_tau),
                           ("T0", &mut s.t0), ("p0", &mut s.p0), ("M0", &mut s.m0),
                           ("Tt7", &mut s.tt7), ("light_at", &mut s.light_at), ("a8_ratio", &mut s.a8_ratio),
-                          ("cool_loading", &mut s.cool_loading), ("cool_pre_swirl", &mut s.cool_pre_swirl)] {
+                          ("cool_loading", &mut s.cool_loading), ("cool_pre_swirl", &mut s.cool_pre_swirl), ("stages", &mut s.stages)] {
             num(k, into)?;
+        }
+        if let Some(t) = text("weights")? {
+            s.weights = match t.as_str() {
+                "knob" => false,
+                "rotors" => true,
+                _ => return Err(format!("setting \"weights\" must be \"knob\" or \"rotors\", got {t:?}")),
+            };
         }
         if let Some(t) = text("cooling")? { s.cooling = cooling_from_key(&t)?; }
         if let Some(t) = text("customer")? {
@@ -1350,6 +1368,8 @@ pub const HOLD_HI: f64 = 2000.0;
 /// Build the machine and solve both endpoints — or say why an endpoint has no steady point.
 pub fn build(s: &ControlsSettings) -> Result<ControlsSolver, DoesNotRun> {
     controls_precheck(s)?;
+    // Rung 113: the ratio from the rotors' sizes, worked out before anything is built and refused, never replaced.
+    let s = &ControlsSettings { rho: if s.weights { crate::sandbox_seconds::controls_rho(s)? } else { s.rho }, ..*s };
     let (ml, mh) = control_maps(CONTROL_SHAPES[s.shape]).expect("CONTROL_SHAPES lists only buildable shapes");
     // Plan § 27: the hardware is captured at the DESIGN flight (every constructor below takes `fd`); every solve and
     // the march run at the flight FLOWN (`fl`). Rung 96's control table is built at `fl` too — a table made at one
@@ -2704,7 +2724,8 @@ pub fn controls(s: &ControlsSettings) -> Result<(ControlsSolver, ControlsOutcome
     let sv = build(s)?;
     let (points, marks) = sv.march_marked();
     let stop = stop_reason(&sv, &points);
-    Ok((sv, ControlsOutcome { settings: *s, points, stop, marks }))
+    let settings = sv.settings;
+    Ok((sv, ControlsOutcome { settings, points, stop, marks }))
 }
 
 /// Which limiter holds the fuel at a point.
@@ -3449,7 +3470,9 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
                                ("gov_lag_two".into(), Json::Int(1)), ("gov_lag_att".into(), Json::Float(DS)),
                                // Rung 112's three: OFF until the user opens the page charged (D14).
                                ("cooling".into(), Json::from("off")), ("cool_loading".into(), Json::Float(COOL_LOADING)),
-                               ("cool_pre_swirl".into(), Json::Float(COOL_PRE_SWIRL))]);
+                               ("cool_pre_swirl".into(), Json::Float(COOL_PRE_SWIRL)),
+                               // Rung 113's two, likewise.
+                               ("stages".into(), Json::Float(STAGES)), ("weights".into(), "knob".into())]);
                 }
                 j
             },

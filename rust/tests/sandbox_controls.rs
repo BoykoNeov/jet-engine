@@ -588,7 +588,7 @@ fn settings_round_trip_and_the_entry_point_answers() {
                                gov_lag_two: true, gov_lag_att: 0.05,
                                // Rung 112's three, off their defaults likewise.
                                cooling: Some(turbojet::flown_cooling::Shares::Fixed), cool_loading: 1.5,
-                               cool_pre_swirl: 0.25 };
+                               cool_pre_swirl: 0.25, stages: 5.0, weights: true };
     let back = ControlsSettings::from_json(&Json::parse(&s.to_json().dump_compact())).unwrap();
     assert_eq!(back, s);
     // At their defaults they are not written at all (every default reply keeps rung 99's shape), and read back.

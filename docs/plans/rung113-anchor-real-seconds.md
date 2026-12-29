@@ -5,7 +5,7 @@ are written BEFORE any code. Open design choices are listed in § 7; none is set
 **CHECKED against rung 112's page 2026-12-28 (§ 8), still before any rung-113 code: D6's turbine rule cannot be built as written
 (O26), and P5–P7 name engines the page no longer opens on (O27). Both SETTLED the same day (D47, D48; the rule is § 9,
 which replaces § 3.2 and fills in §§ 3.1 and 3.3).
-P1 and P1b are SCORED, both MISS (§ 8.5). PART 1 BUILT the same day: the model, `rust/src/rotor_inertia.rs`; P2, P4–P7 scored in § 10. PART 2, the page, BUILT the same day (§§ 11–13); the record is `docs/rung113-spec.md`. OPEN: O28, *Controls*, the user's.**
+P1 and P1b are SCORED, both MISS (§ 8.5). PART 1 BUILT the same day: the model, `rust/src/rotor_inertia.rs`; P2, P4–P7 scored in § 10. PART 2, the page, BUILT the same day (§§ 11–13); the record is `docs/rung113-spec.md`. O28, *Controls*, SETTLED and built 2026-12-29 (§ 14).**
 
 **Renumbered and split 2026-12-07 (D19, the user's):** this was the rung-112 anchor. The turbine cooling air it
 decided to charge (D7) became **rung 112, built first** — its decisions (D8–D10, D12–D19) and items (O7–O11) moved to
@@ -574,4 +574,37 @@ equal, that the LP's own weight asks for 1.75 τ. The switch *Shaft weights* on 
 **A sentence I nearly shipped was wrong.** I would have told the reader that a higher stage loading lengthens the HP blade's 4 hours. Run first: loading 1.2 / 2 / 3 leaves it at 448–451 MPa and 4 h; the exit Mach
 0.35 → 0.5 takes it to 337 MPa and 29 h. The annulus the gas needs sets the pull (`σ ∝ A·ω²`), not the blade speed (`tests/rung113.rs`, `no_radius_relieves_a_turbine_blade`, already said so).
 
-**Left open:** O28 (*Controls*), the user's. The computed turbine sizes do not reach the drawing.
+**Left open:** O28 (*Controls*), the user's (settled in § 14). The computed turbine sizes do not reach the drawing.
+
+## 14. O28 SETTLED — the turbine's stage count on *Controls* (user, 2026-12-29: "add stage knob in controls")
+
+Written before any *Controls* rotor is weighed. The rule is the one § 13 / the spec proposed.
+
+- **The knob:** `stages`, `n` = 2 to 6 turbine stages in all, default 3 (rung 112's). ONE is on the high-pressure shaft, `n − 1` on the low-pressure one. *Why:* it is rung 112's
+  own split, and rung 93's engine has exactly one cooled HP stage already.
+- **It moves the rotors only.** The march's LP turbine stays one block with a given efficiency, so the count cannot reach a run: it sets the LP rotor's rows, hence `τ_L`. The clock is
+  `τ_H`, and one HP stage is fixed: so **the seconds cannot move with the knob either; the LP rotor's weight and `ρ = τ_L/τ_H` do.** `ρ` stays the user's knob: the rotors' own value is shown beside it.
+- **The stages** (§ 9.1's rule on the rig's stations): HP rotor exit = station 44 charged, 45 uncooled, `Δh_H` across it, `U₀² = Δh_H/ψ`. LP: `Δh_L = (h45 − h5)/(n − 1)` a rotor, equal work,
+  one polytropic efficiency that ends on station 5, `U₀² = Δh_L/ψ`. *Why it holds:* each shaft's balance closes on its own block, however that block is divided.
+- **The metal:** each blade at the lower of its hot spot and its limit, hollow where the hot spot is above it. Uncooled and at the user's own shares the turbine is weighed as cooled for free (§ 8.3); the
+  rig's LP turbine is uncooled always (rung 93), so its blades are weighed that way always.
+- **The size:** the rig's march is per 1 kg/s, and `τ ∝ √ṁ` (P3), so a size must be named: **20 kg/s at the design flight** (250 K, 50 kPa, Mach 0.85), *Design*'s default airflow. Fixed and said on the page.
+
+**Predictions** (opening *Controls* settings, uncooled and re-set): **C1** `τ_H` in [0.3, 1.2] s (thin air: a bigger face than the opening design's for the same airflow, a slower shaft).
+**C2** `ρ` at `n` = 3 in [1.2, 3]. **C3** `ρ` falls from `n` = 2 to 3 (one row at the loading limit is large and heavy: § 10's P6) and rises again by 6.
+**C4** (a gate) `P_ref/ṁ` is the marching plant's own on both shafts, to 1e−9; four times the airflow gives twice `τ` and the same `ρ`.
+
+### 14.1 Built and scored (2026-12-29)
+
+`rotor_inertia::try_rig`; the request `rotors` with `"controls"`; `stages` and `weights` on `ControlsSettings`, written only off their defaults. The switch is D3's, planned for *Controls* in § 6: without it the
+count would reach no run at all. All 668 earlier check requests other than `controls_defaults` (which gains the two keys) reply byte for byte as before.
+
+| | bar | uncooled | cooling charged | score |
+|---|---|---|---|---|
+| C1 `τ_H` | [0.3, 1.2] s | 0.183 s | 0.188 s | **MISS** |
+| C2 `ρ`, 3 stages | [1.2, 3] | 2.18 | 2.18 | hit |
+| C3 `ρ`, 2 → 3 → 6 stages | falls, then rises | 2.34 → 2.18 → 2.09 | 2.35 → 2.18 → 2.08 | first half hit, second **MISS** |
+| C4 power; `√ṁ` | 1e−9 | | | gate holds |
+
+**Why C3's second half misses.** The hub/tip floor sets the LP turbine's radius at every count, not the loading. So more stages do not shrink the wheel, as I had assumed; each row carries `1/n` of the work on a chord
+`1/n` as long, and the total metal barely changes. What is left is the shorter blades of the front rows, which only ever lighten the rotor, by less each time.

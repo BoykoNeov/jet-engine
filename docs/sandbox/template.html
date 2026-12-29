@@ -567,7 +567,18 @@ footer h2.sec { margin: 8px 0 4px; }
         <input type="range" id="ctl-ramp-r" min="0.02" max="3" step="0.02" aria-label="Move length slider"></div>
       <div class="knob"><label for="ctl-settle">Then keep running for <small>τ</small></label><input type="number" id="ctl-settle" step="0.1">
         <input type="range" id="ctl-settle-r" min="0.5" max="9" step="0.1" aria-label="Settling time slider">
-        <div class="derived">τ is the high-pressure shaft's own response time; it stays without seconds here: this engine's low-pressure turbine has no stage count, so its rotors cannot be weighed. <b>Fly it</b>'s slam shows seconds.</div></div>
+        <div class="derived">τ is the high-pressure shaft's own response time. What matters is how long the move takes compared with τ.</div>
+        <div class="derived" id="ctl-in-seconds"></div></div>
+      <div class="knob"><label for="ctl-stages">Turbine stages <small>in all, rung 113</small></label><input type="number" id="ctl-stages" min="2" max="6" step="1">
+        <input type="range" id="ctl-stages-r" min="2" max="6" step="1" aria-label="Turbine stages slider">
+        <div class="derived">One drives the high-pressure compressor, the others the low-pressure one. More stages make a lighter
+          low-pressure rotor. The run itself changes only with the shaft weights below set to the rotors' own; the seconds never do, because
+          they follow the high-pressure shaft.</div></div>
+      <div class="knob"><label for="ctl-weights">Shaft weights <small>rung 113</small></label>
+        <select id="ctl-weights" style="grid-column: 1 / -1">
+          <option value="knob">Your own ratio, below</option>
+          <option value="rotors">Each its own, from its rotor's size</option>
+        </select></div>
       <div class="knob"><label for="ctl-rho">LP shaft response time <small>× the HP's</small></label><input type="number" id="ctl-rho" step="0.1">
         <input type="range" id="ctl-rho-r" min="0.2" max="5" step="0.1" aria-label="LP response time slider">
         <div class="derived">Above 1 the low-pressure shaft is the slower one (a heavier fan and booster).</div></div>
@@ -1287,6 +1298,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <span><span class="chip clamp-rich"></span>asking more than the engine can burn</span>
         <span><span class="chip clamp-lean"></span>asking less than it can run on</span>
         <span><span class="sw demand"></span>what the throttle asks for</span></div>
+      <p class="note" id="ctl-clock"></p>
       <div id="ctl-stops"></div>
       <div class="scroll"><table id="ctl-table"><thead><tr><th>Quantity</th><th>This run</th><th id="ctl-pin-head"></th></tr></thead><tbody></tbody></table></div>
       <p class="note">The fuel follows the schedule (governed: what the governor asks for) unless a control cuts it; the cut fuel is what burns. Each control acts
@@ -1729,7 +1741,10 @@ footer h2.sec { margin: 8px 0 4px; }
   mixture became leaner or richer than the model's fuel solver searches (0.004 kg of fuel per kg of air, or half the
   leaner steady end's mixture when that is lower, and 0.065). With
   the temperature limiter's lag on, the model does not record the lag's state, so a stop there is reported without a cause.
-  Time is in the high-pressure shaft's response time τ; the bleed thrust counts the dumped air's full ram drag. The
+  Time is in the high-pressure shaft's response time τ, and in seconds beside it (rung 113): the rotors are weighed for 20 kg/s of
+  air at the design flight, with one turbine stage on the high-pressure shaft and the rest of the <b>Turbine stages</b> knob on the
+  low-pressure one. Read the seconds as the rotor's share only: real engines answer more slowly. With <b>Shaft weights</b> set to
+  each its own, the low-pressure shaft's response time is its own rotor's. The bleed thrust counts the dumped air's full ram drag. The
   engine can be flown at another altitude, air temperature and Mach number: its hardware stays as designed, every
   steady point and the march itself are worked out in the new flight, and τ stays the design flight's, so where the
   engine takes in thinner air the same move reads slower. There is no Reynolds-number effect: in the model a
@@ -1953,7 +1968,7 @@ const BLADE_VIEW = ["blades-set", "bk-set", "lever-set", "blades-out", "bl-machi
 // CTL_NUM maps a knob's id to its setting; CTL_SW lists the switches (checkbox id "ctl-" + key). Each run
 // is computed on its OWN worker, killed when a knob moves.
 let C = null, C_DEFAULTS = null, CTL_DS = 0.02, crun = null, cpinned = null, ctlQ = "Tt4";
-const CTL_NUM = { "ctl-rho": "rho", "ctl-from": "from", "ctl-to": "to", "ctl-ramp": "ramp", "ctl-settle": "settle",
+const CTL_NUM = { "ctl-rho": "rho", "ctl-stages": "stages", "ctl-from": "from", "ctl-to": "to", "ctl-ramp": "ramp", "ctl-settle": "settle",
                   "ctl-redline": "redline", "ctl-gov_lag": "gov_lag", "ctl-accel_margin": "accel_margin",
                   "ctl-floor_phi": "floor_phi", "ctl-tau_att": "tau_att", "ctl-tau_rel": "tau_rel", "ctl-v_max": "v_max",
                   "ctl-v_n_lo": "v_n_lo", "ctl-b_max": "b_max", "ctl-b_n_lo": "b_n_lo", "ctl-valve_phi": "valve_phi",
@@ -2220,6 +2235,7 @@ function showSettings() {
       $(id + "-r").value = C[k];
     }
     for (const k of CTL_SW) $("ctl-" + k).checked = C[k] === 1;
+    $("ctl-weights").value = C.weights; $("ctl-rho").disabled = $("ctl-rho-r").disabled = C.weights === "rotors";     // rung 113
     $("ctl-shape").value = C.shape; $("ctl-lever").value = C.lever; $("ctl-turbine").value = C.turbine || "ellipse"; hpSync("ctl", C);
     const press = (id, on) => $(id).setAttribute("aria-pressed", String(on));
     press("ctl-floor-lp", C.floor_spool === "lp"); press("ctl-floor-hp", C.floor_spool === "hp");
@@ -3025,9 +3041,44 @@ function stopCtl() {
   if (ctlW && ctlBusy) { ctlW.kill(); ctlW = null; ctlBusy = 0; window.sandbox.kills++; }
 }
 function scheduleCtl() { clearTimeout(ctlTimer); ctlTimer = setTimeout(runCtl, 200); }
+// Rung 113 (O28): this engine's rotors, weighed with the stage count above (one design run and no march, on the page's own worker,
+// so a run in progress is left alone). Its `clock` is the seconds in one τ, both shafts'.
+let ctlRotors = null, ctlWeighGen = 0, ctlWeighKey = null, ctlWeighing = null, cpinnedClock = null;
+const ctlClock = () => (ctlRotors && ctlRotors.ok === 1 ? ctlRotors.clock : null);
+function weighCtl() {
+  const text = JSON.stringify({ op: "rotors", controls: C });
+  if (text !== ctlWeighKey) { ctlWeighKey = text; ctlWeighing = weighNow(text); }
+  return ctlWeighing;
+}
+async function weighNow(text) {
+  const my = ++ctlWeighGen, w = await model.ask(text);
+  if (my !== ctlWeighGen) return;
+  ctlRotors = w.trap ? { ok: 0, reason: "The rotors cannot be weighed. " + w.trap.plain } : w.reply;
+  if (mode === "controls") drawCtl();
+}
+function ctlClockNote() {
+  const c = ctlClock(), n = $("ctl-clock"), r = crun;
+  $("ctl-in-seconds").textContent = c === null || !C ? "" :
+    `Weighed for 20 kg/s of air at the design flight, τ is ${fmt(c, 3)} s: the move takes ${fmt(C.ramp * c, 3)} s, then ${fmt(C.settle * c, 3)} s more.`;
+  n.hidden = !ctlRotors || !r;
+  if (n.hidden) return;
+  if (c === null) { n.textContent = ctlRotors.reason + " So this run is in τ only."; return; }
+  const [lp, hp] = ctlRotors.shafts, k = lp.turbine.length;
+  const pc = cpinned ? cpinnedClock : null;
+  n.innerHTML = `<b>One τ is ${fmt(c, 3)} s</b> on this engine, weighed for 20 kg/s of air at its design flight (four times the air, twice the seconds). `
+    + `Its high-pressure rotor, with 1 turbine stage, has ${fmt(hp.mass, 3)} kg of blades and discs; the low-pressure one, with ${k}, ${fmt(lp.mass, 3)} kg.`
+    + (cooledC() ? " Its low-pressure turbine is weighed as if it were cooled for free." : " With the cooling air not charged, the turbine is weighed as if it were cooled for free.")
+    + (C.weights === "rotors" ? ` The low-pressure shaft runs at its own weight: its response time is ${fmt(ctlRotors.rho, 3)} τ.`
+      : ` The low-pressure rotor's own weight asks for ${fmt(ctlRotors.rho, 3)} τ; this run gives it your ${fmt(C.rho, 3)} τ. <b>Shaft weights</b>, beside the knobs, changes that.`)
+    + (pc != null && Math.abs(pc / c - 1) > 0.005 ? ` The pinned run's τ was ${fmt(pc, 3)} s: it is drawn in its own τ, so read the seconds under the axis for the current run only.` : "")
+    + " The seconds are the rotor's share only: real engines answer more slowly, and a right rotor weight does not make up for what this model leaves out.";
+}
 async function runCtl() {
   if (mode !== "controls" || !C) return;
-  const text = JSON.stringify({ op: "controls", controls: C });
+  const weighed = weighCtl();
+  // The stage count reaches the run only through the rotors' own ratio: otherwise moving it must not run anything again.
+  const { stages, weights, ...rest } = C;
+  const text = JSON.stringify({ op: "controls", controls: weights === "rotors" ? C : rest });
   if (text === ctlKey) return;
   stopCtl(); ctlKey = text;
   const my = ctlGen;
@@ -3035,6 +3086,7 @@ async function runCtl() {
   $("ctl-progress").textContent = "computing the run…";
   for (const id of ["ctl-out", "ctl-card"]) $(id).classList.add("stale");
   const t = await ctlAsk(text);
+  await weighed;                                    // so a run pinned at once carries its seconds
   if (my !== ctlGen || t.killed) return;
   $("ctl-progress").textContent = "";
   $("timing").textContent = `${t.ms < 1000 ? t.ms.toFixed(0) + " ms" : (t.ms / 1000).toFixed(1) + " s"} in the ${model.mode}`;
@@ -3103,6 +3155,7 @@ const CTL_Q = {
 };
 
 function drawCtl() {
+  ctlClockNote();
   const svg = $("ctl-chart");
   if (!crun || !C) { svg.innerHTML = ""; ctlTable(); return; }
   if (ctlQ === "lever" && C.lever === "none") ctlQ = "Tt4";
@@ -3122,8 +3175,8 @@ function drawCtl() {
   if (!ys.length) { svg.innerHTML = ""; ctlTable(); return; }
   const x1 = Math.max(C.ramp + C.settle, p ? p.s[p.s.length - 1] : 0, r.s.length ? r.s[r.s.length - 1] : 0);
   let y0 = Math.min(...ys), y1 = Math.max(...ys); const py = (y1 - y0) * 0.1 || Math.abs(y1) * 0.05 || 1; y0 -= py; y1 += py;
-  const H = 360, Bm = 54, T = 24;
-  const { X, Y, g: g0 } = frame(0, x1, y0, y1, { L: 62, R: 16, T, B: Bm, W: 640, H }, "time, in the HP shaft's response times τ", q.label);
+  const clock = ctlClock(), H = 360, Bm = clock === null ? 54 : 68, T = 24;
+  const { X, Y, g: g0 } = frame(0, x1, y0, y1, { L: 62, R: 16, T, B: Bm, W: 640, H, clock }, "time, in the HP shaft's response times τ" + (clock === null ? "" : ", and in seconds"), q.label);
   let g = `<rect class="ramp" x="${X(0)}" y="${T}" width="${Math.max(1, X(r.controls.ramp) - X(0))}" height="${H - Bm - T}"/>` + g0;
   for (const v of q.steady(r)) g += `<line class="steady" x1="62" x2="624" y1="${Y(v)}" y2="${Y(v)}"/>`;
   if (ctlQ === "Tt4" && C.redline_on) g += `<line class="redline" x1="62" x2="624" y1="${Y(C.redline)}" y2="${Y(C.redline)}"/><text class="redl" x="620" y="${Y(C.redline) - 4}" text-anchor="end">redline</text>`;
@@ -3219,6 +3272,8 @@ function to90(r, k, f = 0.9) {
   const d = r.end[k] - r.start[k]; if (Math.abs(d) < 1e-9) return NaN;
   const i = r[k].findIndex(v => (v - r.start[k]) / d >= f); return i < 0 ? NaN : r.s[i];
 }
+// Rung 113: a time in τ with its seconds behind, on the run's own clock (a pinned run keeps the one it was pinned at).
+const inSecs = (r, v) => (isFinite(v) ? fmt(v, 3) + secs(v, 3, r === cpinned && r !== crun ? cpinnedClock : ctlClock()) : v);
 const CTL_ROWS = [
   ["The air: altitude (m), warmer than standard (K)", r => r.ambient
     ? `${fmt(r.ambient.altitude, 5)} m, ${r.ambient.delta_t >= 0 ? "+" : ""}${fmt(r.ambient.delta_t, 3)} K`
@@ -3239,7 +3294,7 @@ const CTL_ROWS = [
   ["Deepest fuel cut (% of the schedule, or of the governor's demand)", r => Math.min(...r.fuel.map((v, i) => v / r.fuel_sched[i] * 100)), 4],
   ["Who held the fuel, and for how long", r => heldFor(r)],
   ["The governor (rung 95)", r => govFor(r)],
-  ["Time to 95 % of the thrust change (τ)", r => to90(r, "thrust", 0.95), 3],
+  ["Time to 95 % of the thrust change (τ)", r => inSecs(r, to90(r, "thrust", 0.95))],
   ["Thrust given over what the control believes, most and least (% of the thrust change; rung 96)", r => {
     if (!r.reading) return "the control reads thrust itself";
     const d = (r.end.thrust - r.start.thrust) || 1, g = r.thrust.map((t, i) => (t - r.thrust_inferred[i]) / Math.abs(d) * 100);
@@ -3273,8 +3328,8 @@ const CTL_ROWS = [
     return `${fmt(Math.max(...ram), 3)} / ${fmt(Math.min(...ram), 3)}, and ${fmt(r.gap_nozzle[k] / d * 100, 3)} all through`; }],
   ["The exhaust sensor behind the gas, most (K; rung 101)", r => !r.exhaust_sensor ? "no slow sensor"
     : fmt(Math.max(...r.exhaust_tt5.map((t, i) => t === null || r.exhaust_sensor[i] === null ? 0 : t - r.exhaust_sensor[i])), 4)],
-  ["Time to 90 % of the LP speed change (τ)", r => to90(r, "nu_lp"), 3],
-  ["Time to 90 % of the HP speed change (τ)", r => to90(r, "nu_hp"), 3],
+  ["Time to 90 % of the LP speed change (τ)", r => inSecs(r, to90(r, "nu_lp"))],
+  ["Time to 90 % of the HP speed change (τ)", r => inSecs(r, to90(r, "nu_hp"))],
   ["Shaft speeds at the end, LP / HP (% of design)", r => `${fmt(r.nu_lp[r.nu_lp.length - 1] * 100, 4)} / ${fmt(r.nu_hp[r.nu_hp.length - 1] * 100, 4)}`],
   ["Still short of the final steady speeds, LP / HP (%)", r => `${fmt(r.settled_lp * 100, 2)} / ${fmt(r.settled_hp * 100, 2)}`],
   ["Thrust at the end (N per kg/s of design airflow)", r => r.thrust[r.thrust.length - 1], 4],
@@ -3322,7 +3377,7 @@ function ctlTable() {
   const r = crun, p = cpinned;
   if (r && r.stop) {
     const d = document.createElement("div"); d.className = "stopnote";
-    const where = r.s.length ? `after ${r.s.length} of ${r.expected_points} points (the last at ${fmt(r.stop.s_last, 3)} τ)`
+    const where = r.s.length ? `after ${r.s.length} of ${r.expected_points} points (the last at ${fmt(r.stop.s_last, 3)} τ${secs(r.stop.s_last, 3, ctlClock())})`
                              : "at its very first step";
     let facts = "";
     if ((r.stop.kind === "lean" || r.stop.kind === "rich") && r.stop.mixture !== null)
@@ -4548,7 +4603,7 @@ function wire() {
     if (C.cooling === "reset") C.hold_cap = 0;             // re-set air holds the metal: it cannot stop the burner
     showSettings(); scheduleCtl();
   });
-  for (const [id, k] of [["ctl-shape", "shape"], ["ctl-lever", "lever"], ["ctl-ab", "ab"], ["ctl-turbine", "turbine"]]) {
+  for (const [id, k] of [["ctl-shape", "shape"], ["ctl-lever", "lever"], ["ctl-ab", "ab"], ["ctl-turbine", "turbine"], ["ctl-weights", "weights"]]) {
     $(id).addEventListener("change", () => { C[k] = $(id).value; showSettings(); scheduleCtl(); });
   }
   const cclick = (id, f) => $(id).addEventListener("click", () => { f(); showSettings(); scheduleCtl(); });
@@ -4616,7 +4671,7 @@ function wire() {
   });
   $("bn-sweep").addEventListener("click", () => { swKey = null; runSweep(); });
   $("pin").addEventListener("click", () => {
-    if (mode === "controls") { if (!crun) return; cpinned = crun; $("unpin").hidden = false; drawCtl(); return; }
+    if (mode === "controls") { if (!crun) return; cpinned = crun; cpinnedClock = ctlClock(); $("unpin").hidden = false; drawCtl(); return; }
     if (mode === "cooling") { if (!clKnob) return; clPinned = { knob: clKnob, points: clPts.slice() }; $("unpin").hidden = false; drawCool(); return; }
     if (mode === "burner") {
       if (!bnRun) return;
@@ -5531,7 +5586,7 @@ window.sandbox = {
     Object.assign(C, patch || {}); showSettings(); clearTimeout(ctlTimer); ctlKey = null;
     await runCtl(); return { state: window.sandbox.state, run: crun };
   },
-  ctlState: null,
+  ctlState: null, ctlRotors: () => ctlRotors,      // rung 113
   // Cool the turbine (rung 93): `patch` sets its knobs; resolves with the knob form and the sweep once all are in.
   cooling: async patch => {
     if (mode !== "cooling") enterCooling();

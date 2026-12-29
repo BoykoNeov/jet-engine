@@ -618,5 +618,12 @@ default, and every earlier result) or each its own. A pinned run keeps its own �
 
 One request, `rotors`, with `"settings"` or `"fly"` (`rust/src/sandbox_seconds.rs`, `rust/tests/sandbox_seconds.rs`); no other reply
 gained a key. Refused in words: a turbofan (its fan is not weighed), an uncooled design on *Engine*, and with each its own a ratio outside 0.2
-to 5. *Controls* stays in τ: its low-pressure turbine has no stage count (the anchor's O28). **The seconds are the rotors' share
+to 5. 
+
+**On *Controls*** (O28, 2026-12-29): a **Turbine stages** knob, 2 to 6, one on the high-pressure shaft and the rest on the low-pressure one, so its
+rotors can be weighed (`"rotors"` with `"controls"`), for 20 kg/s of air at the design flight. Seconds stand beside τ on the chart, in the table and the
+stop note. The count reaches a run only with **Shaft weights** set to each its own; the ratio knob is then off. It never moves the seconds, which are the
+high-pressure shaft's.
+
+**The seconds are the rotors' share
 only:** engines measured in the 1950s answered 1.8 to 2.8 times slower than this model does with their own rotor weight.

@@ -459,7 +459,7 @@ second time axis in seconds beside τ. It ships as knobs: material density is al
 from idle to full thrust).
 
 - **Status: DONE — rung 113, 2026-12-28 (`docs/rung113-spec.md`): the rotors' weights in the model, seconds on *Fly it*'s slam, the rotors on
-  *Engine*, the shaft-weights switch. One item waits for the user (O28): how *Controls* weighs an engine whose LP turbine has no stage count.
+  *Engine*, the shaft-weights switch. O28 SETTLED 2026-12-29: *Controls* has a turbine-stages knob, seconds and the switch too.
   (Anchor 2026-12-07; the turbine's sizing rule changed, D47/D48; split by the user's D19 from rung 112, the turbine
   cooling air charged on every page view, which is DONE since 2026-12-28: `docs/rung112-spec.md`)** — anchor
   `docs/plans/rung113-anchor-real-seconds.md`. The user's

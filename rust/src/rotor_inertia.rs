@@ -23,10 +23,11 @@
 use std::f64::consts::PI;
 
 use crate::blade_speed::{face_props, size, BladeKnobs, Sizing, SpoolDuty, TI64_DENSITY, TI64_YIELD};
-use crate::charged_cooling::{ChargedDesign, CompressorStages, RowReading, StageGas};
+use crate::charged_cooling::{try_expand_from, ChargedDesign, CompressorStages, RowReading, StageGas, Stream};
 use crate::charged_two_shaft::TwoShaftDesign;
 use crate::gas::{Abort, FlowState, Gas};
-use crate::metal_temperature::MetalLimit;
+use crate::metal_temperature::{hot_spot, MetalLimit, Row};
+use crate::two_spool::TwoSpoolEngine;
 
 /// Cast B-1900, the turbine's blades, kg/m³ (Donachie Table 5).
 pub const B1900_DENSITY: f64 = 8220.0;
@@ -318,4 +319,55 @@ pub fn try_two_shaft(d: &TwoShaftDesign, limit: &MetalLimit, kn: &RotorKnobs) ->
         Ok::<_, Abort>(Rotor { omega, p_ref: s2.mdot * work(&d.gas, a, z), sizing, compressor: comp, turbine: turb, turbine_speed: u, floor_binds })
     };
     Ok((one(s2, s25, &d.stages[1..], &b[1..], &d.lp)?, one(s25, s3, &d.stages[..1], &b[..1], &d.hp)?))
+}
+
+/// The two rotors `(LP, HP)` of the *Controls* rig (rungs 85 / 93), its turbine given `stages` stages in all: ONE on the HP
+/// shaft, the others on the LP one (O28, anchor § 14). The rig marches per 1 kg/s; `mdot` is the size weighed, at the design
+/// flight `fl`. `loading` is `Δh/U²`, every stage's.
+///
+/// A charged engine is weighed on its cooled design; any other on its uncooled run, as cooled for free. Each blade is at the
+/// lower of its hot spot and its limit, hollow where the hot spot is above it — which on a charged HP row is the metal the air holds.
+#[allow(clippy::too_many_arguments)]
+pub fn try_rig(e: &TwoSpoolEngine, fl: &crate::engine::FlightCondition, mdot: f64, stages: usize, loading: f64, limit: &MetalLimit,
+               kn: &RotorKnobs) -> Result<(Rotor, Rotor), Abort> {
+    kn.check()?;
+    let most = crate::charged_cooling::STAGES_MAX;
+    if !(2..=most).contains(&stages) {
+        return no(format!("the turbine must have 2 to {most} stages, one of them on the high-pressure shaft: got {stages}."));
+    }
+    let gas = &e.gas;
+    let run = match &e.charged {
+        Some(c) => {
+            assert!(c.mdot == mdot, "rung-113: a charged rig is weighed at the size it was charged at");
+            c.run.clone()
+        }
+        None => e.run(fl, mdot),
+    };
+    let st = |l: &str| *run.station(l);
+    let (s2, s25, s3, s45, s5) = (st("2"), st("25"), st("3"), st("45"), st("5"));
+    let (into_hp, out_hp) = if e.charged.is_some() { (st("41"), st("44")) } else { (st("4"), s45) };
+    let h = |s: &FlowState| gas.h_t(s.tt, s.far);
+    let n = stages - 1;
+    let (dh_h, dh_l) = (h(&into_hp) - h(&out_hp), (h(&s45) - h(&s5)) / n as f64);
+
+    // The LP turbine is one block in the march: its stages are readings inside that block, and must end where it does.
+    let lpt = e.components.iter().find_map(|(l, c)| match c {
+        crate::components::Component::Turbine(t) if *l == "5" => Some(*t),
+        _ => None,
+    }).expect("a two-shaft engine's LP turbine");
+    let none = vec![0.0; 2 * n];
+    let (lp_st, end, ..) = try_expand_from(gas, Stream::burnt(gas, s45)?, mdot, &lpt, n, &none, &vec![(s3.tt, s3.pt); 2 * n], dh_l, 0.0)?;
+    assert!((end.s.tt / s5.tt - 1.0).abs() < 1e-9 && (end.s.pt / s5.pt - 1.0).abs() < 1e-9,
+            "rung-113: the LP stages end at {} K, {} Pa, not at station 5's {} K, {} Pa", end.s.tt, end.s.pt, s5.tt, s5.pt);
+    let hp_st = [StageGas { inlet: into_hp, after_vane: into_hp, after_rotor: out_hp, exit: s45 }];
+
+    let one = |a: &FlowState, z: &FlowState, st: &[StageGas], dh: f64| {
+        let rows: Vec<RowReading> = st.iter().enumerate().map(|(i, g)| RowReading {
+            stage: i + 1, row: Row::Blade, gas_tt: g.after_vane.tt, coolant_tt: s3.tt, coolant_pt: s3.pt, tap: None, share: 0.0,
+            metal: hot_spot(Row::Blade, g.after_vane.tt, s3.tt), limit: limit.blade }).collect();
+        let (sizing, omega, comp) = compressor(gas, a, z, mdot, kn)?;
+        let (turb, u, floor_binds) = turbine(gas, st, &rows.iter().collect::<Vec<_>>(), limit, omega, (dh / loading).sqrt(), dh, kn)?;
+        Ok::<_, Abort>(Rotor { omega, p_ref: mdot * work(gas, a, z), sizing, compressor: comp, turbine: turb, turbine_speed: u, floor_binds })
+    };
+    Ok((one(&s2, &s25, &lp_st, dh_l)?, one(&s25, &s3, &hp_st, dh_h)?))
 }

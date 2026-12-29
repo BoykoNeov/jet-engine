@@ -167,3 +167,85 @@ fn w1_to_w4_the_opening_slam_with_the_rotors_own_weights() {
         assert!((0.9..1.0).contains(&slower("nu_hp")), "W4 HP, a miss: {}", slower("nu_hp"));
     }
 }
+
+// ---- O28: the stage count on Controls (anchor § 14) ----
+
+use turbojet::sandbox_controls::{build, ControlsSettings, MDOT_DESIGN};
+use turbojet::sandbox_seconds::{controls_rho, controls_rotors, controls_rotors_at, CONTROLS_MDOT};
+
+const COOLINGS: [Option<Shares>; 3] = [None, Some(Shares::ReSet), Some(Shares::Fixed)];
+fn weigh(s: &ControlsSettings) -> (turbojet::rotor_inertia::Rotor, turbojet::rotor_inertia::Rotor) {
+    match controls_rotors(s) { Ok(Weighed::Two { lp, hp }) => (lp, hp), Ok(_) => panic!("two shafts"), Err(e) => panic!("{}", e.0) }
+}
+
+/// C4: the power is the marching plant's own per kg/s; size sets the seconds, not the ratio.
+#[test]
+fn controls_seconds_divide_by_its_plants_own_power() {
+    for cooling in COOLINGS {
+        let s = ControlsSettings { cooling, ..ControlsSettings::defaults() };
+        let (lp, hp) = weigh(&s);
+        let sv = build(&s).ok().unwrap();
+        let p = &sv.core.fuel.inner;
+        for (w, m) in [(&lp, p.p_ref_lp), (&hp, p.p_ref_hp)] {
+            assert!((w.p_ref / CONTROLS_MDOT / (m / MDOT_DESIGN) - 1.0).abs() < 1e-9, "{cooling:?}: {} {m}", w.p_ref);
+        }
+        let (a, b) = (controls_rotors(&s).ok().unwrap(), controls_rotors_at(&s, 4.0 * CONTROLS_MDOT).ok().unwrap());
+        assert!((b.clock() / a.clock() - 2.0).abs() < 1e-9 && (b.rho().unwrap() / a.rho().unwrap() - 1.0).abs() < 1e-9);
+    }
+}
+
+/// C1–C3, and what the count reaches: the LP rotor's rows and the ratio, never the HP rotor, the seconds or the march.
+#[test]
+fn the_stage_count_moves_the_low_pressure_rotor_only() {
+    for cooling in COOLINGS {
+        let d = ControlsSettings { cooling, ..ControlsSettings::defaults() };
+        let (_, hp3) = weigh(&d);
+        for stages in [2.0, 3.0, 4.0, 5.0, 6.0] {
+            let (lp, hp) = weigh(&ControlsSettings { stages, ..d });
+            println!("{cooling:?} n={stages}: tau_H {:.4} s, rho {:.4}; LP {:.2} kg {:.4} kg m2 {:.0} rpm, turbine {:.1} m/s floor {}; HP {:.2} kg {:.0} rpm",
+                     hp.tau(), lp.tau() / hp.tau(), lp.mass(), lp.inertia(), lp.rpm(), lp.turbine_speed, lp.floor_binds, hp.mass(), hp.rpm());
+            assert_eq!((lp.turbine.len(), hp.turbine.len()), (stages as usize - 1, 1));
+            assert_eq!((hp.tau(), hp.mass()), (hp3.tau(), hp3.mass()));
+        }
+        // C1 (0.3 to 1.2 s) MISSES: under 0.2 s. C2 hits. C3: falls from 2 to 3, a hit; rises again by 6, a MISS — it keeps falling.
+        let rho = |stages| controls_rho(&ControlsSettings { stages, ..d }).ok().unwrap();
+        assert!((0.18..0.19).contains(&hp3.tau()) && (1.2..=3.0).contains(&rho(3.0)));
+        assert!([2.0, 3.0, 4.0, 5.0].iter().all(|&n| rho(n) > rho(n + 1.0)));
+        let run = |s: &ControlsSettings| ask("controls", "controls", s.to_json());
+        let (a, b) = (run(&d), run(&ControlsSettings { stages: 5.0, ..d }));
+        for k in ["s", "Tt4", "nu_lp", "nu_hp", "thrust"] { assert_eq!(at(&a, k).dump_compact(), at(&b, k).dump_compact()) }
+    }
+}
+
+/// On, the run is the one with that ratio typed in, bit for bit, and says which it used.
+#[test]
+fn controls_from_the_rotors_is_the_typed_ratio() {
+    for cooling in COOLINGS {
+        let on = ControlsSettings { cooling, stages: 4.0, weights: true, ..ControlsSettings::defaults() };
+        assert_eq!(ControlsSettings::from_json(&on.to_json()).unwrap(), on);
+        let rho = controls_rho(&on).ok().unwrap();
+        assert_eq!(rho, num(&ask("rotors", "controls", on.to_json()), "rho"));
+        let run = |s: &ControlsSettings| ask("controls", "controls", s.to_json());
+        let (a, b, one) = (run(&on), run(&ControlsSettings { weights: false, rho, ..on }), run(&ControlsSettings { weights: false, ..on }));
+        assert_eq!(num(&a, "controls.rho"), rho);
+        for k in ["s", "Tt4", "nu_lp", "nu_hp", "phi_lp", "phi_hp", "thrust", "fuel"] {
+            assert_eq!(at(&a, k).dump_compact(), at(&b, k).dump_compact(), "{cooling:?} {k}");
+        }
+        assert_ne!(at(&a, "nu_lp").dump_compact(), at(&one, "nu_lp").dump_compact());
+    }
+}
+
+#[test]
+fn a_controls_engine_that_cannot_be_weighed_says_so() {
+    let d = ControlsSettings::defaults();
+    assert!(["stages", "weights"].iter().all(|k| d.to_json().get(k).is_none()));
+    for stages in [1.0, 2.5, 7.0, f64::NAN] {
+        let bad = ControlsSettings { stages, ..d };
+        let e = controls_rotors(&bad).err().unwrap().0;
+        assert!(e.contains("whole number of stages, 2 to 6") && !e.contains("rung-1"), "{e}");
+        assert!(build(&ControlsSettings { weights: true, ..bad }).is_err() && build(&bad).is_ok());
+    }
+    assert!(controls_rotors(&ControlsSettings { cool_loading: 9.0, ..d }).is_err());
+    let odd = turbojet::sandbox_controls::ControlsSettings::from_json(&Json::Obj(vec![("weights".into(), "heavy".into())]));
+    assert!(odd.is_err());
+}

@@ -76,4 +76,11 @@ P4 (three published engines' spread) was settled by construction and gets no cre
 * **An uncooled engine is weighed as cooled for free:** its rows at the metal limit, hollow.
 * **The drawing on *Engine* keeps its own shape;** the computed turbine sizes set the weights only.
 * **Refused in words:** a turbofan (its fan is not weighed); an uncooled design on *Engine*; with the switch on, `ρ` outside 0.2 to 5.
-* **OPEN (O28):** *Controls* stays in `τ`. It flies rung 93's engine, whose LP turbine has no stage count. The user's choice; the proposal is rung 112's rule, one HP stage and `n − 1` LP stages.
+
+## *Controls* (O28, settled by the user 2026-12-29; anchor § 14)
+
+* **A stage knob**, 2 to 6, default 3: one HP stage, `n − 1` LP stages of equal work (rung 112's rule on rung 93's engine). Weighed for 20 kg/s at the design flight, because the rig marches per
+  1 kg/s and `τ ∝ √ṁ`. Code: `rotor_inertia::try_rig`, `sandbox_seconds::controls_rotors`, `ControlsSettings::{stages, weights}`.
+* **It moves the LP rotor only**: never the seconds (they are the HP shaft's), and a run only with **Shaft weights** at each its own; the march's LP turbine stays one block.
+* **Readings, uncooled:** one `τ` is 0.183 s; `ρ` is 2.34 at 2 stages, 2.18 at 3, 2.09 at 6 (cooling charged: 0.188 s; 2.35, 2.18, 2.08).
+* **Predictions:** `ρ` at 3 stages in [1.2, 3] hit; `τ_H` in [0.3, 1.2] s **MISSED**; `ρ` falling then rising again by 6 **MISSED**: it only falls.

@@ -477,6 +477,31 @@ try {
   const ec = c0 ? close(c0, nativeOf('{"op":"controls","controls":{}}')) : 'no run';
   const cvis = await ev(`['ctl-set','ctl-sw-set','ctl-lever-set','ctl-out','ctl-card','flight-set','ts-card','blades-set','M0-row','ctl-flight-note'].map(i => document.getElementById(i).hidden)`);
   check('controls_open_on_the_bare_run_and_match_native', cOpen && !ec && JSON.stringify(cvis) === '[false,false,false,false,false,false,true,true,false,false]', (ec || '') + JSON.stringify(cvis));
+  // RUNG 113 (O28): the stage knob re-weighs the rotors and leaves the run alone; the seconds stand on the axis, in the table and
+  // the note; with the shaft weights the rotors' own, the run is the native one at that ratio and the ratio knob is off.
+  const natC = (op, want) => { const l = readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(x => x.startsWith(`{"op":"${op}","controls"`)).map(x => x.split('\t'))
+    .find(([q]) => { const c = JSON.parse(q).controls; return (c.cooling ?? 'off') === 'off' && (c.stages ?? 3) === want.stages && (c.weights ?? 'knob') === want.weights; });
+    return l ? JSON.parse(l[1]) : null; };
+  const ctlSet = (id, v, kind) => ev(`(e => { e.value = '${v}'; e.dispatchEvent(new Event('${kind}')); })(document.getElementById('${id}'))`);
+  await waitFor(`window.sandbox.ctlRotors() !== null`, 10000);
+  const w3 = await ev('window.sandbox.ctlRotors()');
+  await ev(`window.__before = window.sandbox.last`);
+  await ctlSet('ctl-stages', '5', 'input');
+  const w5In = await waitFor(`window.sandbox.ctlRotors().shafts && window.sandbox.ctlRotors().shafts[0].turbine.length === 4`, 10000);
+  await sleep(600);
+  const w5 = await ev('window.sandbox.ctlRotors()'), n3 = natC('rotors', { stages: 3, weights: 'knob' }), n5 = natC('rotors', { stages: 5, weights: 'knob' });
+  const seen = await ev(`[window.__before === window.sandbox.last, document.querySelectorAll('#ctl-chart .secs').length > 2, document.getElementById('ctl-clock').textContent.includes('with 4,'),
+    / s\\)/.test(document.getElementById('ctl-table').textContent), document.getElementById('ctl-rho').disabled, !/NaN|undefined/.test(document.getElementById('ctl-card').textContent)]`);
+  const eStage = n3 && n5 ? close(w3, n3) || close(w5, n5) : 'no native line';
+  check('the_controls_stage_knob_weighs_the_rotors_and_leaves_the_run', w5In && !eStage && w3.clock === w5.clock && w5.rho < w3.rho && JSON.stringify(seen) === '[true,true,true,true,false,true]',
+        (eStage || '') + JSON.stringify(seen));
+  if (process.env.SANDBOX_SHOTS) { await shot('controls-seconds'); await shot('controls-seconds-phone', 390); }
+  await ctlSet('ctl-stages', '3', 'input'); await ctlSet('ctl-weights', 'rotors', 'change');
+  const ownIn = await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.controls && window.sandbox.last.controls.weights === 'rotors'`, 30000);
+  const eOwnC = close(await ev('window.sandbox.last'), natC('controls', { stages: 3, weights: 'rotors' }));
+  check('the_controls_shafts_run_at_their_own_weights', ownIn && !eOwnC && await ev(`document.getElementById('ctl-rho').disabled && /runs at its own weight/.test(document.getElementById('ctl-clock').textContent)`), eOwnC || '');
+  await ctlSet('ctl-weights', 'knob', 'change');
+  await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.controls && !window.sandbox.last.controls.weights && window.sandbox.last.controls.rho === 1`, 30000);
   // A switch: the temperature limiter, through its checkbox, cuts the fuel and holds the redline.
   await ev(`(() => { const c = document.getElementById('ctl-redline_on'); c.checked = true; c.dispatchEvent(new Event('change')); })()`);
   const capped = await waitFor(`window.sandbox.ctlState === 'done' && window.sandbox.last.controls && window.sandbox.last.controls.redline_on === 1`, 30000);

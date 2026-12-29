@@ -212,6 +212,8 @@ fn every_controls_knob_and_switch_is_a_setting_and_every_one_has_its_knob() {
         gov_lag_two: true, gov_lag_att: 0.05,
         // Rung 112's two likewise (`cooling` is a dropdown, text).
         cool_loading: 1.5, cool_pre_swirl: 0.25,
+        // Rung 113's stage count likewise (`weights` is a dropdown, text).
+        stages: 5.0,
         ..turbojet::sandbox_controls::ControlsSettings::defaults()
     }.to_json();
     let mut knobs: Vec<String> = js_map(&t, "CTL_NUM").into_iter().map(|(_, k)| k).collect();

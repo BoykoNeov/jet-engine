@@ -6,7 +6,8 @@
 //!
 //! * with `"fly"` — the engine *Fly it* marches: the design on the flown gas behind its convergent nozzle; with the cooling
 //!   air charged, that plant's own cooled design;
-//! * with `"settings"` — the *Design* view's engine with its cooling air charged, which is what *Engine* draws stage by stage.
+//! * with `"settings"` — the *Design* view's engine with its cooling air charged, which is what *Engine* draws stage by stage;
+//! * with `"controls"` — the *Controls* view's engine (rung 85's rig), its turbine given the view's stage count (O28, anchor § 14).
 //!
 //! With the cooling air not charged the turbine is cooled FOR FREE (§ 8.3): the design runs with its metal limits out of
 //! reach, then its blades are weighed at the page's limits, hollow where they would have needed air.
@@ -19,12 +20,14 @@
 
 use crate::charged_cooling::{try_charged_design, Charge};
 use crate::charged_two_shaft::try_two_shaft_design;
+use crate::flown_cooling::Shares;
 use crate::gas::Abort;
 use crate::jobj;
 use crate::metal_temperature::MetalLimit;
-use crate::rotor_inertia::{try_one_shaft, try_two_shaft, Life, Rotor, RotorKnobs};
+use crate::rotor_inertia::{try_one_shaft, try_rig, try_two_shaft, Life, Rotor, RotorKnobs};
 use crate::sandbox::{finite, fly_precheck, precheck, DoesNotRun, FlySettings, GasModel, Settings};
-use crate::sandbox_controls::{RHO_MAX, RHO_MIN};
+use crate::sandbox_controls::{ControlsSettings, LOADING_MAX, LOADING_MIN, RHO_MAX, RHO_MIN};
+use crate::sandbox_cooling::{LIFE_MAX, LIFE_MIN, YEAR_MAX, YEAR_MIN};
 use crate::visuals::Json;
 
 /// The engine's rotors.
@@ -104,13 +107,44 @@ pub fn fly_rotors(s: &FlySettings) -> Result<Weighed, DoesNotRun> {
     }
 }
 
+/// The airflow the *Controls* engine is weighed at, kg/s at its design flight: the *Design* view's default (its march is per
+/// 1 kg/s, and `τ` grows as the square root of the airflow; the ratio of the two shafts' does not move).
+pub const CONTROLS_MDOT: f64 = 20.0;
+
+/// The *Controls* view's engine at [`CONTROLS_MDOT`]. Its own two cooling shares do not size it, so they do not weigh in.
+pub fn controls_rotors(s: &ControlsSettings) -> Result<Weighed, DoesNotRun> { controls_rotors_at(s, CONTROLS_MDOT) }
+
+pub fn controls_rotors_at(s: &ControlsSettings, mdot: f64) -> Result<Weighed, DoesNotRun> {
+    let most = crate::charged_cooling::STAGES_MAX;
+    let refuse = |m: String| Err(words(Abort(format!("rung-113: {m}"))));
+    if !(s.stages.fract() == 0.0 && (2.0..=most as f64).contains(&s.stages)) {
+        return refuse(format!("the turbine must have a whole number of stages, 2 to {most}: one on the high-pressure shaft, the others \
+                               on the low-pressure one."));
+    }
+    if !(LOADING_MIN..=LOADING_MAX).contains(&s.cool_loading) {
+        return refuse(format!("the turbine's stage loading must be between {LOADING_MIN} and {LOADING_MAX}."));
+    }
+    if !((YEAR_MIN..=YEAR_MAX).contains(&s.metal_year) && (LIFE_MIN..=LIFE_MAX).contains(&s.metal_life)) {
+        return refuse(format!("the metal's year must be {YEAR_MIN} to {YEAR_MAX} and its life {LIFE_MIN} to {LIFE_MAX} hours."));
+    }
+    let (fl, d) = (s.design_flight(), s.blades().design());
+    let d = match s.charge() { Some(rule) => d.try_with_charged_cooling(rule, &fl, mdot).map_err(words)?, None => d };
+    try_rig(&d, &fl, mdot, s.stages as usize, s.cool_loading, &s.limit(), &RotorKnobs::default())
+        .map(|(lp, hp)| Weighed::Two { lp, hp }).map_err(words)
+}
+
+/// The *Controls* run's `ρ` from its rotors; refused, never replaced by the knob's.
+pub fn controls_rho(s: &ControlsSettings) -> Result<f64, DoesNotRun> { in_range(&controls_rotors(s)?, "Set the ratio yourself.") }
+
 /// The two-shaft slam's `ρ` from its own rotors (D3's switch on); refused, never replaced by 1.
-pub fn derived_rho(s: &FlySettings) -> Result<f64, DoesNotRun> {
-    let rho = fly_rotors(s)?.rho().expect("two shafts");
+pub fn derived_rho(s: &FlySettings) -> Result<f64, DoesNotRun> { in_range(&fly_rotors(s)?, "Set the shaft weights back to equal.") }
+
+fn in_range(w: &Weighed, instead: &str) -> Result<f64, DoesNotRun> {
+    let rho = w.rho().expect("two shafts");
     if !(RHO_MIN..=RHO_MAX).contains(&rho) {
         return Err(DoesNotRun(format!(
             "By their rotors' weights the low-pressure shaft answers {rho:.2} times as slowly as the high-pressure shaft: outside {RHO_MIN} to \
-             {RHO_MAX}, where the run's fixed time step has been checked. Set the shaft weights back to equal.")));
+             {RHO_MAX}, where the run's fixed time step has been checked. {instead}")));
     }
     Ok(rho)
 }
@@ -147,14 +181,15 @@ pub fn json(w: &Weighed) -> Result<Json, DoesNotRun> {
                "rho" => w.rho().map_or(Json::Null, Json::Float), "shafts" => Json::List(shafts) })
 }
 
-/// `rotors` with `"fly"` (what a slam reads) or `"settings"` (the design) → the rotors, or a refusal in words.
+/// `rotors` with `"fly"` (what a slam reads), `"controls"` (what that view's run reads) or `"settings"` (the design) → the rotors, or a refusal in words.
 pub fn call_op(op: &str, req: &Json) -> Option<Json> {
     if op != "rotors" { return None }
     let refusal = |m: &str| jobj! { "ok" => Json::Int(0), "reason" => m };
     let empty = Json::Obj(Vec::new());
-    let r = match req.get("fly") {
-        Some(f) => FlySettings::from_json(f).map(|s| fly_rotors(&s)),
-        None => Settings::from_json(req.get("settings").unwrap_or(&empty)).map(|s| design_rotors(&s)),
+    let r = match (req.get("fly"), req.get("controls")) {
+        (Some(f), _) => FlySettings::from_json(f).map(|s| fly_rotors(&s)),
+        (_, Some(c)) => ControlsSettings::from_json(c).map(|s| controls_rotors(&s)),
+        _ => Settings::from_json(req.get("settings").unwrap_or(&empty)).map(|s| design_rotors(&s)),
     };
     Some(match r {
         Err(e) => refusal(&e),
@@ -166,7 +201,6 @@ pub fn call_op(op: &str, req: &Json) -> Option<Json> {
 /// one, cooled and not, on every slam gas; the opening design on two shafts and one; the knobs off their defaults; the
 /// switch on, both throttle modes, cooled and not; and refusals.
 pub fn check_requests() -> Vec<String> {
-    use crate::flown_cooling::Shares;
     use crate::sandbox_transient::{SlamSettings, ThrottleMode};
     let fly = |s: FlySettings| jobj! { "op" => "rotors", "fly" => s.to_json() }.dump_compact();
     let des = |s: Settings| jobj! { "op" => "rotors", "settings" => s.to_json() }.dump_compact();
@@ -188,5 +222,22 @@ pub fn check_requests() -> Vec<String> {
     }
     let heavy = FlySettings { design: Settings { rotor_hub_tip: 0.99, ..two.design }, ..two };
     out.push(jobj! { "op" => "slam", "slam" => SlamSettings { fly: heavy, weights: true, ..SlamSettings::defaults() }.to_json() }.dump_compact());
+    out
+}
+
+/// O28's requests, appended after every other: the *Controls* engine weighed at each stage count, cooled and not; a run at its
+/// rotors' own ratio; and a refusal of each.
+pub fn check_controls_requests() -> Vec<String> {
+    let d = ControlsSettings::defaults();
+    let weigh = |s: ControlsSettings| jobj! { "op" => "rotors", "controls" => s.to_json() }.dump_compact();
+    let run = |s: ControlsSettings| jobj! { "op" => "controls", "controls" => s.to_json() }.dump_compact();
+    let mut out = Vec::new();
+    for cooling in [None, Some(Shares::ReSet), Some(Shares::Fixed)] {
+        for stages in [2.0, 3.0, 4.0, 5.0, 6.0] { out.push(weigh(ControlsSettings { cooling, stages, ..d })) }
+        out.push(run(ControlsSettings { cooling, weights: true, ..d }));
+    }
+    out.push(run(ControlsSettings { cooling: Some(Shares::ReSet), stages: 5.0, weights: true, ..d }));
+    out.push(weigh(ControlsSettings { stages: 1.0, ..d }));
+    out.push(run(ControlsSettings { stages: 2.5, weights: true, ..d }));
     out
 }
