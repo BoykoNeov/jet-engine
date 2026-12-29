@@ -306,7 +306,7 @@ fn fuel_equilibrium_named(
 }
 
 /// The static state at a total `(Tt, pt)` moving at Mach `m`, on the hot section at `far`: `(T, p, V)`.
-fn static_at_mach(gas: &Gas, far: f64, tt: f64, pt: f64, m: f64) -> (f64, f64, f64) {
+pub(crate) fn static_at_mach(gas: &Gas, far: f64, tt: f64, pt: f64, m: f64) -> (f64, f64, f64) {
     let r = gas.r_t_at(far);
     let h_tt = gas.h_t(tt, far);
     let resid = |t: f64| (h_tt - gas.h_t(t, far)) - 0.5 * (m * m) * gas.gamma_t_at(t, far) * r * t;
@@ -333,6 +333,13 @@ pub fn rayleigh(
     let rho6 = p6 / (gas_in.r_t_at(f5) * t6);
     let g7 = rho6 * v6 * mass_factor;
     let impulse = p6 + rho6 * v6 * v6;
+    constant_area_exit(gas_out, f7, tt7, g7, impulse)
+}
+
+/// The subsonic state `(pt, M)` a stream of total temperature `tt7` leaves a constant-area pipe in, from the mass flow per
+/// area `g7` and the impulse per area `impulse` it carries; `None` where no subsonic state carries them (the pipe chokes).
+/// [`rayleigh`]'s own solve; the mixed exhaust (rung 115, [`crate::mixer`]) leaves its pipe by the same three laws.
+pub(crate) fn constant_area_exit(gas_out: &Gas, f7: f64, tt7: f64, g7: f64, impulse: f64) -> Result<Option<(f64, f64)>, Abort> {
     let r7 = gas_out.r_t_at(f7);
     let h7t = gas_out.h_t(tt7, f7);
     // The exit state is parametrised by its kinetic energy `u = V7²/2` (the static temperature follows from the energy

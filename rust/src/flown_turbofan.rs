@@ -93,6 +93,12 @@ pub fn split_rung109(tf: &Turbofan, flight: &FlightCondition, mdot: f64) -> Resu
 
 /// The split itself, on a run `r` of `tf`. It reads stations 2 to 5 only, so any nozzle will do (rung 112's Design view).
 pub fn split_design(tf: &Turbofan, r: &TurbofanResult) -> FanComponents {
+    let at = |l: &str| *r.core.station(l);
+    split_stations(tf, [at("2"), at("3"), at("4"), at("5")], r.fan.as_ref().map(|fs| fs.s13))
+}
+
+/// [`split_design`] on stations 2, 3, 4, 5 and 13 themselves (rung 115: an engine with one exhaust has no fan jet to hand over).
+pub(crate) fn split_stations(tf: &Turbofan, [s2, s3, s4, s5]: [FlowState; 4], s13: Option<FlowState>) -> FanComponents {
     let eng = &tf.engine;
     let gas = &eng.gas;
     let by = |label: &str| eng.components.iter().find(|(l, _)| *l == label).map(|&(_, c)| c)
@@ -101,7 +107,6 @@ pub fn split_design(tf: &Turbofan, r: &TurbofanResult) -> FanComponents {
         (Component::Inlet(i), Component::Compressor(c), Component::Burner(b), Component::Nozzle(n)) => (i.pi_d, c, b, n),
         _ => panic!("a turbojet is inlet, compressor, burner, turbine, nozzle"),
     };
-    let (s2, s3, s4, s5) = (*r.core.station("2"), *r.core.station("3"), *r.core.station("4"), *r.core.station("5"));
     let f = s4.far;
     let pi_f = tf.fan.pi_f;
     let pi_hpc = cmp.pi_c / pi_f;
@@ -117,8 +122,8 @@ pub fn split_design(tf: &Turbofan, r: &TurbofanResult) -> FanComponents {
     let eta_root = if pi_f == 1.0 { 1.0 } else { dhs(s2.tt, pi_f) / (h25 - h2) };
     let eta_hpc = dhs(tt25, pi_hpc) / (h3 - h25);
     // The fan tip on the bypass air: rung 109's own fan knob, read as isentropic.
-    let eta_f = match (tf.fan.alpha > 0.0, &r.fan) {
-        (true, Some(fs)) => dhs(s2.tt, pi_f) / (gas.h_c(fs.s13.tt) - h2),
+    let eta_f = match (tf.fan.alpha > 0.0, s13) {
+        (true, Some(s13)) => dhs(s2.tt, pi_f) / (gas.h_c(s13.tt) - h2),
         _ => match tf.fan.e_f {
             None => tf.fan.eta_f,
             Some(e) => dhs(s2.tt, pi_f) / (gas.h_c(gas.t_from_pr_c(gas.pr_c(s2.tt) * powp(pi_f, 1.0 / e))) - h2),

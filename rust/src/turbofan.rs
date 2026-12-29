@@ -120,7 +120,7 @@ fn station<'a>(stations: &'a [(&'static str, FlowState)], label: &str) -> &'a Fl
 
 impl Turbofan {
     /// The core nozzle as built (its mode is the fan nozzle's too).
-    fn core_nozzle(&self) -> Nozzle {
+    pub(crate) fn core_nozzle(&self) -> Nozzle {
         match self.engine.components.last() {
             Some(&(_, Component::Nozzle(n))) => n,
             _ => panic!("a turbojet ends in its nozzle"),
@@ -162,6 +162,37 @@ impl Turbofan {
     /// `fan.alpha` must be > 0 (α = 0 is the turbojet's run — [`try_run`](Self::try_run) dispatches it).
     pub fn try_finish(&self, c: &CoreTo4, fan: Fan) -> Result<TurbofanResult, Abort> {
         assert!(fan.alpha > 0.0, "try_finish is the fan's path; α = 0 is the turbojet's run");
+        let gas = &self.engine.gas;
+        let fl = &c.flight;
+        let (s13, s5) = self.try_turbine(c, fan)?;
+
+        // Station 9: the core nozzle, as shipped. A jet with no pressure left is the fan's wall, in words.
+        let nozzle = self.core_nozzle();
+        let core_exit = nozzle.try_apply(&s5, gas).map_err(|e| {
+            if e.0.starts_with("nozzle back-pressure") { Abort(NO_CORE_PRESSURE.to_string()) } else { e }
+        })?;
+
+        // Station 19: the fan nozzle, cold, in the core nozzle's mode.
+        let fan_nozzle = Nozzle { pi_n: fan.pi_fn, ..nozzle };
+        let fan_exit = try_cold_nozzle(&fan_nozzle, &s13, gas).map_err(|e| {
+            if e.0.starts_with("nozzle back-pressure") {
+                Abort(format!("The fan's pressure rise ({:.3}) does not cover the inlet and duct losses here: the \
+                               bypass air would arrive at the nozzle below the outside pressure.", fan.pi_f))
+            } else { e }
+        })?;
+
+        let mut stations = c.stations.clone();
+        stations.push(("5", s5));
+        stations.push(("9", core_exit.state));
+        let sc = score_turbofan(gas, &stations, fan.alpha, c.v0, &core_exit, &fan_exit, fl.p0, gas.hpr());
+        let core = EngineResult { stations, performance: sc.performance, v0: c.v0, v9: core_exit.v9,
+                                  m9: core_exit.m9, t9: core_exit.t9, p9: core_exit.p9 };
+        Ok(TurbofanResult { alpha: fan.alpha, core, fan: Some(FanStream { s13, exit: fan_exit }),
+                            core_thrust: sc.core_thrust, fan_thrust: sc.fan_thrust })
+    }
+
+    /// Stations 13 and 5: the fan on the bypass air, and the one turbine that pays for it and the compressor.
+    pub(crate) fn try_turbine(&self, c: &CoreTo4, fan: Fan) -> Result<(FlowState, FlowState), Abort> {
         let gas = &self.engine.gas;
         let fl = &c.flight;
         let s2 = *station(&c.stations, "2");
@@ -209,30 +240,7 @@ impl Turbofan {
         let demand = compressor_work + fan_work;
         assert!((turbine_power - demand).abs() < 1e-6 * demand,
                 "turbofan shaft does not close: turbine {turbine_power} != compressor + fan {demand}");
-
-        // Station 9: the core nozzle, as shipped. A jet with no pressure left is the fan's wall, in words.
-        let nozzle = self.core_nozzle();
-        let core_exit = nozzle.try_apply(&s5, gas).map_err(|e| {
-            if e.0.starts_with("nozzle back-pressure") { Abort(NO_CORE_PRESSURE.to_string()) } else { e }
-        })?;
-
-        // Station 19: the fan nozzle, cold, in the core nozzle's mode.
-        let fan_nozzle = Nozzle { pi_n: fan.pi_fn, ..nozzle };
-        let fan_exit = try_cold_nozzle(&fan_nozzle, &s13, gas).map_err(|e| {
-            if e.0.starts_with("nozzle back-pressure") {
-                Abort(format!("The fan's pressure rise ({:.3}) does not cover the inlet and duct losses here: the \
-                               bypass air would arrive at the nozzle below the outside pressure.", fan.pi_f))
-            } else { e }
-        })?;
-
-        let mut stations = c.stations.clone();
-        stations.push(("5", s5));
-        stations.push(("9", core_exit.state));
-        let sc = score_turbofan(gas, &stations, fan.alpha, c.v0, &core_exit, &fan_exit, fl.p0, gas.hpr());
-        let core = EngineResult { stations, performance: sc.performance, v0: c.v0, v9: core_exit.v9,
-                                  m9: core_exit.m9, t9: core_exit.t9, p9: core_exit.p9 };
-        Ok(TurbofanResult { alpha: fan.alpha, core, fan: Some(FanStream { s13, exit: fan_exit }),
-                            core_thrust: sc.core_thrust, fan_thrust: sc.fan_thrust })
+        Ok((s13, s5))
     }
 }
 

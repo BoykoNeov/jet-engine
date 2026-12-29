@@ -31,9 +31,10 @@ use crate::charged_cooling::{check_shares, coolants, count, energy_residual, fro
                              StageGas, Stream, Taps};
 use crate::components::{Compressor, Nozzle, NozzleExit, Turbine};
 use crate::engine::{EngineResult, FlightCondition, Losses, Performance};
-use crate::flown_turbofan::{split_design, FanComponents};
+use crate::flown_turbofan::{split_design, split_stations, FanComponents};
 use crate::gas::{powp, Abort, FlowState, Gas};
-use crate::turbofan::{build_turbofan, score_two_jets, try_cold_nozzle, Fan, FanStream, TurbofanResult, NO_CORE_PRESSURE};
+use crate::mixer::{try_exhaust, try_mixed, LitMixed, MixedRun, Mixer};
+use crate::turbofan::{build_turbofan, score_two_jets, try_cold_nozzle, CoreTo4, Fan, FanStream, TurbofanResult, NO_CORE_PRESSURE};
 
 /// One shaft's turbine at the converged point.
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +52,8 @@ pub struct TwoShaftDesign {
     /// The core's stations 0 2 (25) 3 4 (41 45) 5 9 with its exit, the bypass stream and each jet's thrust, as rung 109
     /// reports them: `performance` is per TOTAL air. 25, 41 and 45 only where air is charged (41: vane 1 takes some).
     pub result: TurbofanResult,
+    /// RUNG 115: with one exhaust, the mixer and all behind it. `result` is then its result: station 6A, one jet, no fan jet.
+    pub mixed: Option<MixedRun>,
     pub path: Path,
     pub passes: usize,
     /// Vane 1, blade 1 (the HP turbine), vane 2, blade 2, … (the LP turbine).
@@ -175,7 +178,16 @@ fn check(pi_c: f64, ch: &Charge, fan: &Fan) -> Result<(), Abort> {
 pub fn try_two_shaft_design(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64,
 ) -> Result<TwoShaftDesign, Abort> {
-    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, None)
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, None, None)
+}
+
+/// [`try_two_shaft_design`] with its two streams mixed (rung 115) instead of leaving by two nozzles.
+#[allow(clippy::too_many_arguments)]
+pub fn try_two_shaft_mixed(
+    gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, mx: &Mixer,
+) -> Result<TwoShaftDesign, Abort> {
+    assert!(fan.alpha > 0.0, "rung-115: a bypass ratio of 0 is the turbojet's run");
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, None, Some(mx))
 }
 
 /// [`try_two_shaft_design`] on taps already placed (D36: *Fly it* re-runs the design on its own gas); a tap with less than
@@ -184,7 +196,7 @@ pub fn try_two_shaft_design(
 pub fn try_two_shaft_design_on(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, taps: Option<&Taps>,
 ) -> Result<TwoShaftDesign, Abort> {
-    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, Some(taps))
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, Some(taps), None)
 }
 
 /// The engine at GIVEN shares of core face air (vane 1, blade 1, vane 2, …), every row on compressor-exit air: the gates'
@@ -193,19 +205,27 @@ pub fn try_two_shaft_design_on(
 pub fn try_two_shaft_at_shares(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, eps: &[f64],
 ) -> Result<TwoShaftDesign, Abort> {
-    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, Some(eps), None)
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, Some(eps), None, None)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn design(
     gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, given: Option<&[f64]>,
-    held: Option<Option<&Taps>>,
+    held: Option<Option<&Taps>>, mx: Option<&Mixer>,
 ) -> Result<TwoShaftDesign, Abort> {
     check(pi_c, ch, &fan)?;
     // The uncooled lumped design: the two turbines' efficiencies, and the answer itself where no row needs air.
     let tf = build_turbofan(gas.clone(), pi_c, tt4, fl.p0, losses, fan);
-    let lumped = tf.try_run(fl, mdot)?;
-    let c = split_design(&tf, &lumped);
+    let (lumped, c) = match mx {
+        None => { let r = tf.try_run(fl, mdot)?; let c = split_design(&tf, &r); (Lumped::Jets(r), c) }
+        Some(_) => {
+            let core = tf.core_to_4(fl, mdot);
+            let (s13, s5) = tf.try_turbine(&core, fan)?;
+            let at = |l: &str| core.stations.iter().find(|(n, _)| *n == l).expect("the core ran to the burner's exit").1;
+            let c = split_stations(&tf, [at("2"), at("3"), at("4"), s5], Some(s13));
+            (Lumped::Core(core), c)
+        }
+    };
     let (front, base) = front(gas, pi_c, tt4, losses, fl, mdot);
     let h2 = base.h_c(front.s2.tt);
     let h25 = h2 + crate::flown_turbofan::dhs(&base, front.s2.tt, fan.pi_f) / c.eta_root;
@@ -238,12 +258,21 @@ fn design(
     let March { x, hp, lp } = m;
     count(x.path);
     let rows = read_rows(ch, &x, mdot, comp.as_ref(), &eps, &tap, &cool);
-    let (result, run_gas) = if x.path == Path::Uncooled { (lumped, tf.engine.gas) } else {
-        let exit_share = 1.0 - tapped(comp.as_ref(), &eps, &tap);
-        (jets(&two, &x, eps[0] != 0.0, exit_share * mdot, &fan, fl)?, x.gas)
+    let (at_41, exit_air) = (eps[0] != 0.0, (1.0 - tapped(comp.as_ref(), &eps, &tap)) * mdot);
+    let (result, mixed, run_gas) = match (lumped, mx) {
+        (Lumped::Jets(r), _) if x.path == Path::Uncooled => (r, None, tf.engine.gas),
+        (Lumped::Core(core), Some(mx)) => {
+            let (m, gas) = if x.path == Path::Uncooled { (try_mixed(&tf, &core, fan, mx)?, tf.engine.gas) } else {
+                let stations = core_stations(&two, &x, at_41, exit_air);
+                let fr = &two.front;
+                (try_exhaust(&x.gas, stations, &x.end.frozen_at, two.s13, fan.alpha, fr.v0, fr.nozzle, mx)?, x.gas)
+            };
+            (m.result.clone(), Some(m), gas)
+        }
+        _ => (jets(&two, &x, at_41, exit_air, &fan, fl)?, None, x.gas),
     };
     let frozen_at = if x.path == Path::Uncooled { *result.core.station("4") } else { x.end.frozen_at };
-    Ok(TwoShaftDesign { result, path: x.path, passes, rows, stages: x.stages, compressor: comp, hp, lp,
+    Ok(TwoShaftDesign { result, mixed, path: x.path, passes, rows, stages: x.stages, compressor: comp, hp, lp,
                         total_share: eps.iter().sum(), gas: run_gas, s25, components: c, front: two.front, frozen_at, fan_work: two.fan_work })
 }
 
@@ -251,15 +280,26 @@ fn no_pressure(e: Abort) -> Abort {
     if e.0.starts_with("nozzle back-pressure") { Abort(NO_CORE_PRESSURE.to_string()) } else { e }
 }
 
-/// Both nozzles and the score, on the converged turbine.
-fn jets(two: &TwoShafts, x: &Expansion, at_41: bool, exit_air: f64, fan: &Fan, fl: &FlightCondition) -> Result<TurbofanResult, Abort> {
-    let (fr, gas, s5) = (&two.front, &x.gas, x.end.s);
+/// The uncooled lumped run the shaft split is read off: rung 109's whole engine, or (one exhaust) its core to the burner.
+enum Lumped { Jets(TurbofanResult), Core(CoreTo4) }
+
+/// Stations 0 to 5 of the converged engine.
+fn core_stations(two: &TwoShafts, x: &Expansion, at_41: bool, exit_air: f64) -> Vec<(&'static str, FlowState)> {
+    let (fr, s5) = (&two.front, x.end.s);
     assert!((s5.mdot - fr.mdot * (1.0 + s5.far)).abs() <= 1e-10 * s5.mdot, "rung-112: air lost on the way to the nozzle");
-    let exit = fr.nozzle.try_apply(&s5, gas).map_err(no_pressure)?;
     let mut stations = vec![("0", fr.s0), ("2", fr.s2), ("25", two.s25), ("3", FlowState { mdot: exit_air, ..fr.s3 }),
                             ("4", x.stages[0].inlet)];
     if at_41 { stations.push(("41", x.stages[0].after_vane)) }
-    stations.extend([("45", x.stages[0].exit), ("5", s5), ("9", exit.state)]);
+    stations.extend([("45", x.stages[0].exit), ("5", s5)]);
+    stations
+}
+
+/// Both nozzles and the score, on the converged turbine.
+fn jets(two: &TwoShafts, x: &Expansion, at_41: bool, exit_air: f64, fan: &Fan, fl: &FlightCondition) -> Result<TurbofanResult, Abort> {
+    let (fr, gas, s5) = (&two.front, &x.gas, x.end.s);
+    let exit = fr.nozzle.try_apply(&s5, gas).map_err(no_pressure)?;
+    let mut stations = core_stations(two, x, at_41, exit_air);
+    stations.push(("9", exit.state));
     let hpr = gas.hpr();
     let (performance, core_thrust, jet) = if two.alpha > 0.0 {
         let out = try_cold_nozzle(&Nozzle { pi_n: fan.pi_fn, ..fr.nozzle }, &two.s13, gas)?;
@@ -291,6 +331,11 @@ impl TwoShaftDesign {
             return Err(Abort("The afterburner is not modelled on a turbofan.".to_string()));
         }
         try_continue(&self.gas, &self.result.core.stations, &self.frozen_at, &self.front, ab, mode)
+    }
+
+    /// The mixed engine through an afterburner on station 6A (rung 115): the two streams ARE mixed first.
+    pub fn try_afterburn_mixed(&self, ab: &Afterburner, mode: AbMode) -> Result<LitMixed, Abort> {
+        self.mixed.as_ref().expect("a mixed exhaust").try_afterburn(ab, mode)
     }
 
     /// The two compressors' stage counts, LP then HP: rung 85's sizing, each on its own duty (what the Engine view draws).
