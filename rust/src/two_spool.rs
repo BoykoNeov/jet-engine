@@ -1355,6 +1355,24 @@ impl TwoSpoolCore {
         Ok(p0)
     }
 
+    /// RUNG 114: the flight's `p0` for a transient closure whose fan nozzle pushes against it, stored by the engine's inlet
+    /// step ([`set_hp_flight`](Self::set_hp_flight)) and refused for another face, as [`try_hp_p0`](Self::try_hp_p0). NaN with
+    /// no fan, which never reads it.
+    pub fn try_fan_p0(&self, tt2: f64, pt2: f64) -> Result<f64, Abort> {
+        if self.fan.is_none() {
+            return Ok(f64::NAN);
+        }
+        let [p0, t, p] = self.hp_flight.get();
+        if p0.is_nan() || t.to_bits() != tt2.to_bits() || p.to_bits() != pt2.to_bits() {
+            return Err(Abort("rung-114: the fan's closure was reached without its flight's outside pressure: call it through \
+                              an instant (which reads the flight's inlet first), not on its own".to_string()));
+        }
+        Ok(p0)
+    }
+
+    /// The LP shaft's mechanical efficiency: with a fan its own (rung 110), else the engine's one.
+    pub fn eta_m_lp(&self) -> f64 { self.fan.as_ref().map_or(self.eta_m, |f| f.bypass.eta_m_lp) }
+
     /// RUNG 102: set the afterburner's light-off fraction for march time `s` (a no-op unfitted).
     pub fn light_at(&self, s: f64) {
         if let Some(ab) = &self.afterburner {

@@ -55,14 +55,6 @@ fn words(e: Abort) -> DoesNotRun {
     DoesNotRun(format!("The rotors cannot be weighed. {}", c.next().map_or(String::new(), |a| a.to_uppercase().chain(c).collect())))
 }
 
-/// No fan's blades are weighed yet, and its turbine is sized for them: said before any solve.
-fn no_fan(s: &Settings) -> Result<(), DoesNotRun> {
-    if s.alpha > 0.0 {
-        return Err(words(Abort("rung-113: a turbofan's fan is not weighed yet: set the bypass ratio to 0.".into())));
-    }
-    Ok(())
-}
-
 /// The design `s` run with the charge `ch`, weighed at the metal limits `limit`.
 fn design(s: &Settings, ch: &Charge, limit: &MetalLimit) -> Result<Weighed, Abort> {
     let (gas, fl, kn) = (s.gas.gas(), s.flight(), knobs(s));
@@ -77,7 +69,6 @@ fn design(s: &Settings, ch: &Charge, limit: &MetalLimit) -> Result<Weighed, Abor
 
 /// The *Design* view's engine, its cooling air charged (before any afterburner: the rotors are in front of it).
 pub fn design_rotors(s: &Settings) -> Result<Weighed, DoesNotRun> {
-    no_fan(s)?;
     precheck(s)?;
     if !s.cooling {
         return Err(words(Abort("rung-113: with the turbine's cooling air not charged this design's turbine has no stages to weigh. \
@@ -89,7 +80,6 @@ pub fn design_rotors(s: &Settings) -> Result<Weighed, DoesNotRun> {
 
 /// The engine *Fly it* marches.
 pub fn fly_rotors(s: &FlySettings) -> Result<Weighed, DoesNotRun> {
-    no_fan(&s.design)?;
     fly_precheck(s)?;
     let kn = knobs(&s.design);
     if s.cooling.is_none() {

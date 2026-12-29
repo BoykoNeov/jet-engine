@@ -731,7 +731,7 @@ pub fn close_uncooled(
             // TRIAL. They agree only at the root, and the shadowing is Python's own.
             mdot_face: Some(mdot_imp / (1.0 - b)),
             customer: None,
-            cooling: None, offtake: None,
+            cooling: None, offtake: None, fan: None,
         })
     };
 
@@ -871,7 +871,7 @@ pub fn close_fuel_uncooled(
                 bleed: Some(b),
                 mdot_face: Some(mdot_imp / (1.0 - b)),
                 customer: None,
-                cooling: None, offtake: None,
+                cooling: None, offtake: None, fan: None,
             },
             tt4,
             // Python's `mdot_air_face` key — the m_lp-derived TRIAL face flow, a DIFFERENT

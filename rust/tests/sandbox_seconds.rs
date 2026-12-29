@@ -29,11 +29,14 @@ fn the_seconds_divide_by_the_marching_plants_own_power() {
     for gas in GASES {
         for cooling in [None, Some(Shares::ReSet), Some(Shares::Fixed)] {
             let tag = format!("{gas:?} {cooling:?}");
-            let two = FlySettings { gas, cooling, ..FlySettings::defaults() };
-            let Weighed::Two { lp, hp } = fly_rotors(&two).unwrap_or_else(|e| panic!("{tag}: {}", e.0)) else { panic!("two shafts") };
-            let p = match cooling { None => plant(&two).ok().unwrap(), Some(_) => two_solver(&two).ok().unwrap().plant.unwrap() };
-            same(lp.p_ref, p.inner.p_ref_lp, &tag);
-            same(hp.p_ref, p.inner.p_ref_hp, &tag);
+            for alpha in [0.0, 6.0] {                                    // rung 114: a fan's shaft too
+                let d = FlySettings::defaults();
+                let two = FlySettings { gas, cooling, design: Settings { alpha, ..d.design }, ..d };
+                let Weighed::Two { lp, hp } = fly_rotors(&two).unwrap_or_else(|e| panic!("{tag}: {}", e.0)) else { panic!("two shafts") };
+                let p = match cooling { None => plant(&two).ok().unwrap(), Some(_) => two_solver(&two).ok().unwrap().plant };
+                same(lp.p_ref, p.inner.p_ref_lp, &tag);
+                same(hp.p_ref, p.inner.p_ref_hp, &tag);
+            }
             let one = FlySettings { gas, cooling, ..FlySettings::one_shaft() };
             let Weighed::One(r) = fly_rotors(&one).unwrap_or_else(|e| panic!("{tag}: {}", e.0)) else { panic!("one shaft") };
             let p = match cooling {
@@ -86,10 +89,6 @@ fn a_ratio_of_one_is_todays_run() {
 #[test]
 fn what_cannot_be_weighed_says_so_and_never_runs_at_equal_weights() {
     let d = FlySettings::defaults();
-    // A fan: no slam either, but the reason is this request's own.
-    let fan = FlySettings { design: Settings { alpha: 6.0, ..d.design }, ..d };
-    let r = ask("rotors", "fly", fan.to_json());
-    assert!(num(&r, "ok") == 0.0 && text(&r, "reason").contains("fan is not weighed"), "{}", r.dump_compact());
     // A knob out of range refuses the weighing, and the slam that asked for it; the slam that did not runs.
     let bad = FlySettings { design: Settings { rotor_hub_tip: 0.99, ..d.design }, ..d };
     let s = SlamSettings { fly: bad, settle: 0.5, ..SlamSettings::defaults() };
@@ -99,7 +98,7 @@ fn what_cannot_be_weighed_says_so_and_never_runs_at_equal_weights() {
     // The Design view's uncooled turbine has no stages.
     let r = ask("rotors", "settings", Settings::defaults().to_json());
     assert!(text(&r, "reason").contains("no stages to weigh"), "{}", r.dump_compact());
-    for r in [ask("rotors", "fly", fan.to_json()), on, r] { assert!(!text(&r, "reason").contains("rung-1"), "{}", r.dump_compact()) }
+    for r in [on, r] { assert!(!text(&r, "reason").contains("rung-1"), "{}", r.dump_compact()) }
 }
 
 /// Lit or not, a design's rotors are the same: the afterburner is behind them.

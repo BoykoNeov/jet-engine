@@ -843,7 +843,7 @@ pub fn r91_try_close(
             m_lp, m_imp, m_hp, phi_lp, phi_hp, tt2, n_lp, n_hp, tau_lpc, tau_hpc, tt25, tt3,
             pi_lpc, pi_hpc, pt4, f, wgas, eta_lpc, eta_hpc, mdot_air: mdot_imp, mdot4,
             bleed: Some(b), mdot_face: Some(face_imp), customer: Some(share),
-            cooling: Some(cool), offtake: None,
+            cooling: Some(cool), offtake: None, fan: None,
         })
     };
 
@@ -972,7 +972,7 @@ pub fn r91_try_close_fuel(
                 m_lp, m_imp, m_hp, phi_lp, phi_hp, tt2, n_lp, n_hp, tau_lpc, tau_hpc, tt25, tt3,
                 pi_lpc, pi_hpc, pt4, f, wgas, eta_lpc, eta_hpc, mdot_air: mdot_imp, mdot4,
                 bleed: Some(b), mdot_face: Some(face_imp), customer: Some(share),
-                cooling: Some(cool), offtake: None,
+                cooling: Some(cool), offtake: None, fan: None,
             },
             tt4,
             mdot_air_face: mdot_face_trial,

@@ -4028,17 +4028,29 @@ fn r43_try_close_fuel(
     let gas = c.gas();
     let n_lp = nu_lp * powp(c.tt2_d / tt2, 0.5);
     let (h2, pr2) = (gas.h_c(tt2), gas.pr_c(tt2));
+    let fan_p0 = c.base.try_fan_p0(tt2, pt2)?;
 
     let ev = |m_lp: f64| -> Result<FuelCloseState, Abort> {
-        let phi_lp = m_lp / n_lp;
-        let tau_lpc = 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp;
-        let tt25 = tt2 * tau_lpc;
-        let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
+        // RUNG 114: with a fan, the split of the air is solved first; the LP compressor is its root.
+        let fan = match &c.base.fan {
+            Some(fh) => Some(crate::fan_transient::try_fan_face(c, gas, fh, tt2, pt2, fan_p0, n_lp, m_lp)?),
+            None => None,
+        };
+        let phi_lp = fan.map_or(m_lp / n_lp, |x| x.phi);
+        let tau_lpc = match &fan {
+            Some(x) => x.tt25 / tt2,
+            None => 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp,
+        };
+        let tt25 = fan.map_or(tt2 * tau_lpc, |x| x.tt25);
+        let eta_lpc = fan.map_or_else(|| c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp), |x| x.eta_root);
         let h25 = gas.h_c(tt25);
         // The LPC ideal-temperature inversion. FALLIBLE for the same reason as the HPC one
         // below, and measured DEAD on every grid so far — the two are one `try` scope in
         // Python, so making only the measured one fallible would panic where Python swallows.
-        let pi_lpc = gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2;
+        let pi_lpc = match &fan {
+            Some(x) => x.pi_f,
+            None => gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2,
+        };
         let pt25 = pi_lpc * pt2;
         // THE FACE FLOW — and unlike rung 40, it is RETURNED: `f` is built from it.
         let mdot_air_face = m_lp * c.mcorr_lp_d * pt2 / powp(tt2, 0.5);
@@ -4074,7 +4086,7 @@ fn r43_try_close_fuel(
                 mdot4,
                 // RUNG 43's dict has NEITHER key either — see the two field notes on
                 // [`CloseState`]. `mdot_air_face` below is a DIFFERENT quantity.
-                bleed: None, mdot_face: None, customer: None, cooling: None, offtake: None,
+                bleed: None, mdot_face: None, customer: None, cooling: None, offtake: None, fan,
             },
             tt4,
             mdot_air_face,
@@ -4106,6 +4118,8 @@ fn r43_try_close_fuel(
     // value come out of one statement. `f64::min` would differ on NaN and would not say which
     // arm bound. Measured 24 033 / 200 193 / 3 663 — all three live.
     let wall_map = c.map_lp().phi_max(0.1) * n_lp;
+    // RUNG 114: the chart's end is on ALL the air, and this search runs over the core's.
+    let wall_map = c.base.fan.as_ref().map_or(wall_map, |f| wall_map * (1.0 + f.bypass.alpha));
     let mut cap = 2.5f64;
     let mut arm = &HI_WALL_LITERAL;
     if wall_map < cap {
@@ -4163,7 +4177,8 @@ fn r43_try_close_fuel(
              mdot_fuel={mdot_fuel:.5} - off the modeled speed-line region.")));
     };
     let root = try_illinois(g, lo, hi, glo, ghi, FuelTransientCore::CLOSE_TOL, ILLINOIS_MAXIT)?;
-    ev(root)
+    let c = ev(root)?;
+    Ok(FuelCloseState { base: crate::fan_transient::blowing(c.base)?, ..c })
 }
 
 fn r43_try_surge_fuel(

@@ -292,6 +292,9 @@ pub struct CloseState {
     /// CLOSURE's own field (rung 62 § 5.21 (v)), and rung 40's power and tail bodies can tell a
     /// closure that came through rung 62's dispatch from one that bypassed it.
     pub offtake: Option<crate::shaft_offtake::ShaftOfftake>,
+    /// RUNG 114's fan at this closure — `None` on every engine without one. With it set, `m_lp`, `m_imp` and `mdot_air` stay
+    /// the CORE flow's, `tau_lpc` / `eta_lpc` are the fan ROOT's, and `phi_lp` is the fan's own, for ALL the air.
+    pub fan: Option<crate::fan_transient::FanClose>,
 }
 
 impl CloseState {
@@ -1345,7 +1348,7 @@ impl TwoSpoolTransientCore {
         } else {
             &crate::two_spool::R39
         };
-        design_engine.refuse_fan("rung 40's two-shaft transient");
+        if !std::ptr::eq(hooks, &crate::fan_transient::R114) { design_engine.refuse_fan("rung 40's two-shaft transient"); }
         let inner = TwoSpoolMapCore::with_hooks(design_engine, flight_design, mdot_design, map_lp,
                                                 map_hp, steady);
         let (s2, s25, s3) = (*inner.base.reference.station("2"),
@@ -1353,6 +1356,14 @@ impl TwoSpoolTransientCore {
                              *inner.base.reference.station("3"));
         let gas = inner.gas();
         let p_ref_lp = mdot_design * (gas.h_c(s25.tt) - gas.h_c(s2.tt));
+        // RUNG 114: the LP shaft's design power is what it gives BOTH streams.
+        let p_ref_lp = match &inner.base.fan {
+            Some(fh) => {
+                let s13 = fh.bypass.s13(&s2, inner.base.pi_lpc_design, fh.bypass.alpha, gas);
+                p_ref_lp + mdot_design * fh.bypass.alpha * (gas.h_c(s13.tt) - gas.h_c(s2.tt))
+            }
+            None => p_ref_lp,
+        };
         let p_ref_hp = mdot_design * (gas.h_c(s3.tt) - gas.h_c(s25.tt));
         TwoSpoolTransientCore {
             inner, rho, p_ref_lp, p_ref_hp, hooks, stator, stator_hooks, lever, lever_hooks,
@@ -2026,6 +2037,13 @@ pub fn take_low_start_rescues() -> u64 {
 pub(crate) fn face_phi_hp(
     c: &TwoSpoolMapCore, gas: &Gas, tt2: f64, pt2: f64, n_lp: f64, nu_hp: f64, core_frac: f64, m_lp: f64,
 ) -> f64 {
+    if let Some(fh) = &c.base.fan {
+        // RUNG 114: the core's share of the air, past the fan's root.
+        let Ok(p0) = c.base.try_fan_p0(tt2, pt2) else { return f64::NAN };
+        let Ok(x) = crate::fan_transient::try_fan_face(c, gas, fh, tt2, pt2, p0, n_lp, m_lp) else { return f64::NAN };
+        let m_hp = m_lp * c.mcorr_lp_d * powp(x.tt25 / tt2, 0.5) / x.pi_f / c.mcorr_hp_d;
+        return m_hp / (nu_hp * powp(c.tt25_d / x.tt25, 0.5));
+    }
     let phi_lp = m_lp / n_lp;
     let tau_lpc = 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp;
     let tt25 = tt2 * tau_lpc;
@@ -2162,17 +2180,29 @@ fn r40_try_close(
     let gas = c.gas();
     let n_lp = nu_lp * powp(c.tt2_d / tt2, 0.5);
     let (h2, pr2) = (gas.h_c(tt2), gas.pr_c(tt2));
+    let fan_p0 = c.base.try_fan_p0(tt2, pt2)?;
 
     let ev = |m_lp: f64| -> Result<CloseState, Abort> {
-        let phi_lp = m_lp / n_lp;
-        let tau_lpc = 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp;
-        let tt25 = tt2 * tau_lpc;
-        let eta_lpc = c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp);
+        // RUNG 114: with a fan, the split of the air is solved first; the LP compressor is its root.
+        let fan = match &c.base.fan {
+            Some(fh) => Some(crate::fan_transient::try_fan_face(c, gas, fh, tt2, pt2, fan_p0, n_lp, m_lp)?),
+            None => None,
+        };
+        let phi_lp = fan.map_or(m_lp / n_lp, |x| x.phi);
+        let tau_lpc = match &fan {
+            Some(x) => x.tt25 / tt2,
+            None => 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp,
+        };
+        let tt25 = fan.map_or(tt2 * tau_lpc, |x| x.tt25);
+        let eta_lpc = fan.map_or_else(|| c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp), |x| x.eta_root);
         let h25 = gas.h_c(tt25);
         // The FALLIBLE inversion (rung 111 step 4, as rung 43's fuel closure has it): a trial far off the line can leave
         // the gas tables, and the panicking twin then killed the whole request (met flying the two-shaft afterburner at
         // Mach 1.4). Identical wherever it succeeds — `t_from_h` IS `try_t_from_h` unwrapped.
-        let pi_lpc = gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2;
+        let pi_lpc = match &fan {
+            Some(x) => x.pi_f,
+            None => gas.pr_c(gas.try_t_from_h_c(h2 + eta_lpc * (h25 - h2))?) / pr2,
+        };
         let pt25 = pi_lpc * pt2;
         // THE FACE FLOW — a LOCAL, and NOT the `mdot_air` this function returns. It exists only to
         // refer the same physical air to the HP face; the returned one is the NGV-imposed
@@ -2199,7 +2229,7 @@ fn r40_try_close(
             m_lp, m_imp, m_hp, phi_lp, phi_hp, tt2, n_lp, n_hp, tau_lpc, tau_hpc, tt25, tt3,
             pi_lpc, pi_hpc, pt4, f, wgas, eta_lpc, eta_hpc, mdot_air: mdot_imp, mdot4,
             // RUNG 40's dict has NEITHER key. See the field notes.
-            bleed: None, mdot_face: None, customer: None, cooling: None, offtake: None,
+            bleed: None, mdot_face: None, customer: None, cooling: None, offtake: None, fan,
         })
     };
 
@@ -2230,6 +2260,8 @@ fn r40_try_close(
     // 5 118 map over the gate grids, unlike rung 37's comparable ceiling, which bound on one arm 15
     // of 15 times. Counted, not assumed.
     let wall_map = c.map_lp().phi_max(0.1) * n_lp;
+    // RUNG 114: the chart's end is on ALL the air, and this search runs over the core's.
+    let wall_map = c.base.fan.as_ref().map_or(wall_map, |f| wall_map * (1.0 + f.bypass.alpha));
     if 2.5 <= wall_map {
         HI_WALL_LITERAL.with(|x| x.set(x.get() + 1));
     } else {
@@ -2242,7 +2274,7 @@ fn r40_try_close(
     let ghi = match g(hi) {
         Ok(v) => v,
         Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, Some(&e), phi_hp_at, g) {
-            Some(root) => return ev(root?),
+            Some(root) => return ev(root?).and_then(crate::fan_transient::blowing),
             None => return Err(e),
         },
     };
@@ -2268,7 +2300,7 @@ fn r40_try_close(
     }
     let Some(lo) = lo.filter(|_| glo < 0.0 && 0.0 < ghi) else {
         if let Some(root) = lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, None, phi_hp_at, g)) {
-            return ev(root?);
+            return ev(root?).and_then(crate::fan_transient::blowing);
         }
         CLOSE_BRACKET_FAILS.with(|x| x.set(x.get() + 1));
         return Err(Abort(format!(
@@ -2277,7 +2309,7 @@ fn r40_try_close(
     };
     let root =
         try_illinois(g, lo, hi, glo, ghi, TwoSpoolTransientCore::CLOSE_TOL, ILLINOIS_MAXIT)?;
-    ev(root)
+    ev(root).and_then(crate::fan_transient::blowing)
 }
 
 /// The turbine / power / thrust tail of the instant, shared with rung 43's FUEL control.
@@ -2312,9 +2344,10 @@ fn r40_try_instant_tail(
 
     // Specific powers, per unit AIR mass, per shaft.
     let pt_hp = core.base.eta_m * (1.0 + f) * (wgas.h_t(tt4, f) - wgas.h_t(tt45, f));
-    let pt_lp = core.base.eta_m * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
+    let pt_lp = core.base.eta_m_lp() * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
     let pc_hp = wgas.h_c(c.tt3) - wgas.h_c(c.tt25);
     let pc_lp = wgas.h_c(c.tt25) - wgas.h_c(tt2);
+    let pc_lp = c.fan.map_or(pc_lp, |x| pc_lp + x.bypass_work(wgas));
 
     let phi_hp_dot = (c.mdot_air * (pt_hp - pc_hp)) / (t.p_ref_hp * nu_hp);
     let phi_lp_dot = (c.mdot_air * (pt_lp - pc_lp)) / (t.p_ref_lp * nu_lp);
@@ -2324,6 +2357,11 @@ fn r40_try_instant_tail(
     let (exit, f9) = crate::afterburner::lp_exit(&core.base, wgas, &s5, flight.p0)?;
     let press = (1.0 + f9) * wgas.r_t_at(f9) * exit.t9 * (1.0 - flight.p0 / exit.p9) / exit.v9;
     let sp_thrust = (1.0 + f9) * exit.v9 - v0 + press;
+    // RUNG 114: both jets, per kilogram of core air. The core's alone may be a drag on an engine that still pushes.
+    let sp_thrust = match (&c.fan, &core.base.fan) {
+        (Some(x), Some(fh)) => sp_thrust + x.try_thrust(fh, flight.p0, v0, wgas)?,
+        _ => sp_thrust,
+    };
 
     Ok(Instant2 {
         close: c.clone(),
@@ -2363,9 +2401,10 @@ fn r40_powers(
             Ok((crate::unchoked_lp::try_lp_turbine(&core.base, wgas, tt45, f, e, pi_hpt * c.pt4, flight.p0)?, e))
         })?;
     let pt_hp = core.base.eta_m * (1.0 + f) * (wgas.h_t(tt4, f) - wgas.h_t(tt45, f));
-    let pt_lp = core.base.eta_m * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
+    let pt_lp = core.base.eta_m_lp() * (1.0 + f) * (wgas.h_t(tt45, f) - wgas.h_t(tt5, f));
     let pc_hp = wgas.h_c(c.tt3) - wgas.h_c(c.tt25);
     let pc_lp = wgas.h_c(c.tt25) - wgas.h_c(c.tt2);
+    let pc_lp = c.fan.map_or(pc_lp, |x| pc_lp + x.bypass_work(wgas));
     Ok(((c.mdot_air * (pt_lp - pc_lp)) / (t.p_ref_lp * nu_lp),
         (c.mdot_air * (pt_hp - pc_hp)) / (t.p_ref_hp * nu_hp)))
 }

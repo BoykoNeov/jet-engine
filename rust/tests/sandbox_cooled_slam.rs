@@ -111,8 +111,23 @@ fn stops_and_refusals_are_in_words() {
     // Hotter than two shafts can cool: refused at the end it belongs to, without the model's tag.
     let r = slam(&SlamSettings { from: 1500.0, to: 3000.0, ..on(d, GasModel::Perfect, Shares::ReSet, ThrottleMode::Temperature) });
     assert!(text(&r, "reason").starts_with("At the final throttle (3000 K)") && !text(&r, "reason").contains("rung-112"));
+}
+
+/// RUNG 114: a cooled turbofan slams, its bypass ratio beside the cooling; an engine without a fan gains no key.
+#[test]
+fn a_cooled_turbofan_slams() {
+    let d = FlySettings::defaults();
     let fan = FlySettings { design: Settings { alpha: 6.0, ..d.design }, ..d };
-    assert!(text(&slam(&on(fan, GasModel::Perfect, Shares::ReSet, ThrottleMode::Fuel)), "reason").contains("turbofan"));
+    for mode in ThrottleMode::ALL {
+        let r = slam(&on(fan, GasModel::Perfect, Shares::ReSet, mode));
+        assert_eq!((num(&r, "ok"), num(&r, "stopped")), (1.0, 0.0), "{:.300}", r.dump_compact());
+        let n = col(&r, "s").len();
+        assert!(col(&r, "alpha").len() == n && col(&r, "cooling.air").len() == n && num(&r, "start.alpha") > num(&r, "end.alpha"));
+        let (a, end) = (col(&r, "thrust"), num(&r, "end.thrust"));
+        assert!((a[0] / num(&r, "start.thrust") - 1.0).abs() < 1e-6, "the run starts on Fly it's steady point: {} {}", a[0], num(&r, "start.thrust"));
+        assert!((a[n - 1] / end - 1.0).abs() < 0.02, "{} -> {end}", a[n - 1]);
+    }
+    assert!(slam(&on(d, GasModel::Perfect, Shares::ReSet, ThrottleMode::Fuel)).get("alpha").is_none());
 }
 
 /// Two cooled slams that PANICKED until 2026-12-27: a fuel-metered trial burning past the gas tables' 4000 K (it runs),

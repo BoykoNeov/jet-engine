@@ -307,18 +307,30 @@ pub fn try_one_shaft(d: &ChargedDesign, limit: &MetalLimit, kn: &RotorKnobs) -> 
     Ok(Rotor { omega, p_ref: s2.mdot * work(&d.gas, s2, s3), sizing, compressor: comp, turbine: turb, turbine_speed: u, floor_binds })
 }
 
-/// The two rotors `(LP, HP)` of a two-shaft design with no bypass air (a fan's own blades are not weighed: rung 114's).
+/// The two rotors `(LP, HP)` of a two-shaft design. RUNG 114: with bypass air the LP shaft's compressor is the fan, weighed on
+/// ALL the air it passes: rung 85 sizes it on the work an average kilogram takes (root and tip share a blade speed), every
+/// row lets the whole flow through, and the LP turbine turns at the fan's speed. No splitter, gearbox or hub-to-tip ratio of
+/// a real fan's own (rung 85's knob sizes this one as it does a compressor).
 pub fn try_two_shaft(d: &TwoShaftDesign, limit: &MetalLimit, kn: &RotorKnobs) -> Result<(Rotor, Rotor), Abort> {
     kn.check()?;
-    if d.result.alpha > 0.0 { return no("a turbofan's fan is not weighed yet: set the bypass ratio to 0.") }
     let (s2, s25, s3) = (d.station("2"), &d.s25, d.station("3"));
     let b = blades(&d.rows);
-    let one = |a: &FlowState, z: &FlowState, st: &[StageGas], b: &[&RowReading], t: &crate::charged_two_shaft::ShaftTurbine| {
-        let (sizing, omega, comp) = compressor(&d.gas, a, z, s2.mdot, kn)?;
+    let one = |a: &FlowState, z: &FlowState, air: f64, st: &[StageGas], b: &[&RowReading], t: &crate::charged_two_shaft::ShaftTurbine| {
+        let (sizing, omega, comp) = compressor(&d.gas, a, z, air, kn)?;
         let (turb, u, floor_binds) = turbine(&d.gas, st, b, limit, omega, t.blade_speed, t.dh_stage, kn)?;
-        Ok::<_, Abort>(Rotor { omega, p_ref: s2.mdot * work(&d.gas, a, z), sizing, compressor: comp, turbine: turb, turbine_speed: u, floor_binds })
+        Ok::<_, Abort>(Rotor { omega, p_ref: air * work(&d.gas, a, z), sizing, compressor: comp, turbine: turb, turbine_speed: u, floor_binds })
     };
-    Ok((one(s2, s25, &d.stages[1..], &b[1..], &d.lp)?, one(s25, s3, &d.stages[..1], &b[..1], &d.hp)?))
+    let hp = one(s25, s3, s2.mdot, &d.stages[..1], &b[..1], &d.hp)?;
+    let (out, air) = match &d.result.fan {
+        // What an average kilogram leaves the fan with.
+        Some(fan) => {
+            let a = d.result.alpha;
+            let h = (d.gas.h_c(s25.tt) + a * d.gas.h_c(fan.s13.tt)) / (1.0 + a);
+            (FlowState { tt: d.gas.try_t_from_h_c(h)?, ..*s25 }, (1.0 + a) * s2.mdot)
+        }
+        None => (*s25, s2.mdot),
+    };
+    Ok((one(s2, &out, air, &d.stages[1..], &b[1..], &d.lp)?, hp))
 }
 
 /// The two rotors `(LP, HP)` of the *Controls* rig (rungs 85 / 93), its turbine given `stages` stages in all: ONE on the HP

@@ -157,8 +157,8 @@ impl TwoCooledPoint {
 pub struct FlownTwoCooling {
     /// Rung 111's engine on the COOLED design's throats (D38).
     pub ft: FlownTurbofan,
-    /// The slam's plant: rungs 40 and 43 on the same hardware. `None` with a bypass stream (that slam is rung 114's).
-    pub plant: Option<FuelTransientCore>,
+    /// The slam's plant: rungs 40 and 43 on the same hardware, with a bypass stream rung 114's fan on its LP shaft.
+    pub plant: FuelTransientCore,
     /// The design on the gas it is flown on.
     pub design: TwoShaftDesign,
     pub charge: Charge,
@@ -226,15 +226,15 @@ impl FlownTwoCooling {
         core.base.fast_joint.set(true);                 // as the page's uncooled engine
         resize(core, &design, flight.p0, law);
         // Rungs 40 and 43 on the same throats, switched as the page's uncooled plant (`sandbox_two_slam::plant`).
-        let plant = (fan.alpha == 0.0).then(|| {
-            let mut p = FuelTransientCore::new(design.components.engine(gas, flight.p0), flight, mdot, fan_map, hp_map, RHO);
+        let plant = {
+            let mut p = crate::fan_transient::plant(design.components.engine(gas, flight.p0), flight, mdot, fan_map, hp_map, RHO);
             let m = &mut p.inner.inner;
             m.base.below_choke.set(true);
             m.base.standing.set(true);
             m.base.idle_rule.set(IdleRule::Refuse);
             resize(m, &design, flight.p0, law);
             p
-        });
+        };
         let (p25, p3) = (design.s25.pt, design.station("3").pt);
         let tap = match (&taps, &design.compressor) {
             (Some(t), Some(c)) => t.at.iter().map(|k| k.map(|k| (c.pt[k] - p25) / (p3 - p25))).collect(),
@@ -818,7 +818,7 @@ fn entering(t: &Turned, r: usize) -> FlowState {
 }
 
 // =====================================================================================================================
-// THE THROTTLE SLAM (anchor § 15): both shafts free, bypass 0
+// THE THROTTLE SLAM (anchor § 15): both shafts free; a bypass stream rung 114's
 // =====================================================================================================================
 
 /// One quasi-steady instant, both shafts free. Pairs are `[HP, LP]`.
@@ -830,8 +830,10 @@ pub struct TwoCooledInstant {
     pub mdot: f64, pub f: f64, pub fuel: f64,
     /// The HP compressor's exit temperature, K.
     pub tt3: f64,
-    /// Per kg of face air.
+    /// Per kg of core face air, both jets.
     pub sp_thrust: f64,
+    /// Bypass air per kg of core air (rung 114; 0 with no fan).
+    pub alpha: f64,
     /// `dν/ds`.
     pub rate: [f64; 2],
     pub pi: [f64; 2],
@@ -852,7 +854,6 @@ impl TwoCooledInstant {
 
 pub struct TwoSlam { pub points: Vec<(f64, TwoCooledInstant)>, pub stop: Option<SlamStop<[f64; 2]>> }
 
-pub const NO_FAN_SLAM: &str = "rung-112: the throttle slam on a turbofan is not modelled yet.";
 pub const NO_EQUILIBRIUM_SLAM: &str = "rung-112: the throttle slam does not run on the equilibrium gas.";
 
 /// Where a neighbour's turbine search ended: both works, the residuals' slopes, the LP turbine's inlet temperature. Only a
@@ -878,7 +879,7 @@ impl FlownTwoCooling {
     /// the burner sends, and the shares wrapped around both. No shaft is balanced here: what is left over drives it.
     fn instant(&self, fl: &FlightCondition, nu: [f64; 2], thr: Throttle, open: &[bool], guess: &[f64], from: &mut Option<Warm>)
         -> Result<TwoCooledInstant, Abort> {
-        let plant = self.plant.as_ref().ok_or_else(|| Abort(NO_FAN_SLAM.to_string()))?;
+        let plant = &self.plant;
         let (tr, core) = (&plant.inner, &plant.inner.inner);
         let b = &core.base;
         if b.gas().is_equilibrium() { return Err(Abort(NO_EQUILIBRIUM_SLAM.to_string())) }
@@ -947,6 +948,7 @@ impl FlownTwoCooling {
                 let c = &i.close;
                 return Ok(TwoCooledInstant {
                     nu, tt4: i.tt4, mdot: c.mdot_air, f: c.f, fuel: c.f * c.mdot_air, tt3: c.tt3, sp_thrust: i.sp_thrust,
+                    alpha: c.fan.map_or(0.0, |x| x.alpha),
                     rate: [i.phi_hp_dot, i.phi_lp_dot / plant.rho()], pi: [c.pi_hpc, c.pi_lpc], n: [c.n_hp, c.n_lp],
                     phi: [c.phi_hp, c.phi_lp], choked: i.branch == Branch::Choked, rows, open, margin, passes,
                 });
@@ -962,9 +964,15 @@ impl FlownTwoCooling {
             let early: f64 = eps.iter().zip(&cool).filter(|(_, k)| k.0 != c.tt3).map(|(e, k)| e * (h3 - gas.h_c(k.0))).sum();
             let p_h = w_h - (h3 - gas.h_c(c.tt25) - early);
             let p_l = w_l - (gas.h_c(c.tt25) - gas.h_c(tt2));
+            let sp_thrust = (1.0 + far) * (e.v9 + gas.r_t_at(s5.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9) - v0;
+            // RUNG 114: the bypass stream's work and its jet. None of the cooling air passes through it.
+            let (p_l, sp_thrust) = match (&c.fan, &b.fan) {
+                (Some(x), Some(fh)) => (p_l - x.bypass_work(gas), sp_thrust + x.try_thrust(fh, fl.p0, v0, gas)?),
+                _ => (p_l, sp_thrust),
+            };
             return Ok(TwoCooledInstant {
                 nu, tt4, mdot, f: c.f, fuel: far * mdot, tt3: c.tt3,
-                sp_thrust: (1.0 + far) * (e.v9 + gas.r_t_at(s5.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9) - v0,
+                sp_thrust, alpha: c.fan.map_or(0.0, |x| x.alpha),
                 rate: [mdot * p_h / (tr.p_ref_hp * nu[0]), mdot * p_l / (tr.p_ref_lp * nu[1]) / plant.rho()],
                 pi: [c.pi_hpc, c.pi_lpc], n: [c.n_hp, c.n_lp], phi: [c.phi_hp, c.phi_lp], choked: e.p9 > fl.p0 + 1e-6,
                 rows, open, margin, passes,

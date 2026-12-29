@@ -130,9 +130,6 @@ fn the_life_curve_gives_back_its_own_test_and_refuses_beyond_its_data() {
 
 #[test]
 fn refusals_are_in_words() {
-    let s = opening(1.6, 3.0);
-    let e = try_two_shaft(&two(&Settings { alpha: 1.0, ..s }), &page_limit(), &RotorKnobs::default()).unwrap_err();
-    assert!(e.0.contains("fan is not weighed"), "{}", e.0);
     let d = one(&opening(1.0, 1.0), &opening(1.0, 1.0).charge().ok().unwrap());
     for kn in [RotorKnobs { exit_mach: 1.2, ..Default::default() }, RotorKnobs { hub_tip: 1.0, ..Default::default() },
                RotorKnobs { safety: f64::NAN, ..Default::default() }] {

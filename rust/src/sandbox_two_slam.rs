@@ -12,7 +12,7 @@
 //! the one-shaft keys that do not name a shaft (`s`, `Tt4`, `fuel`, `thrust`, `choked`, …) and carries each shaft's own
 //! under `two` — never the one-shaft `nu` / `pi_c` / `phi` for one of them.
 //!
-//! On a turbofan the slam waits for rung 114 (refused in words by `sandbox_transient::slam_precheck`).
+//! A turbofan slams too (rung 114, `fan_transient`): the fan on the LP shaft, its reply carrying the bypass ratio beside the rest.
 
 use crate::afterburner::{lp_exit, try_score_total_or_static, AbAt, AbMode, TwoShaftFit};
 use crate::components::NozzleExit;
@@ -58,9 +58,9 @@ pub fn plant_with(s: &FlySettings, fit: Option<TwoShaftFit>) -> Result<FuelTrans
     let c = split_rung109(&tf, &fl_d, d.mdot).map_err(|e| words(e, "The design does not split onto two shafts: "))?;
     let engine = c.engine(&tf.engine.gas, fl_d.p0);
     let engine = match fit { Some(f) => engine.with_afterburner(f), None => engine };
-    let core = FuelTransientCore::new(engine, fl_d, d.mdot,
-                                      s.fan_map.map().with_phi_surge(s.phi_surge_fan),
-                                      s.map.map().with_phi_surge(s.phi_surge), RHO);
+    let core = crate::fan_transient::plant(engine, fl_d, d.mdot,
+                                           s.fan_map.map().with_phi_surge(s.phi_surge_fan),
+                                           s.map.map().with_phi_surge(s.phi_surge), RHO);
     let b = &core.inner.inner.base;
     b.below_choke.set(true);
     b.standing.set(true);
@@ -86,7 +86,9 @@ pub struct TwoAt {
     pub m_lp: f64,
     pub m_hp: f64,
     pub thrust: f64,
+    /// The CORE's air, kg/s, and the bypass air per kilogram of it (0 with no fan).
     pub mdot_air: f64,
+    pub alpha: f64,
     pub fuel: f64,
     pub far: f64,
     pub choked: bool,
@@ -97,15 +99,18 @@ impl TwoAt {
         let c = &i.close;
         TwoAt { tt4: i.tt4, nu_lp: i.nu_lp, nu_hp: i.nu_hp, pi_lpc: c.pi_lpc, pi_hpc: c.pi_hpc, phi_lp: c.phi_lp,
                 phi_hp: c.phi_hp, m_lp: c.n_lp * c.phi_lp, m_hp: c.n_hp * c.phi_hp, thrust: i.sp_thrust * c.mdot_air,
-                mdot_air: c.mdot_air, fuel: c.f * c.mdot_air, far: c.f, choked: i.branch == Branch::Choked }
+                mdot_air: c.mdot_air, alpha: c.fan.map_or(0.0, |x| x.alpha), fuel: c.f * c.mdot_air, far: c.f, choked: i.branch == Branch::Choked }
     }
 
     fn to_json(self) -> Json {
-        jobj! { "Tt4" => self.tt4, "thrust" => self.thrust, "fuel" => self.fuel, "far" => self.far,
+        let mut j = jobj! { "Tt4" => self.tt4, "thrust" => self.thrust, "fuel" => self.fuel, "far" => self.far,
                 "mdot_air" => self.mdot_air, "choked" => Json::Int(self.choked as i64),
                 "two" => jobj! { "nu_lp" => self.nu_lp, "nu_hp" => self.nu_hp, "pi_lpc" => self.pi_lpc,
                                  "pi_hpc" => self.pi_hpc, "phi_lp" => self.phi_lp, "phi_hp" => self.phi_hp,
-                                 "m_lp" => self.m_lp, "m_hp" => self.m_hp } }
+                                 "m_lp" => self.m_lp, "m_hp" => self.m_hp } };
+        // A key only a turbofan's reply has.
+        if let (Json::Obj(kv), true) = (&mut j, self.alpha > 0.0) { kv.push(("alpha".into(), Json::Float(self.alpha))) }
+        j
     }
 }
 
@@ -414,7 +419,7 @@ pub fn slam_json(o: &TwoSlamOutcome) -> Json {
     let p = &o.points;
     let col = |f: &dyn Fn(&TwoAt) -> f64| Json::List(p.iter().map(|(_, x)| Json::Float(f(x))).collect());
     let fly = &o.settings.fly;
-    jobj! {
+    let mut j = jobj! {
         "ok" => Json::Int(1),
         "slam" => o.settings.to_json(),
         "start" => o.start.to_json(), "end" => o.end.to_json(),
@@ -437,7 +442,9 @@ pub fn slam_json(o: &TwoSlamOutcome) -> Json {
             "phi_lp" => col(&|x| x.phi_lp), "phi_hp" => col(&|x| x.phi_hp),
             "m_lp" => col(&|x| x.m_lp), "m_hp" => col(&|x| x.m_hp),
         },
-    }
+    };
+    if let (Json::Obj(kv), true) = (&mut j, fly.design.alpha > 0.0) { kv.push(("alpha".into(), col(&|x| x.alpha))) }
+    j
 }
 
 // =============================================================================================

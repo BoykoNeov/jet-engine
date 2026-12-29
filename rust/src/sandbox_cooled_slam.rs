@@ -98,7 +98,7 @@ fn one_shaft(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
 fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
     let mut e = two_solver(&s.fly)?;
     let rho = two::slam_rho(s)?;
-    e.plant.as_mut().expect("no bypass stream").inner.rho = rho;
+    e.plant.inner.rho = rho;
     let fl = s.fly.flight();
     let end_at = |which: &str, tt4: f64| e.try_point(&fl, tt4).map_err(|x| end_words(which, tt4, two_words(x)));
     let (a, b) = (end_at("starting", s.from)?, end_at("final", s.to)?);
@@ -106,14 +106,14 @@ fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
         let (x, far) = (&p.point, p.point.station("4").far);
         two::TwoAt { tt4: x.tt4, nu_lp: x.n_fan_map, nu_hp: x.n_hp_map, pi_lpc: x.pi_f, pi_hpc: x.pi_hpc, phi_lp: x.phi_fan,
                      phi_hp: x.phi_hp, m_lp: x.n_fan_corr * x.phi_fan, m_hp: x.n_hp_corr * x.phi_hp, thrust: x.thrust,
-                     mdot_air: x.mdot_core, fuel: (1.0 - p.total_share()) * far * x.mdot_core, far,
+                     mdot_air: x.mdot_core, alpha: x.alpha, fuel: (1.0 - p.total_share()) * far * x.mdot_core, far,
                      choked: x.core_exit.p9 > fl.p0 + 1e-6 }
     };
     let (start, end) = (steady(&a), steady(&b));
     two::fuel_reach(s.mode, start, end)?;
     // Rung 43's lean wall follows the run's leaner end, as on the uncooled slam (plan § 40): on the burner's mixture.
     let wall = 0.5 * start.far.min(end.far);
-    let base = &e.plant.as_ref().expect("no bypass stream").inner.inner.base;
+    let base = &e.plant.inner.inner.base;
     if s.mode == ThrottleMode::Fuel && wall < FuelTransientCore::F_FLOOR {
         base.lean_wall.set(Some(wall));
     }
@@ -121,7 +121,7 @@ fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
     let run = e.slam(&fl, &schedule, &a, s.s_end(), DS);
     let at = |i: &TwoCooledInstant| two::TwoAt {
         tt4: i.tt4, nu_lp: i.nu[1], nu_hp: i.nu[0], pi_lpc: i.pi[1], pi_hpc: i.pi[0], phi_lp: i.phi[1], phi_hp: i.phi[0],
-        m_lp: i.n[1] * i.phi[1], m_hp: i.n[0] * i.phi[0], thrust: i.sp_thrust * i.mdot, mdot_air: i.mdot, fuel: i.fuel, far: i.f,
+        m_lp: i.n[1] * i.phi[1], m_hp: i.n[0] * i.phi[0], thrust: i.sp_thrust * i.mdot, mdot_air: i.mdot, alpha: i.alpha, fuel: i.fuel, far: i.f,
         choked: i.choked,
     };
     let stop = run.stop.map(|SlamStop { s: when, nu, why }| {
