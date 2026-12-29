@@ -1,4 +1,4 @@
-# Plain-language notes, rungs 25–114
+# Plain-language notes, rungs 25–115
 
 `NOTES.md` at the repository root tells rungs 1–22 in everyday words. This folder carries the story on, one
 file per family of rungs (the families of `CLAUDE.md`'s rung table). Each rung gets: what it found, in one
@@ -32,6 +32,7 @@ note is a bug.
 | 112 cooling air charged | [112-cooling-air-charged.md](112-cooling-air-charged.md) | written 2026-12-28 |
 | 113 real seconds | [113-real-seconds.md](113-real-seconds.md) | written 2026-12-28 |
 | 114 the turbofan slammed | [114-turbofan-slam.md](114-turbofan-slam.md) | written 2026-12-29 |
+| 115 the mixed exhaust | [115-mixed-exhaust.md](115-mixed-exhaust.md) | written 2026-12-29 |
 
 Every family from 25 to 108 is written (roadmap A4, done 2026-11-14). A later rung that corrects one of these notes
 should add a "Later" line to it.

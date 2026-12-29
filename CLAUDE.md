@@ -24,12 +24,12 @@ the web page running the Rust model live is `docs/sandbox/` (slices 1–5 built;
 ## The rungs
 
 The model is built in cumulative **rungs** — each adds one physical effect and is anchored to a
-published case. All rungs are live; the current scope is **rung 114**.
+published case. All rungs are live; the current scope is **rung 115**.
 
 **Families** (contiguous): 1–6 cycle · 7–24 NOx & mixing · 25–30 nozzle/turbine marches ·
 31–33 off-design steady · 34–37 1-spool transient · 38–45 two-spool · 46–52 fuel limiters ·
 53–56 + 61 airflow levers (steady) · 57–60, 62–63 schedules · 64–68 valve/lag/cascades ·
-69–84 reference splits & rank · 85 blade-speed walls · 86–89 three levers, valve reference, slow & asymmetric valve · 90–94 customer bleed, turbine cooling, shaft offtake, metal limit, burner hold · 95–96 governor in the slam, inferred thrust (knobs) · 97 unchoked nozzle, two shafts · 98–101 corrected tables, speed axis, below choke, airflow off the line · 102 afterburner · 103 steady matchers below choke · 104 LP-turbine flow law · 105 HP-turbine vane law (a knob, off) · 106 governor beside the slow limiter · 107 governor beside the realistic release · 108 two-speed temperature limiter · 109 turbofan (design point) · 110 turbofan flown · 111 turbofan on charts · 112 cooling air charged · 113 real seconds · 114 turbofan slammed. **Read-only diagnostics: 7–30, 36, 41, 44, 45**; all else
+69–84 reference splits & rank · 85 blade-speed walls · 86–89 three levers, valve reference, slow & asymmetric valve · 90–94 customer bleed, turbine cooling, shaft offtake, metal limit, burner hold · 95–96 governor in the slam, inferred thrust (knobs) · 97 unchoked nozzle, two shafts · 98–101 corrected tables, speed axis, below choke, airflow off the line · 102 afterburner · 103 steady matchers below choke · 104 LP-turbine flow law · 105 HP-turbine vane law (a knob, off) · 106 governor beside the slow limiter · 107 governor beside the realistic release · 108 two-speed temperature limiter · 109 turbofan (design point) · 110 turbofan flown · 111 turbofan on charts · 112 cooling air charged · 113 real seconds · 114 turbofan slammed · 115 mixed exhaust. **Read-only diagnostics: 7–30, 36, 41, 44, 45**; all else
 STRUCTURAL / DYNAMIC — an operating point, via § Layout's ladders.
 
 | Rung | Adds (one-line hook) | Spec |
@@ -149,6 +149,7 @@ STRUCTURAL / DYNAMIC — an operating point, via § Layout's ladders.
 | 112 | **THE COOLING AIR CHARGED** — every sandbox engine pays for the air its metal needs, as KNOBS; the page opens charged. **HEADLINE: an engine cut for its cooling air is not one that has it added** — the stall bill goes and part throttle gains; lit, the fuel saving turns to a cost. **BOUNDS 91, 93.** | `docs/rung112-spec.md` |
 | 113 | **REAL SECONDS** — the rotors get a weight (blades, discs), so `τ` reads in seconds, as KNOBS. **HEADLINE: one rotor's weight sets the UNIT, only the ratio of two moves the answer** — a heavy LP shaft makes the HP quicker; real engines are slower. **DISCHARGES 34; CONFIRMS 44, 45.** | `docs/rung113-spec.md` |
 | 114 | **THE TURBOFAN SLAMMED** — rung 111's engine in rungs 40/43's march, cooled or not, its fan weighed, as KNOBS. **HEADLINE: a fan is slammed by its slow shaft** — the push comes late, while the fan's own stall danger shrinks and in cruise turns round. **BOUNDS 44; CONFIRMS 45.** | `docs/rung114-spec.md` |
+| 115 | **THE MIXED EXHAUST** — the fan's air joins the core's gas before one nozzle, cooled or not, an afterburner behind, as KNOBS. **HEADLINE: a mixer wants its two streams level, so a weaker fan** — it saves fuel flying, can cost it standing. Design point only. **EXTENDS 109; LIFTS its afterburner refusal.** | `docs/rung115-spec.md` |
 
 ## Working contract (from SPEC.md — these override convenience)
 - **Derive before you code.** For each station, write the governing equation and
@@ -164,7 +165,7 @@ STRUCTURAL / DYNAMIC — an operating point, via § Layout's ladders.
 - **Every new rung reduces to its predecessor**, exactly and by test (`X=None` ⇒
   the prior code path). This is the project's spine — see any `docs/rungN-spec.md`.
 
-**Current scope (rung 114).** The **cycle solve** is a thermally-perfect, reacting,
+**Current scope (rung 115).** The **cycle solve** is a thermally-perfect, reacting,
 dissociation-equilibrium gas (`Gas.reacting_equilibrium()`) through ideal + real components
 (rungs 2/2b's knobs, mutually exclusive; specified exit pressure). The burner root-finds `f` over the scale-B
 absolute balance, then freezes the station-4 mixture through turbine + nozzle; Fork A/B and
@@ -200,7 +201,7 @@ Never re-open one, and never re-enumerate them here.
 - **A per-pocket clamp that fires AT THE BURNER** (`max_a>1` at station 4) — a slow-enough freeze on a cooling pocket (20/21).
 - **Detailed Fenimore** (`CH+N₂→HCN`) and **super-eq-O radical decay** — need new species / a relaxing pocket.
 - **Reacting-gas fuel control** (35/43 defer — the forward burner asserts against an equilibrium gas).
-- **Rungs 69–114's seams — in each rung's spec, not here.** `n`=4 needs a 4th non-fuel lever or a non-`min` composition; every route TRIED (72–76, 80) is CLOSED.
+- **Rungs 69–115's seams — in each rung's spec, not here.** `n`=4 needs a 4th non-fuel lever or a non-`min` composition; every route TRIED (72–76, 80) is CLOSED.
 - **Rung 37's internal clocks on two shafts** + the combined 3-state.
 - A **real hardware/CFD map + surge line** (32's concession, doubled on two spools).
 - **Feeding a shifted/marched state into the production cycle** — a re-foundation, not a rung.
@@ -223,7 +224,7 @@ The code is the Rust crate `rust/`. The deleted Python lives at tag **`python-fi
   `two_spool_transient.rs` (40, 44) → `bleed.rs` (42) → `fuel_transient.rs` (43, 45, and the
   fuel-side limiters 46–52) → `stator.rs` (53–54) → `stage.rs` (55–56) → `stator_transient.rs`
   (57–60) → `stator_bleed.rs` (61) → `bleed_transient.rs` (62–63) → `limited_bleed.rs` (64) →
-  `lagged_bleed.rs` (65) → **exactly ONE module per rung, 66→110** (`two_lag.rs` … `flown_turbofan.rs`); 112–114 are several, listed in their specs.
+  `lagged_bleed.rs` (65) → **exactly ONE module per rung, 66→110** (`two_lag.rs` … `flown_turbofan.rs`); 112–115 are several, listed in their specs.
   A rung = a core + a `const` fn-pointer table, reducing to its predecessor; **each module's
   header names its rung, its spec what it adds**, so this entry never grows.
 - `rust/src/main.rs` + `panels/` + `pyfmt.rs` — the CLI: the design-point tables and **one panel per

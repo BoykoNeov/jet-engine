@@ -123,3 +123,11 @@ Complete mixing; no swirl, no wall friction but `π_mf`; the mixer's length and 
 has heated it; design point only.
 
 ## 5. Build record
+
+**2026-12-29. Built in the four parts; the scores and the readings are in `docs/rung115-spec.md`.** What departed from this file:
+* **Gate 4 missed as written** on the equilibrium gas (6.7e−5): the mixer re-balances the chemistry and the turbojet does not (0.13 K). The gate now compares with a
+  turbojet re-balanced the same way. What is left, −3.1e−6 at Mach 0.4 and −2.5e−7 at 0.1, is the pressure a moving gas loses as it is heated.
+* **Predictions missed:** P1 6 of 135, P2 3 of 135, P3 3 of 30 (6.83 %, above the band), P4 2 of 12. None was re-read; the causes are in the spec.
+* **P6 is weakly tested:** only 2 of 8 cells per gas run at all four bypass ratios.
+* **The ideal twin** of a mixed design can be refused with the same fan, as the window moves up without losses. *Engine* then says why, with the button off.
+* **Found on the way:** *Engine* claimed a smaller hub "always" makes a fan narrower. At bypass 1, fan ratio 2.8, cooled, it is 0.22 % wider. Reworded; rung 85's sizing is unchanged.

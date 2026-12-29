@@ -121,7 +121,7 @@ Frozen at the first run (`assert_eq!`); a moved count is a finding, never a re-f
 * **No maps:** efficiencies held at design; shaft speeds by D8's similarity; no stall margin (rung 111).
 * **D1's split is a convention;** the book's (fan efficiency on the core air) lives only in gate 5.
 * **Steady only;** the slam, the governor and the limiters on this engine come with rung 111.
-* **Separate exhausts only;** no mixer, no afterburner with a fan (rung 109's refusal, kept).
+* **Separate exhausts only;** no mixer, no afterburner with a fan (rung 109's refusal, kept; rung 115 mixes them at the design point only).
 * **OPEN — the edge of running gives a solver message.** On 169 of `probe_dry`'s 420 throttle lines, the point within
   0.1 K of the last that runs is refused with "the turbofan's operating point did not settle" instead of the physical
   reason (below idle / the nozzle cannot pass the flow) a step further down gives. No wrong number comes out; the words

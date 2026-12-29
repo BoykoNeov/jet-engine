@@ -111,5 +111,5 @@ more fuel per thrust.
   of its own) is the next rung's.
 * **One lumped turbine.** At the design point a split into HP and LP turbines changes how the work is shared, not the
   thrust or fuel; it arrives with the off-design engine.
-* **Separate exhausts only.** No mixer; the afterburner with a fan is refused.
+* **Separate exhausts only** (mixed: BUILT BY RUNG 115, 2026-12-29, and with it the afterburner; two nozzles still refuse one).
 * **No fan-root loss on the core air** beyond what the compressor's own efficiency carries (the book's convention).

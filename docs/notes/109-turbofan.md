@@ -36,3 +36,5 @@ join the table and the T–s diagram.
 
 **Later.** Rung 112 charges the fan's engine for its turbine's cooling air too. At a cool burner a high-bypass turbofan then
 burns more fuel per thrust, not less.
+
+**Later:** rung 115 mixes the two streams before one nozzle. The best fan is then weaker, and an afterburner can burn behind it.

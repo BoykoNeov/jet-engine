@@ -496,6 +496,15 @@ rule, no shaft notices. The *Afterburner* chart shows its exit temperature, a ro
 afterburner causes says so. "Holds thrust" is refused while it is lit: lit, more main fuel lowers thrust at that moment
 (`docs/rung102-spec.md`, plan § 34).
 
+## Rung 115 — the mixed exhaust (2026-12-29)
+
+**Knobs**, on **Design** under *Fan (turbofan)*, once the bypass ratio is above 0: *Mix the bypass air into the core's jet* (`mixed`), the core's Mach number at the mixer (`mix_mach`),
+the bypass duct's and the mixer friction's pressure ratios (`pi_bd`, `pi_mf`), and a button that sets the fan so the two streams match (op `mixer_fan`; it also answers for a fan that does
+not run). The reply has a `mixer` object in place of `fan`; stations 16 and 6A. The first tile compares each exhaust at its own best fan. With the cooling air charged, the best fans and the
+chart arrive after the run (`cooled_fan_point`, as for two nozzles). The afterburner runs behind the mixer. **Engine** draws the lip at the model's area ratio (`drawn().mix`).
+Refused in words, with the fan ratios that do run: a fan too weak or too strong to meet the core's gas; *Fly it* for any mixed design.
+**Code:** `src/sandbox_mixed.rs`. **Cost (native):** 18 ms a run, up to 190 ms on the equilibrium gas.
+
 ## Rung 109 — the turbofan (shipped 2026-11-19)
 
 On the **Design** view, under *Fan (turbofan)*: the **bypass ratio** (0 to 15; 0 is the turbojet, number for number),

@@ -448,7 +448,8 @@ the core.
   2026-12-07** (`docs/rung111-spec.md`; the fan and HP-compressor charts with a stall line each, *Fly it* switched to
   this engine for every design (two shafts at bypass 0, with the slam and the afterburner), the edge of running named).
   **The throttle slam: DONE — rung 114, 2026-12-29** (`docs/rung114-spec.md`; cooled or not, the fan weighed, on *Fly it*).
-  Open: a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
+  **The mixed exhaust, and with it an afterburning turbofan: DONE at the design point — rung 115, 2026-12-29** (`docs/rung115-spec.md`; cooled or
+  not, on *Design* and *Engine*). Open: flying the mixed engine off design, and slamming it. The fan is on the Engine view (task A11, done 2026-12-03); each
   later step draws its own change there too.
 
 ### B2. Real seconds

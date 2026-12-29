@@ -1517,6 +1517,9 @@ try {
       ['one exit', JSON.stringify(dr.mix.exitBy) === JSON.stringify(dr.mix.exitCore)], ['Tt13', rel(dr.fan.T13, T('13'))],
       ['fan rows', dr.fan.rows === c.fan.stages], ['v9', rel(dr.speeds.v9, c.speeds.v9)], ['throat', rel(dr.throatT, c.throat.t)],
       ...(i ? [['Tt7', rel(dr.ab.T7, T('7'))], ['nozzle size', rel(dr.ab.scale, c.ab_throat_scale)]] : []),
+      // Without losses the same fan is too weak for the mixer: the twin's button is off, and the page says why.
+      ...(i ? [] : [['twin refused in words', await ev(`document.getElementById('eng-ideal').disabled && !document.getElementById('eng-ideal-why').hidden
+        && /drive it back up the duct/.test(document.getElementById('eng-ideal-why').textContent)`)]]),
       ['words', await ev(`(t => /cowl's lip/.test(t) && !/Fan jet speed/.test(t))(document.getElementById('eng-computed').textContent)`)]
     ].filter(([, ok]) => !ok).map(([k]) => k);
     check(`the_engine_draws_mixed_check_design_${i}_as_the_model_computes_it`, !e && off.length === 0, `${e || ''} off: ${JSON.stringify(off)} drawn ${JSON.stringify(dr)}`);

@@ -1426,6 +1426,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <div class="eng-probe" id="eng-probe" hidden></div>
       </div>
       <p class="note" id="eng-note"></p>
+      <p class="note" id="eng-ideal-why" hidden></p>
       <div class="eng-readouts" id="eng-readouts"></div>
       <div class="eng-cbar"><span>Parcel colour = temperature</span>
         <div><div class="eng-grad" id="eng-cbar"></div><div class="eng-ticks"><span>250 K</span><span>600 K</span><span>1000 K</span><span>1500 K</span><span>2200 K and up</span></div></div></div>
@@ -5583,7 +5584,7 @@ const ENG = (() => {
 // model -- the Burner view's own failure on a design whose gas runs where the equilibrium gas does not -- leaves the
 // engine drawn without a flame, the reason said).
 let engRotors = null;      // rung 113: the design's rotors, weighed (never its ideal twin's)
-let engCut = { real: null, ideal: null }, engFlame = { real: null, ideal: null }, engCase = "real", engKey = null, engGen = 0;
+let engCut = { real: null, ideal: null }, engFlame = { real: null, ideal: null }, engIdealWhy = "", engCase = "real", engKey = null, engGen = 0;
 function enterEngine() {
   if (mode === "engine") return;
   if (mode === "cooling") stopCool();
@@ -5624,6 +5625,7 @@ async function runEngine() {
   if (my !== engGen) return;
   const flame = x => x.trap ? { t: null, why: x.trap.plain } : x.reply.ok ? { t: x.reply.t, why: null } : { t: null, why: x.reply.reason };
   engCut = { real: t.reply, ideal: !ti.trap && ti.reply.ok ? ti.reply : null };
+  engIdealWhy = ti.trap ? ti.trap.plain : ti.reply.ok ? "" : ti.reply.reason;
   engFlame = { real: flame(f), ideal: flame(fi) };
   engRotors = w.trap ? { ok: 0, reason: "The rotors cannot be weighed. " + w.trap.plain } : w.reply;
   $("bad").classList.remove("show"); $("eng-card").classList.remove("stale"); $("eng-card").hidden = false;
@@ -5657,6 +5659,8 @@ function showEngine() {
   $("eng-real").setAttribute("aria-pressed", String(engCase === "real"));
   $("eng-ideal").setAttribute("aria-pressed", String(engCase === "ideal"));
   $("eng-ideal").disabled = !engCut.ideal;
+  $("eng-ideal-why").hidden = !!engCut.ideal || !engIdealWhy;      // a greyed button says why
+  $("eng-ideal-why").textContent = engCut.ideal ? "" : `"Every loss at ideal" cannot be drawn for this design. ${engIdealWhy}`;
   const c = engCut[engCase], f = engFlame[engCase];
   if (!c) return;
   ENG.set(c, f.t); showRotors();
