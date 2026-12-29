@@ -66,6 +66,7 @@ pub const FAN_HUB_TYPICAL: f64 = 0.35;
 pub fn ideal(s: &Settings) -> Settings {
     let mut i = Settings { pi_d_max: 1.0, eta_c: 1.0, e_c: 1.0, eta_t: 1.0, e_t: 1.0, eta_b: 1.0, pi_b: 1.0, eta_m: 1.0, pi_n: 1.0, cooling: false, ..*s };
     if s.alpha > 0.0 { i.eta_f = 1.0; i.e_f = 1.0; i.pi_fn = 1.0; }
+    if s.mixer().is_some() { i.pi_bd = 1.0; i.pi_mf = 1.0; }
     if s.afterburner { i.eta_ab = 1.0; i.pi_fh = 1.0; }
     i
 }
@@ -108,8 +109,8 @@ pub struct FanDrawn {
     pub vx: f64,
     pub r_tip: f64,
     pub rpm: f64,
-    /// The fan nozzle's throat (cold air).
-    pub throat: Throat,
+    /// The fan nozzle's throat (cold air). `None`: the bypass air is mixed into the core's (rung 115).
+    pub throat: Option<Throat>,
     /// The same fan sized at [`FAN_HUB_TYPICAL`]: its tip radius and shaft speed (`None`: that sizing fails).
     pub typical_hub: Option<(f64, f64)>,
 }
@@ -180,6 +181,7 @@ pub fn flame(s: &Settings) -> Result<f64, String> {
 /// the lit jet's throat, and with a fan, the fan core's.
 pub fn throat(run: &Outcome, gas: &Gas) -> Result<Throat, DoesNotRun> {
     let st9 = run.result.station("9");
+    let gas = run.mixed.as_ref().map_or(gas, |m| &m.run.gas);
     let (tstar, pstar, _) = try_sonic_throat(gas, st9.tt, st9.pt, st9.far)
         .map_err(|e| DoesNotRun(format!("The nozzle's sonic throat could not be found: {}", e.0)))?;
     Ok(if pstar >= run.result.p9 { Throat { choked: true, t: tstar } } else { Throat { choked: false, t: run.result.t9 } })
@@ -188,29 +190,34 @@ pub fn throat(run: &Outcome, gas: &Gas) -> Result<Throat, DoesNotRun> {
 /// The fan's duty, read off the run: face `Tt2`, work `h(Tt13) − h(Tt2)` on the run's gas, `γ, cp` at the face, the same
 /// map slope as the compressor's.
 pub fn fan_duty(s: &Settings, run: &Outcome) -> Option<SpoolDuty> {
-    let fs = run.fan.as_ref()?.result.fan.as_ref()?;
+    let s13 = match &run.mixed { Some(m) => m.run.s13, None => run.fan.as_ref()?.result.fan.as_ref()?.s13 };
     let gas = s.gas.gas();
     let tt2 = run.result.station("2").tt;
     let (gamma, cp) = face_props(&gas, tt2);
-    Some(SpoolDuty { tt: tt2, dh: gas.h_c(fs.s13.tt) - gas.h_c(tt2), l: MapShape::Flow.map().l, gamma, cp })
+    Some(SpoolDuty { tt: tt2, dh: gas.h_c(s13.tt) - gas.h_c(tt2), l: MapShape::Flow.map().l, gamma, cp })
 }
 
 /// Size the fan and its shaft, and find its nozzle's throat (`None`: no fan). A sizing error is a refusal in words.
 pub fn fan(s: &Settings, run: &Outcome, gas: &Gas) -> Result<Option<FanDrawn>, DoesNotRun> {
-    let (Some(d), Some(fo)) = (fan_duty(s, run), run.fan.as_ref()) else { return Ok(None) };
-    let fs = fo.result.fan.as_ref().expect("a fan duty has a bypass stream");
+    let Some(d) = fan_duty(s, run) else { return Ok(None) };
+    let alpha = run.fan.as_ref().map_or(s.alpha, |f| f.result.alpha);
     let kn = BladeKnobs::default();
     let sizing = size(d, kn).map_err(|e| DoesNotRun(format!(
         "The fan cannot be sized at rung 85's blade settings: {e}. The cutaway cannot draw it.")))?;
     let st2 = run.result.station("2");
     let rg = d.cp * (d.gamma - 1.0) / d.gamma;
-    let r_tip = tip_radius((1.0 + fo.result.alpha) * s.mdot, st2.tt, st2.pt, sizing.m_abs, d.gamma, rg, kn.h);
-    let st19 = fs.exit.state;
-    let (tstar, pstar, _) = try_cold_sonic_throat(gas, st19.tt, st19.pt)
-        .map_err(|e| DoesNotRun(format!("The fan nozzle's sonic throat could not be found: {}", e.0)))?;
-    let throat = if pstar >= fs.exit.p9 { Throat { choked: true, t: tstar } } else { Throat { choked: false, t: fs.exit.t9 } };
+    let r_tip = tip_radius((1.0 + alpha) * s.mdot, st2.tt, st2.pt, sizing.m_abs, d.gamma, rg, kn.h);
+    let throat = match run.fan.as_ref().and_then(|f| f.result.fan.as_ref()) {
+        None => None,
+        Some(fs) => {
+            let st19 = fs.exit.state;
+            let (tstar, pstar, _) = try_cold_sonic_throat(gas, st19.tt, st19.pt)
+                .map_err(|e| DoesNotRun(format!("The fan nozzle's sonic throat could not be found: {}", e.0)))?;
+            Some(if pstar >= fs.exit.p9 { Throat { choked: true, t: tstar } } else { Throat { choked: false, t: fs.exit.t9 } })
+        }
+    };
     let typical_hub = size(d, BladeKnobs { h: FAN_HUB_TYPICAL, ..kn }).ok().map(|z| {
-        let r = tip_radius((1.0 + fo.result.alpha) * s.mdot, st2.tt, st2.pt, z.m_abs, d.gamma, rg, FAN_HUB_TYPICAL);
+        let r = tip_radius((1.0 + alpha) * s.mdot, st2.tt, st2.pt, z.m_abs, d.gamma, rg, FAN_HUB_TYPICAL);
         (r, rpm(z.u_tip, r))
     });
     Ok(Some(FanDrawn { vx: kn.phi_d * sizing.u_m, r_tip, rpm: rpm(sizing.u_tip, r_tip), sizing, throat, typical_hub }))
@@ -270,8 +277,14 @@ pub fn cutaway_json(o: &CutawayOutcome) -> Result<Json, DoesNotRun> {
             "h" => z.knobs.h, "r_tip" => fin(f.r_tip, "fan tip radius")?, "rpm" => fin(f.rpm, "fan shaft speed")?,
             "binding" => match z.binding { Binding::Airflow => "airflow", Binding::Strength => "strength" },
             "radius_ratio" => fin(f.r_tip / face.r_tip, "fan size")?,
-            "bypass_share" => fin(o.run.fan.as_ref().map_or(0.0, |fo| fo.result.alpha / (1.0 + fo.result.alpha)), "bypass share")?,
-            "throat" => jobj! { "choked" => Json::Int(f.throat.choked as i64), "t" => fin(f.throat.t, "fan throat temperature")? },
+            "bypass_share" => {
+                let a = o.run.fan.as_ref().map_or(o.run.settings.alpha, |fo| fo.result.alpha);
+                fin(a / (1.0 + a), "bypass share")?
+            },
+            "throat" => match &f.throat {
+                None => Json::Null,
+                Some(t) => jobj! { "choked" => Json::Int(t.choked as i64), "t" => fin(t.t, "fan throat temperature")? },
+            },
             "typical_hub" => match f.typical_hub {
                 None => Json::Null,
                 Some((r, n)) => jobj! { "h" => FAN_HUB_TYPICAL, "r_tip" => fin(r, "fan tip radius")?, "rpm" => fin(n, "fan shaft speed")? },

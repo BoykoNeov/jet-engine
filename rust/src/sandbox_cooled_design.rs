@@ -24,7 +24,8 @@
 
 use crate::afterburner::{AbMode, AbResult};
 use crate::charged_cooling::{try_charged_design, Charge, ChargedDesign, LitDesign, Path, RowReading};
-use crate::charged_two_shaft::{try_two_shaft_design, TwoShaftDesign};
+use crate::charged_two_shaft::{try_two_shaft_design, try_two_shaft_mixed, TwoShaftDesign};
+use crate::sandbox_mixed::{finish, MixedOutcome};
 use crate::engine::EngineResult;
 use crate::gas::{Abort, FlowState, Gas};
 use crate::jobj;
@@ -63,7 +64,10 @@ fn words(e: Abort) -> DoesNotRun {
 fn try_design(s: &Settings, fan: Fan, ch: &Charge) -> Result<Charged, Abort> {
     let (gas, fl) = (s.gas.gas(), s.flight());
     Ok(if fan.alpha > 0.0 || fan.pi_f > 1.0 {
-        Charged::Two(Box::new(try_two_shaft_design(&gas, s.pi_c, s.tt4, s.losses(), fan, ch, &fl, s.mdot)?))
+        Charged::Two(Box::new(match (Settings { alpha: fan.alpha, ..*s }).mixer() {
+            None => try_two_shaft_design(&gas, s.pi_c, s.tt4, s.losses(), fan, ch, &fl, s.mdot)?,
+            Some(mx) => try_two_shaft_mixed(&gas, s.pi_c, s.tt4, s.losses(), fan, ch, &fl, s.mdot, &mx)?,
+        }))
     } else {
         Charged::One(Box::new(try_charged_design(&gas, s.pi_c, s.tt4, s.losses(), ch, &fl, s.mdot)?))
     })
@@ -107,14 +111,20 @@ impl Charged {
 
 /// Thrust of a run, N (rung 109: per core air with a fan, as `sandbox::outcome_json` reads it).
 fn thrust(o: &Outcome) -> f64 {
-    o.fan.as_ref().map_or(o.result.performance.specific_thrust, |f| f.result.thrust_per_core()) * o.settings.mdot
+    match &o.fan {
+        None => o.result.performance.specific_thrust * o.air(),
+        Some(f) => f.result.thrust_per_core() * o.settings.mdot,
+    }
 }
 
 /// [`ts_points`] with the stations the cooling makes visible — 25 between the compressors, 41 after the first vane's air,
 /// 45 between the turbines — each on its OWN mixture, in the gas's order.
 fn points(gas: &Gas, r: &EngineResult, s: &Settings) -> Vec<(&'static str, f64, f64)> {
+    with_cooled_stations(gas, r, s, ts_points(gas, r, &s.flight()))
+}
+
+fn with_cooled_stations(gas: &Gas, r: &EngineResult, s: &Settings, mut pts: Vec<(&'static str, f64, f64)>) -> Vec<(&'static str, f64, f64)> {
     let fl = s.flight();
-    let mut pts = ts_points(gas, r, &fl);
     for (label, before) in [("25", "3"), ("41", "5"), ("45", "5")] {
         let Some((l, q)) = r.stations.iter().find(|(l, _)| *l == label) else { continue };
         let e = if label == "25" { cold_entropy(gas, &fl, q.tt, q.pt) } else { hot_entropy(gas, &fl, q.tt, q.pt, q.far) };
@@ -138,7 +148,7 @@ pub struct Exhaust {
 
 /// `design`'s cooled engine on the equilibrium gas, before any afterburner. One design run: no free-cooled twin, no chart.
 pub fn exhaust(design: &Settings) -> Result<Exhaust, DoesNotRun> {
-    let s = Settings { gas: GasModel::Equilibrium, cooling: true, afterburner: false, ..*design };
+    let s = Settings { gas: GasModel::Equilibrium, cooling: true, afterburner: false, mixed: false, ..*design };
     sandbox::precheck(&s)?;
     let d = try_design(&s, s.fan(), &s.charge()?).map_err(words)?;
     let (total, mixed_at) = match &d {
@@ -152,7 +162,7 @@ pub fn exhaust(design: &Settings) -> Result<Exhaust, DoesNotRun> {
 /// `s` with its cooling air charged ([`sandbox::run_with_gas`], after its checks), and the gas the run ended on.
 pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
     let ch = s.charge()?;
-    let d = try_design(s, s.fan(), &ch).map_err(words)?;
+    let d = try_design(s, s.fan(), &ch).map_err(|e| if crate::mixer::is_refusal(&e) && s.mixer().is_some() { crate::sandbox_mixed::words(s, e) } else { words(e) })?;
     let plain = sandbox::run_with_gas(&Settings { cooling: false, ..*s });
     // No row needs air: the engine IS the one without the charge.
     if d.path() == Path::Uncooled {
@@ -162,6 +172,17 @@ pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
         return Ok((o, gas));
     }
     let cooled = d.cooled(ch.stages, plain.as_ref().ok().map(|p| &p.0));
+    if s.mixer().is_some() {
+        let Charged::Two(d) = d else { unreachable!("a bypass stream is on two shafts") };
+        let run = d.mixed.expect("a mixed exhaust");
+        let twin = try_design(&Settings { mixed: false, ..*s }, s.fan(), &ch).ok();
+        let separate = twin.and_then(|t| match t {
+            Charged::Two(t) => Some((t.result.thrust_per_core() * s.mdot, t.performance().tsfc)), Charged::One(_) => None });
+        let m = MixedOutcome { run, matched: None, best: None, separate, separate_best: None, chart: vec![], ts_bypass: vec![] };
+        let mut o = finish(s, &d.gas, m, Some(cooled))?;
+        o.ts = with_cooled_stations(&d.gas, &o.result, s, o.ts);
+        return Ok((o, d.gas));
+    }
     let fl = s.flight();
     let (mut result, gas) = (d.result(), d.gas());
     let mut ab = None;
@@ -188,7 +209,7 @@ pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
             result: t.result.clone(), best: None, chart: Vec::new(), ts_fan: ts_fan_points(gas, &t.result, &fl) }),
         _ => None,
     };
-    let o = Outcome { settings: *s, result, ts, curves, ab, fan, cooled: Some(cooled) };
+    let o = Outcome { settings: *s, result, ts, curves, ab, fan, cooled: Some(cooled), mixed: None };
     // CONSERVATION: the fuel the score charged is the fuel the jet carries, over all the air the compressor took in.
     let (burnt, scored) = (o.result.station("9").far * s.mdot, thrust(&o) * o.result.performance.tsfc);
     assert!((burnt - scored).abs() <= 1e-9 * burnt, "rung-112: the jet carries {burnt} kg/s of fuel, the score charged {scored}");
@@ -205,7 +226,7 @@ pub fn json(o: &Outcome, c: &DesignCooled) -> Result<Json, DoesNotRun> {
         "blade_speed" => Json::List(speeds),
         "uncooled" => match c.uncooled { None => Json::Null, Some((f, t)) => jobj! { "thrust" => or_null(f), "tsfc" => or_null(t) } },
         // The fan's best ratio and its chart are still to be asked for, one bypass ratio at a time.
-        "fan_pending" => Json::Int((o.fan.as_ref().is_some_and(|f| f.chart.is_empty())) as i64),
+        "fan_pending" => Json::Int((o.fan.as_ref().is_some_and(|f| f.chart.is_empty()) || o.mixed.as_ref().is_some_and(|m| m.chart.is_empty())) as i64),
         "fan_max" => Json::Int(FAN_CHART_MAX as i64),
         "rows" => row_list(&c.rows, &vec![false; c.rows.len()])?,
     })
@@ -216,6 +237,8 @@ pub fn json(o: &Outcome, c: &DesignCooled) -> Result<Json, DoesNotRun> {
 pub fn fan_point(s: &Settings, alpha: f64) -> Result<Json, DoesNotRun> {
     sandbox::precheck(&Settings { alpha, ..*s })?;
     let ch = s.charge()?;
+    // Rung 115: the two nozzles first, then the mixed exhaust's own best beside them.
+    let (mixer, s) = (s.mixer().is_some(), &Settings { mixed: false, ..*s });
     let at = |pi_f: f64| -> Result<(f64, f64), Abort> {
         Ok(match try_design(s, Fan { alpha, pi_f, ..s.fan() }, &ch)? {
             Charged::One(d) => (d.performance.tsfc, d.performance.specific_thrust),
@@ -229,7 +252,17 @@ pub fn fan_point(s: &Settings, alpha: f64) -> Result<Json, DoesNotRun> {
         Some((b, (t, st))) => jobj! { "pi_f" => b.pi_f, "tsfc" => or_null(t), "st_core" => or_null(st),
                                       "at_top" => Json::Int(b.at_top as i64), "at_wall" => Json::Int(b.at_wall as i64) },
     };
-    Ok(jobj! { "ok" => Json::Int(1), "alpha" => alpha, "current" => at(s.pi_f).map_or(Json::Null, point), "best" => best })
+    let mut j = jobj! { "ok" => Json::Int(1), "alpha" => alpha, "current" => at(s.pi_f).map_or(Json::Null, point), "best" => best };
+    if let (true, Json::Obj(kv)) = (mixer && alpha > 0.0, &mut j) {
+        let m = Settings { mixed: true, alpha, ..*s };
+        let (matched, best) = crate::sandbox_mixed::search(&m, alpha)?;
+        // The fuel burnt, per kg of core air, does not hang on the exhaust: off either run.
+        let fuel = best.and_then(|b| try_design(&m, Fan { alpha, pi_f: b.pi_f, ..s.fan() }, &ch).ok())
+            .map_or(f64::NAN, |d| d.result().station("9").far * (1.0 + alpha));
+        kv.push(("mixed".into(), crate::sandbox_mixed::best_json(&best, fuel)));
+        kv.push(("matched".into(), matched.map_or(Json::Null, Json::Float)));
+    }
+    Ok(j)
 }
 
 /// `cooled_fan_point` (`"settings"`: the design; `"alpha"`: the bypass ratio) → [`fan_point`], or a refusal.

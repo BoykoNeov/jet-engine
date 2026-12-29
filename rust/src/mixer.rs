@@ -80,7 +80,7 @@ fn no(m: &str) -> Abort { Abort(m.to_string()) }
 
 /// The refusals of this module start with one of these (plain words for the page).
 pub const PUSHED_BACK: &str = "The two streams cannot meet: the bypass air arrives with less pressure than the core's gas \
-    has at rest against the pipe, so the gas would push it back up the duct. Raise the fan pressure ratio or the bypass ratio.";
+    pushes with where they meet, so the gas would drive it back up the duct. Raise the fan pressure ratio or the bypass ratio.";
 pub const TOO_FAST: &str = "The two streams cannot meet: the bypass air arrives with so much more pressure than the core's gas \
     that it would enter the mixer faster than sound. Lower the fan pressure ratio or the bypass ratio.";
 pub const MIXER_CHOKES: &str = "The mixer pipe is too small: the mixed gas would reach the speed of sound inside it. Lower the \

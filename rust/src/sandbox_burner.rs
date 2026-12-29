@@ -576,6 +576,10 @@ struct Entry { far: f64, t_mix: f64, p_mix: f64, tt9: f64, pt9: f64, p9: f64, di
 /// behind a bypass fan the core nozzle is the turbofan's own (rung 109). Cooled it is the last mixer's, and NO, which no
 /// mixer reacts, keeps its moles: `x9 = x4·(1 − ε)·n(burner gas)/n(last mixer's gas)` (anchor § 20.2).
 fn nozzle_entry(design: &Settings, o: &BurnerOutcome) -> Result<Entry, DoesNotRun> {
+    if design.mixer().is_some() {
+        return Err(DoesNotRun("The jet's chemistry is not worked out for a mixed exhaust: the core's gas is cooled by the bypass air \
+            on its way to the nozzle. Set the exhaust back to two nozzles on the Design view. The burner's own numbers above stand.".into()));
+    }
     let i = &o.inlet;
     let mut e = Entry { far: i.far, t_mix: i.tt4, p_mix: i.pt4, tt9: i.tt9, pt9: i.pt9, p9: i.p9, dilution: None, share: None };
     if design.cooling {

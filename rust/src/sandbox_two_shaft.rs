@@ -195,7 +195,7 @@ pub(crate) fn point_json_on(s: &FlySettings, ft: &FlownTurbofan, d: &TurbofanRes
     let settings = Settings { t0: s.t0, p0: s.p0, m0: s.m0, tt4: s.tt4, pi_c: p.pi_f * p.pi_hpc, mdot: p.mdot_core,
                               gas: s.gas, nozzle: NozzleMode::Convergent, afterburner: false, alpha: p.alpha,
                               pi_f: p.pi_f, ..s.design };
-    let op = Outcome { settings, result: tr.core.clone(), ts, curves, ab: None, fan, cooled: None };
+    let op = Outcome { settings, result: tr.core.clone(), ts, curves, ab: None, fan, cooled: None, mixed: None };
     let mut j = outcome_json(&op)?;
     let m = ft.map_core().expect("two shafts");
     let d_thrust = d.thrust_per_core() * s.design.mdot;

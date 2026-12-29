@@ -32,6 +32,8 @@ use crate::matcher::{Branch, Rebuilt};
 use crate::spool::SpoolTransient;
 use crate::turbofan::{best_pi_f, build_turbofan, BestFan, CoreTo4, Fan, Turbofan, TurbofanResult};
 use crate::sandbox_cooled_design::DesignCooled;
+use crate::sandbox_mixed::MixedOutcome;
+use crate::mixer::Mixer;
 use crate::sandbox_cooled_fly::{self, FlyCooled};
 use crate::panels::{flight, real_losses, PI_C, TT4};
 use crate::visuals::Json;
@@ -157,6 +159,13 @@ pub struct Settings {
     pub eta_f: f64,
     pub e_f: f64,
     pub pi_fn: f64,
+    /// RUNG 115 — the bypass air mixed into the core's gas behind the turbine, one nozzle for both (`mixer::Mixer`; off: two
+    /// nozzles; nothing with no bypass air): the core's Mach number where they meet, the bypass duct's pressure ratio and the
+    /// mixer's own. `pi_fn` is then not read. Written in a reply only off their defaults.
+    pub mixed: bool,
+    pub mix_mach: f64,
+    pub pi_bd: f64,
+    pub pi_mf: f64,
     /// RUNG 112 — the engine charged for its turbine's cooling air (`sandbox_cooled_design`; off: slice 1's engine, untouched),
     /// and the turbine being cooled: its stages (D21), `Δh_stage/U²` (D23), the share of the blade air's spin-up a pre-swirl
     /// nozzle saves (D25). *Fly it* has its own switch ([`FlySettings::cooling`]) and reads these three. Written in a reply
@@ -181,6 +190,7 @@ impl Settings {
         let ab = Afterburner::default();
         let ch = Charge::default();
         let rk = RotorKnobs::default();
+        let mx = Mixer::default();
         Settings {
             t0: f.t0, p0: f.p0, m0: f.m0, pi_c: PI_C, tt4: TT4, mdot: 20.0,
             pi_d_max: l.pi_d, compressor_polytropic: false, eta_c: l.eta_c, e_c: 0.90,
@@ -189,6 +199,7 @@ impl Settings {
             nozzle: NozzleMode::Expanded, p_exit: f.p0, gas: GasModel::Equilibrium,
             afterburner: false, tt7: ab.tt7, eta_ab: ab.eta_ab, pi_fh: ab.pi_fh, m6: ab.m6,
             alpha: 0.0, pi_f: Fan::default().pi_f, eta_f: Fan::default().eta_f, e_f: 0.90, pi_fn: Fan::default().pi_fn,
+            mixed: false, mix_mach: mx.m_core, pi_bd: mx.pi_bd, pi_mf: mx.pi_mf,
             cooling: false, cool_stages: ch.stages as f64, cool_loading: ch.loading, cool_pre_swirl: ch.pre_swirl,
             rotor_exit_mach: rk.exit_mach, rotor_hub_tip: rk.hub_tip, rotor_safety: rk.safety,
         }
@@ -198,6 +209,11 @@ impl Settings {
     pub fn fan(&self) -> Fan {
         let (eta_f, e_f) = if self.compressor_polytropic { (1.0, Some(self.e_f)) } else { (self.eta_f, None) };
         Fan { alpha: self.alpha, pi_f: self.pi_f, eta_f, e_f, pi_fn: self.pi_fn }
+    }
+
+    /// The mixer behind the turbine (rung 115); `None` with two nozzles, or with no bypass air to mix.
+    pub fn mixer(&self) -> Option<Mixer> {
+        (self.mixed && self.alpha > 0.0).then_some(Mixer { m_core: self.mix_mach, pi_bd: self.pi_bd, pi_mf: self.pi_mf })
     }
 
     /// The turbine the cooling air is charged on (rung 112), or which knob is out of range.
@@ -264,6 +280,11 @@ impl Settings {
                                ("e_f", self.e_f, d.e_f), ("pi_fn", self.pi_fn, d.pi_fn)] {
                 if v != dv { kv.push((k.into(), Json::Float(v))); }
             }
+            // Rung 115's four, likewise.
+            if self.mixed { kv.push(("mixed".into(), Json::Int(1))); }
+            for (k, v, dv) in [("mix_mach", self.mix_mach, d.mix_mach), ("pi_bd", self.pi_bd, d.pi_bd), ("pi_mf", self.pi_mf, d.pi_mf)] {
+                if v != dv { kv.push((k.into(), Json::Float(v))); }
+            }
             // Rung 112's four and rung 113's three, likewise.
             if self.cooling { kv.push(("cooling".into(), Json::Int(1))); }
             for (k, v, dv) in [("cool_stages", self.cool_stages, d.cool_stages), ("cool_loading", self.cool_loading, d.cool_loading),
@@ -319,13 +340,16 @@ impl Settings {
         num("eta_f", &mut s.eta_f)?;
         num("e_f", &mut s.e_f)?;
         num("pi_fn", &mut s.pi_fn)?;
+        num("mix_mach", &mut s.mix_mach)?;
+        num("pi_bd", &mut s.pi_bd)?;
+        num("pi_mf", &mut s.pi_mf)?;
         num("cool_stages", &mut s.cool_stages)?;
         num("cool_loading", &mut s.cool_loading)?;
         num("cool_pre_swirl", &mut s.cool_pre_swirl)?;
         num("rotor_exit_mach", &mut s.rotor_exit_mach)?;
         num("rotor_hub_tip", &mut s.rotor_hub_tip)?;
         num("rotor_safety", &mut s.rotor_safety)?;
-        for (k, into) in [("afterburner", &mut s.afterburner), ("cooling", &mut s.cooling)] {
+        for (k, into) in [("afterburner", &mut s.afterburner), ("cooling", &mut s.cooling), ("mixed", &mut s.mixed)] {
             match j.get(k) {
                 None => {}
                 Some(Json::Int(n)) if *n == 0 || *n == 1 => *into = *n == 1,
@@ -395,11 +419,11 @@ pub fn fan_precheck(s: &Settings) -> Result<(), DoesNotRun> {
         return no("The bypass duct's pressure ratio must be between 0.85 and 1 — a duct can only lose pressure, and \
                    real ones lose a few percent.");
     }
-    if s.alpha > 0.0 && s.afterburner {
-        return no("The afterburner is not modelled on a turbofan (it would need the two streams mixed first). Set \
-                   the bypass ratio to 0, or switch the afterburner off.");
+    if s.alpha > 0.0 && s.afterburner && !s.mixed {
+        return no("The afterburner is not modelled on a turbofan with two nozzles (it would need the two streams mixed first). \
+                   Mix the exhaust, set the bypass ratio to 0, or switch the afterburner off.");
     }
-    Ok(())
+    crate::sandbox_mixed::precheck(s)
 }
 
 /// The checks made BEFORE the solve. Each names the knob and the physical reason.
@@ -408,7 +432,8 @@ pub fn precheck(s: &Settings) -> Result<(), DoesNotRun> {
     let named = [("T0", s.t0), ("p0", s.p0), ("M0", s.m0), ("pi_c", s.pi_c), ("Tt4", s.tt4),
                  ("mdot", s.mdot), ("pi_d_max", s.pi_d_max), ("eta_c", s.eta_c), ("e_c", s.e_c),
                  ("eta_t", s.eta_t), ("e_t", s.e_t), ("eta_b", s.eta_b), ("pi_b", s.pi_b),
-                 ("eta_m", s.eta_m), ("pi_n", s.pi_n), ("p_exit", s.p_exit)];
+                 ("eta_m", s.eta_m), ("pi_n", s.pi_n), ("p_exit", s.p_exit),
+                 ("mix_mach", s.mix_mach), ("pi_bd", s.pi_bd), ("pi_mf", s.pi_mf)];
     if let Some((k, _)) = named.iter().find(|(_, v)| !v.is_finite()) {
         return no(format!("Setting {k} is not a number."));
     }
@@ -485,6 +510,13 @@ pub struct Outcome {
     pub fan: Option<FanOutcome>,
     /// Rung 112, with the cooling air charged: what it took and what the same engine does without the charge.
     pub cooled: Option<DesignCooled>,
+    /// Rung 115, with one exhaust: `result` is then per TOTAL air on one jet, and `fan` is `None`.
+    pub mixed: Option<MixedOutcome>,
+}
+
+impl Outcome {
+    /// The air `result` is per kilogram of, kg/s: the core's, or with one exhaust all of it.
+    pub fn air(&self) -> f64 { self.settings.mdot * if self.mixed.is_some() { 1.0 + self.settings.alpha } else { 1.0 } }
 }
 
 /// What the Design view shows beside a turbofan (rung 109).
@@ -575,6 +607,9 @@ pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
     if s.cooling {
         return crate::sandbox_cooled_design::run_with_gas(s);
     }
+    if let Some(mx) = s.mixer() {
+        return crate::sandbox_mixed::run_with_gas(s, &mx);
+    }
     if s.alpha > 0.0 {
         // Rung 109: the core to the burner exit once, then the fan's run, its best and its chart on that core.
         let tf = build_turbofan(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.fan());
@@ -590,7 +625,7 @@ pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
         let curves = ts_curves(&tf.engine.gas, &result, &ts);
         let ts_fan = ts_fan_points(&tf.engine.gas, &r, &fl);
         return Ok((Outcome { settings: *s, result, ts, curves, ab: None,
-                             fan: Some(FanOutcome { result: r, best, chart, ts_fan }), cooled: None }, tf.engine.gas));
+                             fan: Some(FanOutcome { result: r, best, chart, ts_fan }), cooled: None, mixed: None }, tf.engine.gas));
     }
     if s.afterburner {
         let e = build_afterburning_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses(), s.ab());
@@ -607,13 +642,13 @@ pub fn run_with_gas(s: &Settings) -> Result<(Outcome, Gas), DoesNotRun> {
         let curves = ts_curves(gas, &result, &ts);
         let curve = ts_afterburner_leg(gas, &result, &ts);
         let ab = AbOutcome { detail: lit.detail, dry, none, a8_ratio, curve };
-        return Ok((Outcome { settings: *s, result, ts, curves, ab: Some(ab), fan: None, cooled: None }, e.engine.gas));
+        return Ok((Outcome { settings: *s, result, ts, curves, ab: Some(ab), fan: None, cooled: None, mixed: None }, e.engine.gas));
     }
     let engine = build_turbojet(s.gas.gas(), s.pi_c, s.tt4, s.p0, s.losses());
     let result = engine.run(&s.flight(), s.mdot);
     let ts = ts_points(&engine.gas, &result, &s.flight());
     let curves = ts_curves(&engine.gas, &result, &ts);
-    Ok((Outcome { settings: *s, result, ts, curves, ab: None, fan: None, cooled: None }, engine.gas))
+    Ok((Outcome { settings: *s, result, ts, curves, ab: None, fan: None, cooled: None, mixed: None }, engine.gas))
 }
 
 /// The afterburner's own refusals are already plain words; anything else (the lit jet barely faster than the flight, the
@@ -659,7 +694,10 @@ pub(crate) fn hot_entropy(gas: &Gas, fl: &FlightCondition, t: f64, p: f64, far: 
 /// chart's convention. Stations 0–3 use the cold (air) section; 4–9 the hot section at the run's
 /// fuel-air ratio, each referenced to ITS OWN mixture at the ambient datum — so the burner's jump
 /// mixes heat addition with a change of reference mixture (the page says so).
-pub fn ts_points(gas: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'static str, f64, f64)> {
+pub fn ts_points(gas: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'static str, f64, f64)> { ts_points_on(gas, gas, r, fl) }
+
+/// [`ts_points`] with the gas behind station 5 its own: rung 115's mixed stream (6A, 7 and 9).
+pub(crate) fn ts_points_on(gas: &Gas, jet: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'static str, f64, f64)> {
     let far = r.station("4").far;
     let s_cold = |t: f64, p: f64| cold_entropy(gas, fl, t, p);
     // Rung 102: the hot stations each on their OWN mixture — station 7 and the jet carry the afterburner's. Without one,
@@ -674,10 +712,13 @@ pub fn ts_points(gas: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'st
         ("4", s_hot(st("4").tt, st("4").pt, far), st("4").tt),
         ("5", s_hot(st("5").tt, st("5").pt, st("5").far), st("5").tt),
     ];
-    if r.stations.iter().any(|(l, _)| *l == "7") {
-        pts.push(("7", s_hot(st("7").tt, st("7").pt, st("7").far), st("7").tt));
+    let s_jet = |t: f64, p: f64, far: f64| hot_entropy(jet, fl, t, p, far);
+    for l in ["6A", "7"] {
+        if r.stations.iter().any(|(n, _)| *n == l) {
+            pts.push((l, s_jet(st(l).tt, st(l).pt, st(l).far), st(l).tt));
+        }
     }
-    pts.push(("9", s_hot(r.t9, r.p9, st("9").far), r.t9));
+    pts.push(("9", s_jet(r.t9, r.p9, st("9").far), r.t9));
     pts
 }
 
@@ -691,16 +732,20 @@ pub fn ts_points(gas: &Gas, r: &EngineResult, fl: &FlightCondition) -> Vec<(&'st
 /// the second station by (the pressure loss, the change of mixture) is spread linearly in `T` —
 /// the charts page's `ts_legs` method, there on the perfect gas only. Both ends land on the
 /// stations, so the curve and the points agree (`tests/sandbox.rs`).
-pub fn ts_curves(gas: &Gas, r: &EngineResult, pts: &[(&'static str, f64, f64)]) -> [Vec<(f64, f64)>; 2] {
+pub fn ts_curves(gas: &Gas, r: &EngineResult, pts: &[(&'static str, f64, f64)]) -> [Vec<(f64, f64)>; 2] { ts_curves_on(gas, gas, r, pts) }
+
+/// [`ts_curves`], the jet cooling as its own gas (rung 115).
+pub(crate) fn ts_curves_on(gas: &Gas, jet: &Gas, r: &EngineResult, pts: &[(&'static str, f64, f64)]) -> [Vec<(f64, f64)>; 2] {
     // The burner leg on the main burner's products; the cooling leg on the JET's (rung 102: the afterburner's, when
     // lit — and station 4's otherwise, the same value, so slice 1's curve bit for bit).
-    [ts_leg(gas, pts, "3", "4", r.station("4").far), ts_leg(gas, pts, "9", "0", r.station("9").far)]
+    [ts_leg(gas, pts, "3", "4", r.station("4").far), ts_leg(jet, pts, "9", "0", r.station("9").far)]
 }
 
 /// RUNG 102: the afterburner's heat addition (5 → 7) as a curve, on the afterburner's products, by [`ts_curves`]'s
 /// method — the change of reference mixture spread with the pressure loss, as the main burner's leg does.
 pub fn ts_afterburner_leg(gas: &Gas, r: &EngineResult, pts: &[(&'static str, f64, f64)]) -> Vec<(f64, f64)> {
-    ts_leg(gas, pts, "5", "7", r.station("7").far)
+    let from = if pts.iter().any(|p| p.0 == "6A") { "6A" } else { "5" };         // rung 115: behind the mixer
+    ts_leg(gas, pts, from, "7", r.station("7").far)
 }
 
 fn ts_leg(gas: &Gas, pts: &[(&'static str, f64, f64)], a: &str, b: &str, far: f64) -> Vec<(f64, f64)> {
@@ -838,6 +883,16 @@ pub fn equivalent_jet(fs: f64, v0: f64, f: f64, hpr: f64) -> EquivalentJet {
     EquivalentJet { v_eq, eta_thermal: ke_gain / (2.0 * f * hpr), eta_propulsive: 2.0 * fs * v0 / ke_gain }
 }
 
+/// One bypass ratio of the fuel chart.
+pub(crate) fn chart_point_json(c: &FanChartPoint) -> Result<Json, DoesNotRun> {
+    let current = match c.current { None => Json::Null,
+        Some((t, st)) => jobj! { "tsfc" => finite(t, "TSFC")?, "st_core" => finite(st, "specific thrust")? } };
+    let best = match c.best { None => Json::Null,
+        Some((pf, t, st, top, wall)) => jobj! { "pi_f" => pf, "tsfc" => finite(t, "TSFC")?,
+            "st_core" => finite(st, "specific thrust")?, "at_top" => Json::Int(top as i64), "at_wall" => Json::Int(wall as i64) } };
+    Ok(jobj! { "alpha" => c.alpha, "current" => current, "best" => best })
+}
+
 /// The page's view of a run, FULL precision.
 pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
     let r = &o.result;
@@ -866,7 +921,7 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
     // Rung 109: `specific_thrust` is per TOTAL air and `mdot` the CORE's, so a turbofan's thrust carries (1+α). Without a
     // fan this is the turbojet's line, untouched.
     let thrust = match &o.fan {
-        None => finite(p.specific_thrust, "specific thrust")? * s.mdot,
+        None => finite(p.specific_thrust, "specific thrust")? * o.air(),
         Some(fo) => finite(fo.result.thrust_per_core(), "specific thrust")? * s.mdot,
     };
     // Roadmap A6: on the run's own gas model, so its own heating value (a derived one on the Fork B and equilibrium gases).
@@ -895,7 +950,7 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
         "M9" => finite(r.m9, "jet Mach number")?, "T9" => finite(r.t9, "jet temperature")?,
         "p9" => finite(r.p9, "jet pressure")?,
         "specific_thrust" => p.specific_thrust, "thrust" => thrust,
-        "fuel_flow" => f * s.mdot,
+        "fuel_flow" => f * o.air(),
         "tsfc" => finite(p.tsfc, "TSFC")?,
         "eta_brayton" => finite(p.eta_brayton, "efficiency")?,
         "eta_thermal" => finite(p.eta_thermal, "efficiency")?,
@@ -920,9 +975,9 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
             Some(dr) => {
                 let dp = &dr.performance;
                 jobj! {
-                    "thrust" => finite(dp.specific_thrust, "specific thrust")? * s.mdot,
+                    "thrust" => finite(dp.specific_thrust, "specific thrust")? * o.air(),
                     "specific_thrust" => dp.specific_thrust, "tsfc" => finite(dp.tsfc, "TSFC")?,
-                    "fuel_flow" => d.f5 * s.mdot, "V9" => finite(dr.v9, "jet speed")?,
+                    "fuel_flow" => d.f5 * o.air(), "V9" => finite(dr.v9, "jet speed")?,
                     "eta_overall" => finite(dp.eta_overall, "efficiency")?,
                 }
             }
@@ -933,7 +988,7 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
             "a8_ratio" => finite(ab.a8_ratio, "nozzle area ratio")?,
             "dry" => dry,
             "none" => jobj! {
-                "thrust" => finite(np.specific_thrust, "specific thrust")? * s.mdot, "tsfc" => finite(np.tsfc, "TSFC")?,
+                "thrust" => finite(np.specific_thrust, "specific thrust")? * o.air(), "tsfc" => finite(np.tsfc, "TSFC")?,
             },
         }));
     }
@@ -946,14 +1001,7 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
                                "at_top" => Json::Int(b.at_top as i64), "at_wall" => Json::Int(b.at_wall as i64) },
         };
         let mut chart = Vec::new();
-        for c in &fo.chart {
-            let current = match c.current { None => Json::Null,
-                Some((t, st)) => jobj! { "tsfc" => finite(t, "TSFC")?, "st_core" => finite(st, "specific thrust")? } };
-            let best = match c.best { None => Json::Null,
-                Some((pf, t, st, top, wall)) => jobj! { "pi_f" => pf, "tsfc" => finite(t, "TSFC")?,
-                    "st_core" => finite(st, "specific thrust")?, "at_top" => Json::Int(top as i64), "at_wall" => Json::Int(wall as i64) } };
-            chart.push(jobj! { "alpha" => c.alpha, "current" => current, "best" => best });
-        }
+        for c in &fo.chart { chart.push(chart_point_json(c)?) }
         let mut ts_fan = Vec::new();
         for &(l, sv, t) in &fo.ts_fan {
             ts_fan.push(jobj! { "label" => l, "s" => finite(sv, "entropy")?, "T" => finite(t, "temperature")? });
@@ -970,6 +1018,9 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
             "chart" => Json::List(chart),
         }));
         kv.push(("ts_fan".into(), Json::List(ts_fan)));
+    }
+    if let (Some(m), Json::Obj(kv)) = (&o.mixed, &mut j) {
+        kv.push(("mixer".into(), crate::sandbox_mixed::json(o, m)?));
     }
     if let (Some(c), Json::Obj(kv)) = (&o.cooled, &mut j) {
         kv.push(("cooling".into(), crate::sandbox_cooled_design::json(o, c)?));
@@ -1030,6 +1081,8 @@ fn refusal(reason: &str) -> Json {
 ///   view (roadmap A9), [`crate::sandbox_cutaway::call_op`].
 /// - `cooled_fan_point` (with `"settings":{…}` and `"alpha"`) → one bypass ratio of the fan chart with the cooling air
 ///   charged (rung 112), [`crate::sandbox_cooled_design::call_op`].
+/// - `mixer_fan` (with `"settings":{…}`) → the fan ratios at which a mixed exhaust runs (rung 115),
+///   [`crate::sandbox_mixed::call_op`].
 /// - `rotors` → the rotors' weights and the seconds in a `τ` (rung 113), [`crate::sandbox_seconds::call_op`].
 pub fn call(request: &str) -> String {
     let req = Json::parse(request);
@@ -1048,11 +1101,13 @@ pub fn call(request: &str) -> String {
                 kv.push(("afterburner".into(), Json::Int(0)));
                 for (k, v) in [("Tt7", s.tt7), ("eta_ab", s.eta_ab), ("pi_fh", s.pi_fh), ("M6", s.m6),
                                ("alpha", s.alpha), ("pi_f", s.pi_f), ("eta_f", s.eta_f), ("e_f", s.e_f), ("pi_fn", s.pi_fn),
+                               ("mix_mach", s.mix_mach), ("pi_bd", s.pi_bd), ("pi_mf", s.pi_mf),
                                ("cool_stages", s.cool_stages), ("cool_loading", s.cool_loading), ("cool_pre_swirl", s.cool_pre_swirl),
                                ("rotor_exit_mach", s.rotor_exit_mach), ("rotor_hub_tip", s.rotor_hub_tip), ("rotor_safety", s.rotor_safety)] {
                     kv.push((k.into(), Json::Float(v)));
                 }
                 kv.push(("cooling".into(), Json::Int(0)));
+                kv.push(("mixed".into(), Json::Int(0)));
             }
             j
         }
@@ -1153,6 +1208,7 @@ pub fn call(request: &str) -> String {
             .or_else(|| crate::sandbox_cooling::call_op(other, &req))
             .or_else(|| crate::sandbox_cutaway::call_op(other, &req))
             .or_else(|| crate::sandbox_cooled_design::call_op(other, &req))
+            .or_else(|| crate::sandbox_mixed::call_op(other, &req))
             .or_else(|| crate::sandbox_seconds::call_op(other, &req))
             .unwrap_or_else(|| refusal(&format!("unknown op {other:?}"))),
     };
@@ -1387,6 +1443,9 @@ impl FlySettings {
 /// the captured design), and the off-design solver's own limits are named in plain words.
 pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
+    if s.design.mixer().is_some() {
+        return no(crate::sandbox_mixed::DESIGN_ONLY);
+    }
     // RUNG 111: a turbofan flies (two shafts, `sandbox_two_shaft`); that engine's own refusals are there.
     crate::sandbox_two_shaft::precheck(s)?;
     if s.design.compressor_polytropic || s.design.turbine_polytropic {
@@ -1696,7 +1755,7 @@ pub fn fly_json(o: &FlyOutcome) -> Result<Json, DoesNotRun> {
     let op = Outcome {
         settings: Settings { t0: s.t0, p0: s.p0, m0: s.m0, tt4: s.tt4, pi_c: p.pi_c, mdot: p.mdot_air,
                              gas: s.gas, nozzle: NozzleMode::Convergent, afterburner: false, ..s.design },
-        result: o.result.clone(), ts: o.ts.clone(), curves: o.curves.clone(), ab: None, fan: None, cooled: None,
+        result: o.result.clone(), ts: o.ts.clone(), curves: o.curves.clone(), ab: None, fan: None, cooled: None, mixed: None,
     };
     let mut j = outcome_json(&op)?;
     let d = &o.design;
@@ -1927,6 +1986,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_seconds::check_requests());
     out.extend(crate::sandbox_seconds::check_controls_requests());
     out.extend(crate::sandbox_two_slam::check_fan_requests());
+    out.extend(crate::sandbox_mixed::check_requests());
     out
 }
 

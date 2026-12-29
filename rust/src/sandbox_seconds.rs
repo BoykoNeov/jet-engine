@@ -19,7 +19,7 @@
 //! slam's switch on (`SlamSettings::weights`).
 
 use crate::charged_cooling::{try_charged_design, Charge};
-use crate::charged_two_shaft::try_two_shaft_design;
+use crate::charged_two_shaft::{try_two_shaft_design, try_two_shaft_mixed};
 use crate::flown_cooling::Shares;
 use crate::gas::Abort;
 use crate::jobj;
@@ -59,7 +59,10 @@ fn words(e: Abort) -> DoesNotRun {
 fn design(s: &Settings, ch: &Charge, limit: &MetalLimit) -> Result<Weighed, Abort> {
     let (gas, fl, kn) = (s.gas.gas(), s.flight(), knobs(s));
     if s.two_shafts() {
-        let d = try_two_shaft_design(&gas, s.pi_c, s.tt4, s.losses(), s.fan(), ch, &fl, s.mdot)?;
+        let d = match &s.mixer() {
+            None => try_two_shaft_design(&gas, s.pi_c, s.tt4, s.losses(), s.fan(), ch, &fl, s.mdot)?,
+            Some(mx) => try_two_shaft_mixed(&gas, s.pi_c, s.tt4, s.losses(), s.fan(), ch, &fl, s.mdot, mx)?,
+        };
         let (lp, hp) = try_two_shaft(&d, limit, &kn)?;
         Ok(Weighed::Two { lp, hp })
     } else {
