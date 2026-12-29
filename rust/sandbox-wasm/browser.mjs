@@ -1226,7 +1226,39 @@ try {
   const fanAbWords = await ev(`document.getElementById('bad-plain').textContent`);
   check('an_afterburner_on_a_turbofan_is_refused_in_words', fanAb === 'does-not-run' && /not modelled on a turbofan/.test(fanAbWords),
         JSON.stringify([fanAb, fanAbWords]));
-  await ev(`window.sandbox.set({afterburner: 0, alpha: 0})`, 30000);
+  // RUNG 115: the same bypass air mixed into the core's gas. The run is the native one; its own tiles, stations, chart line
+  // and T–s path show in place of the two nozzles'; a fan too weak to enter the mixer is refused in words, and the button
+  // finds the fan at which the streams match; the afterburner now runs, behind the mixer; Fly it says it does not fly it.
+  const mixState = await ev(`window.sandbox.set({afterburner: 0, alpha: 2, pi_f: 2.25, mixed: 1})`, 60000);
+  const mixRun = await ev('window.sandbox.last');
+  const natMix = ab => JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(l => l.startsWith('{"op":"run"'))
+    .map(l => l.split('\t')).find(([q]) => { const w = JSON.parse(q).settings; return w.mixed === 1 && w.alpha === 2 && w.pi_f === 2.25 && w.gas === 'equilibrium'
+      && (w.cooling ?? 0) === 0 && (w.afterburner ?? 0) === ab; })[1]);
+  const eMix = mixRun ? close(mixRun, natMix(0)) : 'no result';
+  check('the_mixed_exhaust_matches_native', mixState === 'ran' && mixRun.mixer && !eMix, eMix || mixState);
+  const mixShown = await ev(`[document.getElementById('mix-tiles').hidden, document.getElementById('fan-tiles').hidden,
+    document.getElementById('mix-box').hidden, document.getElementById('pi_fn-row').hidden, document.getElementById('mixed-on').checked,
+    [...document.getElementById('stations').tBodies[0].rows].map(r => r.cells[0].textContent).join('|'),
+    document.getElementById('v-mix-save').textContent, document.getElementById('d-mix-best').textContent,
+    document.getElementById('fan-chart').innerHTML, document.getElementById('ts').innerHTML]`);
+  const saves = (1 - mixRun.mixer.best.tsfc / mixRun.mixer.separate_best.tsfc) * 100;
+  check('the_mixed_exhaust_shows_its_knobs_tiles_chart_and_stations', mixShown[0] === false && mixShown[1] === true && mixShown[2] === false
+        && mixShown[3] === true && mixShown[4] === true && /16 · bypass duct's end/.test(mixShown[5]) && /6A · mixed gas/.test(mixShown[5])
+        && !/fan nozzle/.test(mixShown[5]) && Math.abs(parseFloat(mixShown[6]) - saves) < 0.01 && /the streams match at/.test(mixShown[7])
+        && /class="fcur"/.test(mixShown[8]) && /class="fbest"/.test(mixShown[8]) && /class="fanpath"/.test(mixShown[9]) && />6A</.test(mixShown[9]),
+        JSON.stringify([saves, ...mixShown.slice(0, 8)]));
+  await shot('design-mixed'); if (process.env.SANDBOX_SHOTS) await shot('design-mixed-phone', 390);
+  const weak = await ev(`window.sandbox.set({pi_f: 1.6})`, 30000), weakWords = await ev(`document.getElementById('bad-plain').textContent`);
+  await ev(`document.getElementById('mix-fan').click()`);
+  const matchedNow = await waitFor(`window.sandbox.state === 'ran' && window.sandbox.last && window.sandbox.last.settings.pi_f !== 1.6`, 30000);
+  const matchedRun = await ev('window.sandbox.last');
+  check('a_fan_too_weak_for_the_mixer_is_refused_and_the_button_matches_it', weak === 'does-not-run' && /drive it back up the duct/.test(weakWords)
+        && matchedNow && Math.abs(matchedRun.mixer.pressure_ratio - 1) < 0.002, JSON.stringify([weak, weakWords, matchedRun?.mixer?.pressure_ratio]));
+  const mixLit = await ev(`window.sandbox.set({pi_f: 2.25, afterburner: 1})`, 60000), litRun = await ev('window.sandbox.last');
+  const eMixLit = litRun ? close(litRun, natMix(1)) : 'no result';
+  check('an_afterburner_behind_the_mixer_matches_native', mixLit === 'ran' && litRun.afterburner && litRun.mixer && !eMixLit
+        && await ev(`!document.getElementById('ab-tiles').hidden`), eMixLit || mixLit);
+  await ev(`window.sandbox.set({afterburner: 0, alpha: 0, mixed: 0, pi_f: DEFAULTS.pi_f})`, 30000);
   check('bypass_ratio_zero_restores_the_opening_design',
         JSON.stringify(await ev('window.sandbox.last')) === JSON.stringify(first)
         && await ev(`document.getElementById('fan-tiles').hidden && document.getElementById('fan-card').hidden && document.getElementById('fan-box').hidden
@@ -1252,6 +1284,11 @@ try {
   for (const [view, title, moved, opening, now] of [
     ['design', 'A hotter turbine: 1900 K',
      'p.design.thrust < l.thrust && l.settings.Tt4 === 1900 && /^\\+/.test(document.getElementById("d-thrust").textContent)',
+     'window.sandbox.pins().design', 'window.sandbox.last'],
+    // Rung 115: the mixed exhaust saves fuel against the best two nozzles; lit, a turbofan's thrust rises by more than a turbojet's.
+    ['design', 'Mix the two jets into one', 'l.mixer && document.getElementById("v-mix-save").textContent > 0',
+     'window.sandbox.pins().design', 'window.sandbox.last'],
+    ['design', 'An afterburning turbofan', 'l.mixer && l.afterburner && l.thrust / l.afterburner.none.thrust > 1.6 && l.tsfc > 1.5 * l.afterburner.none.tsfc',
      'window.sandbox.pins().design', 'window.sandbox.last'],
     // Rung 112 (D14): the opening engines pay for their cooling air; cooled for free they push harder and burn more per newton.
     ['design', 'Cool the turbine for free', 'p.design.cooling && !l.cooling && l.thrust > p.design.thrust && l.tsfc > p.design.tsfc',
@@ -1284,6 +1321,8 @@ try {
       check(`the_${view}_view_offers_its_experiments`, n[0] === false && n[1] === n[2] + 2 && n[2] > 0, JSON.stringify(n));
     }
     const done = await choose(tryIdx[title]);
+    // A charged fan's best pressure ratios arrive after the run (the tiles say "searching"): the words are about them too.
+    await waitFor(`!(window.sandbox.last && window.sandbox.last.cooling && window.sandbox.last.cooling.fan_pending === 1)`, 60000);
     const ok = done && await ev(`(() => { const p = window.sandbox.pins(), l = window.sandbox.last, b = window.sandbox.bnLast;
       return !!(${moved}); })()`);
     check(`try_${view}_${title.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/_$/, '')}_moves_as_its_words_say`,
@@ -1365,7 +1404,7 @@ try {
     // defaults, so an absent one is the default on both sides).
     const hit = natLines.find(([q]) => q.op === op && !!q.ideal === ideal && q.settings.gas === want.gas && q.settings.nozzle === want.nozzle
       && ['pi_c', 'mdot', 'M0', 'Tt4', 'T0', 'p0', 'alpha', 'pi_f', 'Tt7'].every(k => (q.settings[k] ?? null) === (want[k] ?? null))
-      && (q.settings.afterburner ?? 0) === (want.afterburner ?? 0)
+      && (q.settings.afterburner ?? 0) === (want.afterburner ?? 0) && (q.settings.mixed ?? 0) === (want.mixed ?? 0)
       && ['cooling', 'cool_stages', 'cool_loading', 'cool_pre_swirl'].every(k => (q.settings[k] ?? pageDefaults[k]) === (want[k] ?? pageDefaults[k])));
     return hit ? hit[1] : null;
   };
@@ -1465,6 +1504,23 @@ try {
       if (process.env.SANDBOX_SHOTS && kind === 'fan' && i === 1) { await shot('engine-fan-crowded'); await shot('engine-fan-dark', 1280, true); await shot('engine-fan-phone', 390); }
       if (process.env.SANDBOX_SHOTS && kind === 'ab' && i === 0) { await shot('engine-afterburner'); await shot('engine-afterburner-dark', 1280, true); await shot('engine-afterburner-phone', 390); }
     }
+  }
+  // Rung 115: a mixed exhaust, dry on the opening gas and lit on another with the cooling air charged. The lip divides the
+  // pipe by the model's areas, both streams leave 6A at its temperature, and nothing of a second nozzle is drawn or named.
+  for (const [i, d] of [{ alpha: 2, pi_f: 2.25, mixed: 1 }, { alpha: 2, pi_f: 2.25, mixed: 1, afterburner: 1, cooling: 1, gas: 'thermally_perfect' }].entries()) {
+    const nat = natFor('cutaway', d), r = await ev(`window.sandbox.engine(${JSON.stringify(d)})`, 60000), c = r.cut, dr = r.drawn;
+    const e = r.state !== 'ran' ? `state ${r.state}` : !nat ? 'no native line' : close(c, nat);
+    const T = l => c.run.stations.find(x => x.label === l).Tt;
+    const off = e ? [] : [['stations', JSON.stringify(dr.stations) === (i ? '["0","2","13","25","3","4","41","45","5","16","6A","7","9"]' : '["0","2","13","3","4","5","16","6A","9"]')],
+      ['tiles', await ev(`document.getElementById('eng-readouts').children.length`) === c.run.stations.length],
+      ['area', rel(dr.mix.area, c.run.mixer.area_ratio)], ['core at 6A', rel(dr.mix.T6A, T('6A'))], ['bypass at 6A', rel(dr.mix.by6A, T('6A'))],
+      ['one exit', JSON.stringify(dr.mix.exitBy) === JSON.stringify(dr.mix.exitCore)], ['Tt13', rel(dr.fan.T13, T('13'))],
+      ['fan rows', dr.fan.rows === c.fan.stages], ['v9', rel(dr.speeds.v9, c.speeds.v9)], ['throat', rel(dr.throatT, c.throat.t)],
+      ...(i ? [['Tt7', rel(dr.ab.T7, T('7'))], ['nozzle size', rel(dr.ab.scale, c.ab_throat_scale)]] : []),
+      ['words', await ev(`(t => /cowl's lip/.test(t) && !/Fan jet speed/.test(t))(document.getElementById('eng-computed').textContent)`)]
+    ].filter(([, ok]) => !ok).map(([k]) => k);
+    check(`the_engine_draws_mixed_check_design_${i}_as_the_model_computes_it`, !e && off.length === 0, `${e || ''} off: ${JSON.stringify(off)} drawn ${JSON.stringify(dr)}`);
+    if (process.env.SANDBOX_SHOTS) { await shot(`engine-mixed-${i}`); await shot(`engine-mixed-${i}-dark`, 1280, true); await shot(`engine-mixed-${i}-phone`, 390); }
   }
   const fanMoves = ['rows', 'rps', 'ratio', 'share', 'T13', 'throatT', 'T19', 'vx', 'v19']
     .filter(k => new Set(fanSeen.map(x => x && x.fan && x.fan[k])).size < 2);

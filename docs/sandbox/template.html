@@ -1197,13 +1197,29 @@ footer h2.sec { margin: 8px 0 4px; }
           <input type="range" id="eta_f-r" min="0.5" max="1" step="0.005" aria-label="Fan efficiency slider"></div>
         <div class="knob" id="e_f-row" hidden><label for="e_f">Fan polytropic e<sub>f</sub></label><input type="number" id="e_f" step="0.005">
           <input type="range" id="e_f-r" min="0.5" max="1" step="0.005" aria-label="Fan polytropic slider"></div>
-        <div class="knob"><label for="pi_fn">Bypass duct and fan nozzle pressure ratio</label><input type="number" id="pi_fn" step="0.005">
+        <div class="knob"><label for="mixed-on" style="grid-column: 1 / -1"><input type="checkbox" id="mixed-on"> Mix the bypass air into the core's jet <small>one nozzle, rung 115</small></label></div>
+        <div id="mix-box" hidden>
+          <div class="knob"><button type="button" id="mix-fan" style="grid-column: 1 / -1">Set the fan so the two streams match</button>
+            <div class="derived" id="mix-note"></div></div>
+          <div class="knob"><label for="mix_mach">Core Mach number at the mixer</label><input type="number" id="mix_mach" step="0.01">
+            <input type="range" id="mix_mach-r" min="0.1" max="0.8" step="0.01" aria-label="Core Mach number at the mixer slider"></div>
+          <div class="knob"><label for="pi_bd">Bypass duct pressure ratio</label><input type="number" id="pi_bd" step="0.005">
+            <input type="range" id="pi_bd-r" min="0.85" max="1" step="0.005" aria-label="Bypass duct pressure ratio, mixed exhaust, slider"></div>
+          <div class="knob"><label for="pi_mf">Mixer friction pressure ratio</label><input type="number" id="pi_mf" step="0.005">
+            <input type="range" id="pi_mf-r" min="0.85" max="1" step="0.005" aria-label="Mixer friction pressure ratio slider"></div>
+          <p class="note">The two streams meet behind the turbine at one static pressure, mix completely and leave through one
+            nozzle. Only a narrow range of fan pressure ratios lets them meet: too weak a fan and the core's gas would push the
+            bypass air back, too strong and that air arrives faster than sound. An afterburner can burn behind the mixer, on all
+            the air. The comparison's two nozzles keep their own bypass nozzle pressure ratio (set with the mixing off). Design and
+            Engine only: Fly it does not fly a mixed exhaust.</p>
+        </div>
+        <div class="knob" id="pi_fn-row"><label for="pi_fn">Bypass duct and fan nozzle pressure ratio</label><input type="number" id="pi_fn" step="0.005">
           <input type="range" id="pi_fn-r" min="0.85" max="1" step="0.005" aria-label="Bypass duct pressure ratio slider"></div>
         <p class="note">A fan at the front, driven by the same turbine as the compressor, pushes extra air around the core
           and out of its own nozzle. The air mass flow above is the core's; the bypass air is that times the bypass ratio.
           The fan's efficiency follows the compressor's isentropic/polytropic switch, and its nozzle follows the core
           nozzle's choice. Fly it flies the turbofan on two shafts (the fan on the low-pressure turbine) and slams its
-          throttle. An afterburner is not modelled with a fan.</p>
+          throttle. An afterburner needs the exhaust mixed.</p>
       </div>
     </fieldset>
     <!-- Rung 112: the turbine's cooling air charged to the design (Design and Engine; Fly it takes the three knobs along). -->
@@ -1453,7 +1469,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <li data-drawn="blade-choices">The compressor's blade choices: rung 85's defaults (front-row hub-to-tip 0.5, front-row
           tip Mach 1.4, titanium, the <b>Fly it</b> view's opening map). <b>Blades</b> changes them on its own engine.</li>
         <li data-drawn="fan-blades">With a fan: the fan is sized with the same compressor blade settings, hub-to-tip 0.5
-          included. Real fans have a smaller hub, about 0.3 to 0.4<span id="eng-fan-hub"></span>. A smaller hub always makes
+          included. Real fans have a smaller hub, about 0.3 to 0.4<span id="eng-fan-hub"></span>. A smaller hub nearly always makes
           the fan narrower, but its speed can go either way: the blade sizing re-picks the blade speed with the hub.</li>
         <li data-drawn="fan-shaft">With a fan: which turbine stage turns it. The model has one turbine paying for the fan and
           the compressor together; the drawing gives the last stage to the fan's shaft. With the cooling air charged the model splits them itself:
@@ -1462,6 +1478,8 @@ footer h2.sec { margin: 8px 0 4px; }
           of the fan's face), the core's inlet duct behind the fan, and the fan nozzle's shape. The fan root's heating of the
           core air is drawn inside the compressor, where the model counts it.</li>
         <li data-drawn="fan-speeds">With a fan: the bypass air's speed between the fan and the fan nozzle (interpolated).</li>
+        <li data-drawn="mixer">With a mixed exhaust: the length over which the two streams blend, and the pipe's and the nozzle's radii (the lip's place in
+          the pipe is computed). Real mixers fold the lip into lobes; here it is plain.</li>
         <li data-drawn="ab-hardware">With the afterburner lit: the spray bars, the two rings of flame holders, the flames'
           shape and flicker (±160 K), the burning zone's length, and the parcels' speed through it.</li>
       </ul>
@@ -1484,6 +1502,12 @@ footer h2.sec { margin: 8px 0 4px; }
         <div class="tile"><div class="k">Fan jet over core jet speed</div><div class="v"><span id="v-fan-vr">–</span></div><div class="d" id="d-fan-vr"></div></div>
         <div class="tile"><div class="k">Thrust from the fan</div><div class="v"><span id="v-fan-share">–</span> <span class="u">%</span></div><div class="d" id="d-fan-share"></div></div>
         <div class="tile"><div class="k">Thrust per kg/s of core air</div><div class="v"><span id="v-fan-stc">–</span> <span class="u">N·s/kg</span></div><div class="d" id="d-fan-stc"></div></div>
+      </div>
+      <div class="tiles" id="mix-tiles" hidden style="margin-top:10px">
+        <div class="tile"><div class="k">Mixing saves, each at its best fan</div><div class="v"><span id="v-mix-save">–</span> <span class="u">% fuel per thrust</span></div><div class="d" id="d-mix-save"></div></div>
+        <div class="tile"><div class="k">Best fan pressure ratio, mixed</div><div class="v"><span id="v-mix-best">–</span></div><div class="d" id="d-mix-best"></div></div>
+        <div class="tile"><div class="k">Bypass over core total pressure</div><div class="v"><span id="v-mix-pr">–</span></div><div class="d" id="d-mix-pr"></div></div>
+        <div class="tile"><div class="k">Pressure after mixing, over the core's</div><div class="v"><span id="v-mix-pi">–</span></div><div class="d" id="d-mix-pi"></div></div>
       </div>
       <div class="tiles" id="fly-tiles" hidden style="margin-top:10px">
         <div class="tile"><div class="k">Shaft speed</div><div class="v"><span id="v-nu">–</span> <span class="u">% of design</span></div><div class="d" id="d-nu"></div></div>
@@ -1592,18 +1616,20 @@ footer h2.sec { margin: 8px 0 4px; }
     <div class="card chart" id="fan-card" hidden>
       <h2 class="sec">Fuel against bypass ratio</h2>
       <svg id="fan-chart" viewBox="0 0 640 400" role="img" aria-label="Fuel per thrust and thrust per kilogram of core air against bypass ratio, on this core, at your fan pressure ratio and at each bypass ratio's best"></svg>
-      <div class="legend"><span><span class="sw"></span>at your fan pressure ratio</span><span><span class="sw best"></span>at each bypass ratio's best fan pressure ratio</span>
+      <div class="legend"><span id="fan-legend-sep"><span class="sw"></span>at your fan pressure ratio</span><span id="fan-legend-mix" hidden><span class="sw"></span>mixed, at each bypass ratio's best fan pressure ratio (dot: yours, unlit)</span>
+        <span><span class="sw best"></span>two nozzles, at each bypass ratio's best fan pressure ratio</span>
         <span>hollow dot: the best lies above the knob's top (4)</span><span>gaps: does not run</span><span>vertical line: your bypass ratio</span><span id="fan-progress"></span></div>
       <p class="note">The same core every time: the compressor, burner and turbine as you set them, with a fan of bypass
         ratio 0 to 12 added. Bypass ratio 0 is the turbojet. More bypass air leaving more slowly makes the same core's
-        fuel buy more thrust, so fuel per thrust falls, then flattens. Where your line stops, that much fan at your fan
-        pressure ratio asks more work than the turbine can give. The lower panel is thrust per kilogram of core air, what the fan adds to the same core.</p>
+        fuel buy more thrust, so fuel per thrust falls, then flattens. Where a line stops, no fan runs, or yours asks more work
+        than the turbine can give. The lower panel is thrust per kilogram of core air, what the fan adds to the same core.</p>
     </div>
     <div class="card chart" id="ts-card">
       <h2 class="sec">Temperature–entropy diagram</h2>
       <svg id="ts" viewBox="0 0 640 360" role="img" aria-label="Temperature against entropy for the engine's stations"></svg>
       <div class="legend"><span><span class="sw"></span>this design</span><span id="pin-legend" hidden><span class="sw pin"></span>pinned design</span>
         <span id="ts-fan-legend" hidden><span class="sw bypass"></span>bypass air (2 → 13 → 19)</span>
+        <span id="ts-mix-legend" hidden><span class="sw bypass"></span>bypass air (2 → 13 → 16), into the mixed gas (6A)</span>
         <span>dashed: the exhaust cooling back to the air outside (not part of the engine)</span></div>
     </div>
     <div class="card" id="stations-card">
@@ -1671,7 +1697,16 @@ footer h2.sec { margin: 8px 0 4px; }
   station 13 (the fan exit, a total state) and 19 (the fan's jet, a static state, like 9) are drawn on air. Bypass ratio 0
   is the turbojet, number for number; the turbofan is checked against Mattingly's Example 7-6 (<i>Elements of Gas Turbine
   Propulsion</i>). This view models the design point; <b>Fly it</b> flies the turbofan on two shafts. The streams leave separately,
-  and an afterburner with a fan is not modelled.</p>
+  unless you mix the exhaust; only a mixed exhaust can take an afterburner.</p>
+  <p data-views="design engine"><b>The mixed exhaust.</b> The project's rung 115. Two jets at two temperatures push less than one jet made
+  of both: a jet's speed goes as the square root of its temperature, so heating much cool air a little gains more than cooling a little
+  hot gas loses. The bill is pressure. The core's gas and the bypass air meet at one static pressure (at the lip nothing holds a
+  difference), the core at the Mach number you set; the bypass air's speed and its share of the pipe follow. Mass, momentum and energy
+  over a pipe of constant area then give the mixed gas, and with it the pressure the mixing cost. The bypass air pays its duct, the
+  mixing and the mixer's friction, then the one nozzle with the core; with two nozzles it pays one duct-and-nozzle ratio. The saving
+  tile compares each exhaust at its own best fan, as a designer would. Mixing is complete here; real mixers reach 60 to 85 %, so
+  the real saving is smaller. Checked against the gain NASA measured on a TF30 engine (TM X-3568), it lands within about a fifth.
+  The model weighs no hardware: a mixer needs a longer cowl, whose weight and drag are not counted.</p>
   <p data-views="engine"><b>Engine.</b> The design you set on <b>Design</b> (the same knobs, shown beside it), cut open and
   running. Each change runs that design and reads off it what the picture draws, from the project's own model: the
   station temperatures and pressures, the jet, and the air's speed at the flight and at the compressor face (the Design
@@ -1686,7 +1721,8 @@ footer h2.sec { margin: 8px 0 4px; }
   view's run. With the afterburner lit, its exit temperature and the nozzle throat it needs (opened by the model's ratio;
   the dry throat is marked) are the Design view's run. "Every loss at ideal" sets every efficiency and pressure-loss knob to
   1 on the same gas, the fan's and the afterburner's included; the inlet's shock loss above Mach 1 and the afterburner's
-  heat-addition loss stay, as they are no knob. A fan with the afterburner is not modelled, so not drawn. Like Design, it
+  heat-addition loss stay, as they are no knob. With the exhaust mixed the core's cowl ends behind the turbine, at the share of the pipe the
+  model gives each stream; an ideal twin whose streams cannot meet at your fan pressure ratio says so instead of being drawn. Like Design, it
   draws a design point, not an engine being throttled. With the turbine's cooling air charged, the turbine is drawn with the
   stages the design has and every row's cooling stream with its share of the air; on two shafts the compressor is drawn in
   its two parts, each sized on its own work.</p>
@@ -1907,7 +1943,7 @@ async function makeModel() {
 let model = null, S = null, DEFAULTS = null, last = null, pinned = null, gen = 0;
 const NUM = ["T0", "p0", "M0", "pi_c", "Tt4", "mdot", "pi_d_max", "eta_c", "e_c", "eta_b", "pi_b",
              "eta_t", "e_t", "eta_m", "pi_n", "p_exit", "Tt7", "eta_ab", "pi_fh", "M6",
-             "alpha", "pi_f", "eta_f", "e_f", "pi_fn", "cool_stages", "cool_loading", "cool_pre_swirl",
+             "alpha", "pi_f", "eta_f", "e_f", "pi_fn", "mix_mach", "pi_bd", "pi_mf", "cool_stages", "cool_loading", "cool_pre_swirl",
              "rotor_exit_mach", "rotor_hub_tip", "rotor_safety"];
 // Rung 112 (D14): whether the page OPENS with the turbine's cooling air charged, on every view that can charge it -- 0 or 1,
 // this one number. The model's own defaults stay off. A shared link always names its switch, and one without it was made
@@ -2050,6 +2086,10 @@ const EXPERIMENTS = /* JSON */ [
    "text": "The page opens with the engine paying for the air that keeps its turbine from melting: air taken from the compressor, which skips the burner. Now it costs nothing, as in a textbook. Thrust rises, but the fuel rises a little more, so each kilonewton costs slightly more fuel. Switch the charge back on, and the card lists the air each row of the turbine takes."},
   {"view": "design", "title": "Add a fan: bypass ratio 6", "patch": {"alpha": 6},
    "text": "A fan on the same turbine now blows six kilograms of air around the core for every kilogram through it. Thrust rises and fuel per thrust falls a lot: more air thrown back more slowly leaves less of the fuel's energy behind in the jet. The fan tiles name the best fan pressure ratio for this bypass ratio. Type it in: the fan jet still leaves slower than the core jet, because work passed from one jet to the other loses a share in the turbine and again in the fan. The chart shows fuel per thrust falling with bypass ratio, then flattening."},
+  {"view": "design", "title": "Mix the two jets into one", "patch": {"alpha": 2, "pi_f": 2.3, "mixed": 1},
+   "text": "Two kilograms of air go around the core, and now they are mixed into its hot gas before one shared nozzle. The first mixer tile compares this with two separate nozzles, each at its own best fan: mixing saves a few percent of the fuel. The best fan is also weaker: the mixer wants both streams to arrive at nearly the same pressure, because a pressure difference is thrown away where they meet. Set the Mach number to 0 with the fan re-matched and raise the bypass ratio to 8: the saving turns into a cost."},
+  {"view": "design", "title": "An afterburning turbofan", "patch": {"alpha": 1, "pi_f": 2.8, "mixed": 1, "afterburner": 1},
+   "text": "Fighter engines are built this way: a little bypass air, mixed in, then a second burner. All that bypass air still carries its oxygen, so there is much more to burn than behind a turbojet, and lighting it multiplies the thrust by more. The price is the usual one: fuel per thrust rises steeply."},
   {"view": "fly", "title": "Throttle back to 900 K", "patch": {"Tt4": 900},
    "text": "Both shafts slow, and both compressors' stall margins shrink. A compressor is a row of small wings: at low speed its front stages meet the air at too steep an angle. The margin against stall is thinnest at low power, not high, which is why real engines carry bleed valves and variable stators for starting and idling. (The stall line is a number you choose, so read the trend, not the size.)"},
   {"view": "fly", "title": "Slam the throttle faster", "patch": {"slam": {"ramp": 0.1}},
@@ -2101,6 +2141,7 @@ function setKnob(k, v) { if (linked) { B.lp[k] = v; B.hp[k] = v; } else B[editSp
 const STATION = { "0": "0 · outside air", "2": "2 · compressor face", "3": "3 · compressor exit",
                   "4": "4 · turbine inlet", "5": "5 · turbine exit", "7": "7 · afterburner exit", "9": "9 · nozzle exit",
                   "13": "13 · fan exit (bypass air)", "19": "19 · fan nozzle exit",
+                  "16": "16 · bypass duct's end, at the mixer", "6A": "6A · mixed gas",
                   // Rung 111: the two-shaft stations Fly it shows.
                   "25": "25 · HP compressor face",
                   // Rung 112: behind the first vane row, once its cooling air has joined the gas.
@@ -2201,6 +2242,8 @@ function showSettings() {
   $("ab-on").checked = S.afterburner === 1; $("ab-box").hidden = S.afterburner !== 1;
   // Rung 109: the fan's knobs once there is a bypass stream.
   $("fan-box").hidden = !(S.alpha > 0); mdotNote();
+  // Rung 115: the mixer's knobs in place of the bypass nozzle's.
+  $("mixed-on").checked = S.mixed === 1; $("mix-box").hidden = S.mixed !== 1; $("pi_fn-row").hidden = S.mixed === 1;
   // Rung 112: the design's cooling air; the card with each row's air is shown by a cooled reply (Design and Fly it).
   const charged = S.cooling === 1;
   $("cooling-on").checked = charged; $("cool-air-box").hidden = !charged; $("cool-air-off").hidden = charged;
@@ -4260,6 +4303,25 @@ const PERF_FAN = [
   ["Best fan pressure ratio for this bypass ratio", r => (r.fan && r.fan.best ? r.fan.best.pi_f : NaN), ""],
   ["Fuel per thrust at the best fan pressure ratio", r => (r.fan && r.fan.best ? r.fan.best.tsfc * 1e6 : NaN), "g/(kN·s)", false],
 ];
+// Rung 115: a mixed exhaust's rows; "at your fan" beside the same engine with two nozzles.
+const mv = (r, k) => (r.mixer && typeof r.mixer[k] === "number" ? r.mixer[k] : NaN);
+const PERF_MIX = [
+  ["Mixed exhaust: bypass ratio", r => mv(r, "alpha"), ""],
+  ["Mixed exhaust: all the air (core and bypass)", r => mv(r, "mdot_total"), "kg/s"],
+  ["Mixed exhaust: thrust per kg/s of core air", r => mv(r, "thrust_per_core"), "N·s/kg", true],
+  ["Bypass over core total pressure at the mixer", r => mv(r, "pressure_ratio"), ""],
+  ["Static pressure where they meet", r => mv(r, "p_meet") / 1e3, "kPa"],
+  ["Bypass air Mach number at the mixer", r => mv(r, "M16"), ""],
+  ["Mixed gas Mach number", r => mv(r, "M6A"), ""],
+  ["Bypass over core area at the mixer", r => mv(r, "area_ratio"), ""],
+  ["Total pressure after mixing over the core's (before friction)", r => mv(r, "pi_mix"), "", true],
+  ["Fan pressure ratio at which the streams match", r => mv(r, "matched"), ""],
+  ["Best fan pressure ratio, mixed", r => (r.mixer && r.mixer.best ? r.mixer.best.pi_f : NaN), ""],
+  ["Fuel per thrust at it", r => (r.mixer && r.mixer.best ? r.mixer.best.tsfc * 1e6 : NaN), "g/(kN·s)", false],
+  ["Best fan pressure ratio, two nozzles", r => (r.mixer && r.mixer.separate_best ? r.mixer.separate_best.pi_f : NaN), ""],
+  ["Fuel per thrust at it, two nozzles", r => (r.mixer && r.mixer.separate_best ? r.mixer.separate_best.tsfc * 1e6 : NaN), "g/(kN·s)", false],
+  ["Fuel per thrust with two nozzles at your fan pressure ratio, unlit", r => (r.mixer && r.mixer.separate ? r.mixer.separate.tsfc * 1e6 : NaN), "g/(kN·s)", false],
+];
 // Fly it: the operating point's own numbers (a design result lacks them, and shows "–").
 const smv = (r, k) => (r.stall && r.stall.kind === "margin" && typeof r.stall[k] === "number" ? r.stall[k] * 100 : NaN);
 const PERF_FLY = [
@@ -4357,7 +4419,25 @@ function render() {
     const jet = a.chart[0] && a.chart[0].current;
     $("d-fan-stc").textContent = p ? delta(a.thrust_per_core, p.fan ? p.fan.thrust_per_core : p.specific_thrust, true)[0]
       : jet ? `the core alone: ${fmt(jet.st_core)} (${fmt(a.thrust_per_core / jet.st_core, 3)} ×)` : "";
-  } else if (mode === "design") splitNote();
+  } else if (mode === "design" && !(S.alpha > 0)) splitNote();
+  // Rung 115: a mixed exhaust's tiles.
+  const mix = mode === "design" && r.mixer;
+  $("mix-tiles").hidden = !mix; if (mix) $("fan-card").hidden = false;
+  $("fan-legend-sep").hidden = !!mix; $("fan-legend-mix").hidden = !mix; $("ts-mix-legend").hidden = !mix;
+  if (mix) {
+    const a = r.mixer, b = a.best, q = a.separate_best, mine = r.settings.pi_f ?? DEFAULTS.pi_f, wait = r.cooling && r.cooling.fan_pending;
+    $("v-mix-save").textContent = b && q ? fmt((1 - b.tsfc / q.tsfc) * 100, 3) : "–";
+    $("d-mix-save").textContent = b && q ? `two nozzles do best at ${fmt(q.pi_f, 4)}${q.at_top ? " (the knob's top)" : ""}: ${fmt(q.tsfc * 1e6)} g/(kN·s)` : wait ? "searching…" : "";
+    $("v-mix-best").textContent = b ? fmt(b.pi_f, 4) : "–";
+    $("d-mix-best").textContent = b ? `runs from ${fmt(b.lo, 3)} to ${fmt(b.hi, 3)}${a.matched ? `; the streams match at ${fmt(a.matched, 4)}` : ""}; `
+      + (Math.abs(b.pi_f - mine) < 5e-4 ? "yours is the best" : `yours ${fmt(mine, 4)}, at the best ${fmt((1 - b.tsfc / (r.afterburner ? r.afterburner.none.tsfc : r.tsfc)) * 100, 2)} % less fuel per thrust`)
+      : wait ? "searching…" : "";
+    if (b) $("pi_f-note").textContent = `best for this bypass ratio: ${fmt(b.pi_f, 4)}` + (b.at_top ? " (the knob's top)" : "");
+    $("v-mix-pr").textContent = fmt(a.pressure_ratio, 4);
+    $("d-mix-pr").textContent = `they meet at ${fmt(a.p_meet / 1e3, 4)} kPa: core Mach ${fmt(a.M6, 3)}, bypass air Mach ${fmt(a.M16, 3)} through ${fmt(a.area_ratio, 3)} × the core's area`;
+    $("v-mix-pi").textContent = fmt(a.pi_mix, 4);
+    $("d-mix-pi").textContent = `before friction; the mixed gas runs at Mach ${fmt(a.M6A, 3)}`;
+  }
   if (r.nu !== undefined) {
     tile("nu", x => x.nu * 100, true); tile("pic", x => x.settings.pi_c, true); tile("mdot", x => x.mdot_air, true);
     const sm = r.stall.kind === "margin";
@@ -4414,7 +4494,7 @@ function render() {
   const pb = $("perf").tBodies[0]; pb.innerHTML = "";
   $("perf-pin").textContent = p ? "Pinned" : ""; $("perf-delta").textContent = p ? "Change" : "";
   const rows = (r.nu !== undefined ? PERF_FLY.concat(PERF) : r.two ? PERF_TWO.concat(PERF) : PERF)
-    .concat(r.fan || (p && p.fan) ? PERF_FAN : []);
+    .concat(r.fan || (p && p.fan) ? PERF_FAN : []).concat(r.mixer || (p && p.mixer) ? PERF_MIX : []);
   for (const [name, f, unit, up] of rows) {
     const tr = pb.insertRow();
     tr.insertCell().textContent = name + (unit ? " (" + unit + ")" : "");
@@ -4424,8 +4504,19 @@ function render() {
     if (p) { const [t, cls] = delta(f(r), f(p), up); c.textContent = t; c.className = "delta " + cls; }
   }
   drawTs();
-  if (fan) drawFan();
+  if (fan || mix) drawFan();
   if (r.nu !== undefined || r.two) drawMap();
+}
+
+// Rung 115: the fan pressure ratio at which the two streams reach the mixer with one total pressure (where none does inside the
+// knob's range, the best one that runs).
+async function matchFan() {
+  const t = await model.ask(JSON.stringify({ op: "mixer_fan", settings: S }));
+  if (t.trap || !t.reply.ok) { $("mix-note").textContent = t.trap ? "The model stopped on this design." : t.reply.reason; return; }
+  const m = t.reply;
+  S.pi_f = Math.round((m.matched ?? m.best) * 1000) / 1000;
+  $("mix-note").textContent = `runs from ${fmt(m.lo, 3)} to ${fmt(m.hi, 3)}`;
+  showSettings(); await runNow();
 }
 
 // Rung 112: with the cooling air charged, the fan's best pressure ratio and the chart are asked for after the run, one
@@ -4435,22 +4526,25 @@ function stopFan() { fanGen++; clearTimeout(fanTimer); $("fan-progress").textCon
 function fillFan() {
   const r = last, my = fanGen;
   window.sandbox.fanState = null;
-  if (!r.fan || !r.cooling || r.cooling.fan_pending !== 1) return;
+  const box = r.fan || r.mixer;                            // rung 115: the same questions for a mixed exhaust
+  if (!box || !r.cooling || r.cooling.fan_pending !== 1) return;
   window.sandbox.fanState = "running";
   const settings = { ...S }, off = () => my !== fanGen || mode !== "design" || last !== r;
   const ask = async alpha => {
     const t = await model.ask(JSON.stringify({ op: "cooled_fan_point", settings, alpha }));
-    return !t.trap && t.reply.ok ? { alpha, current: t.reply.current, best: t.reply.best } : { alpha, current: null, best: null };
+    return !t.trap && t.reply.ok ? { alpha, current: t.reply.current, best: t.reply.best, mixed: t.reply.mixed ?? null, matched: t.reply.matched ?? null }
+                                 : { alpha, current: null, best: null, mixed: null, matched: null };
   };
   fanTimer = setTimeout(async () => {
-    const own = await ask(r.fan.alpha), n = r.cooling.fan_max;
+    const own = await ask(box.alpha), n = r.cooling.fan_max;
     if (off()) return;
-    r.fan.best = own.best; r.cooling.fan_pending = 0; render();
+    if (r.mixer) Object.assign(r.mixer, { best: own.mixed, separate_best: own.best, matched: own.matched }); else r.fan.best = own.best;
+    r.cooling.fan_pending = 0; render();
     for (let a = 0; a <= n; a++) {
       $("fan-progress").textContent = `bypass ratio ${a} of ${n}…`;
       const q = a === own.alpha ? own : await ask(a);
       if (off()) return;
-      r.fan.chart.push(q); render();
+      box.chart.push(q); render();
     }
     $("fan-progress").textContent = ""; window.sandbox.fanState = "done";
   }, 200);
@@ -4459,17 +4553,20 @@ function fillFan() {
 // Rung 109: fuel per thrust (top) and thrust per kilogram of core air (bottom) against bypass ratio, on this core, at your
 // fan pressure ratio (solid) and at each bypass ratio's best (dashed). A setting that does not run is a gap.
 function drawFan() {
-  const svg = $("fan-chart"), ch = last.fan.chart, a = last.fan.alpha;
+  // Rung 115: mixed, the solid line is the mixed exhaust at its own best fan and the dashed one still two nozzles at theirs.
+  const mix = !last.fan, box = last.fan || last.mixer, svg = $("fan-chart"), ch = box.chart, a = box.alpha;
+  const mine = c => (mix ? c.mixed || (c.alpha === 0 ? c.current : null) : c.current), dry = mix && last.afterburner ? last.afterburner.none : last;
+  const perCore = mix && last.afterburner ? dry.thrust / last.settings.mdot : box.thrust_per_core;
   if (!ch.length) { svg.innerHTML = ""; return; }        // rung 112: the charged chart is still on its way
   const x1 = last.cooling ? last.cooling.fan_max : ch[ch.length - 1].alpha;
-  const cur = k => ch.map(c => (c.current ? [c.alpha, k === "tsfc" ? c.current.tsfc * 1e6 : c.current.st_core] : null));
+  const cur = k => ch.map(c => (mine(c) ? [c.alpha, k === "tsfc" ? mine(c).tsfc * 1e6 : mine(c).st_core] : null));
   const best = k => ch.map(c => (c.best ? [c.alpha, k === "tsfc" ? c.best.tsfc * 1e6 : c.best.st_core] : null));
   const here = a <= x1;
   const range = (k, now) => {
     const v = cur(k).concat(best(k)).filter(q => q).map(q => q[1]).concat(here ? [now] : []);
     let lo = Math.min(...v), hi = Math.max(...v); const pad = (hi - lo) * 0.1 || 1; return [lo - pad, hi + pad];
   };
-  const [t0, t1] = range("tsfc", last.tsfc * 1e6), [f0, f1] = range("st", last.fan.thrust_per_core);
+  const [t0, t1] = range("tsfc", dry.tsfc * 1e6), [f0, f1] = range("st", perCore);
   const top = frame(0, x1, t0, t1, { L: 58, R: 16, T: 12, B: 222, W: 640, H: 400, ny: 4 }, null, "g/(kN·s)");
   const bot = frame(0, x1, f0, f1, { L: 58, R: 16, T: 200, B: 40, W: 640, H: 400, ny: 4 }, "bypass ratio", "N·s/kg core air");
   let g = top.g + bot.g;
@@ -4483,7 +4580,7 @@ function drawFan() {
   }
   if (here) {
     g += `<line class="here" x1="${top.X(a)}" x2="${top.X(a)}" y1="12" y2="360"/>`;
-    g += `<circle class="now" cx="${top.X(a)}" cy="${top.Y(last.tsfc * 1e6)}" r="4.5"/><circle class="now" cx="${bot.X(a)}" cy="${bot.Y(last.fan.thrust_per_core)}" r="4.5"/>`;
+    g += `<circle class="now" cx="${top.X(a)}" cy="${top.Y(dry.tsfc * 1e6)}" r="4.5"/><circle class="now" cx="${bot.X(a)}" cy="${bot.Y(perCore)}" r="4.5"/>`;
   }
   svg.innerHTML = g;
 }
@@ -4492,7 +4589,9 @@ function drawTs() {
   const svg = $("ts"), W = 640, H = 360, L = 58, R = 16, T = 14, B = 40;
   // Every drawn (s, T): the station points and the two curved heat-exchange legs.
   const pts = r => r.ts.concat(r.ts_burner.map(([s, T]) => ({ s, T })), r.ts_reject.map(([s, T]) => ({ s, T })),
-                               (r.ts_afterburner || []).map(([s, T]) => ({ s, T })), r.ts_fan || []);
+                               (r.ts_afterburner || []).map(([s, T]) => ({ s, T })), tsBy(r) || []);
+  // Rung 115: mixed, the bypass air ends where it meets the core's gas (6A).
+  function tsBy(r) { return r.ts_fan || (r.mixer ? r.mixer.ts : null); }
   const all = pts(last).concat(pinned ? pts(pinned) : []);
   let s0 = Math.min(...all.map(q => q.s)), s1 = Math.max(...all.map(q => q.s));
   let t0 = Math.min(...all.map(q => q.T)), t1 = Math.max(...all.map(q => q.T));
@@ -4513,16 +4612,16 @@ function drawTs() {
     // Rung 102: a lit afterburner's heat addition (5→7) is a third curve, between the turbine and the nozzle.
     // Rung 112: with the cooling air charged, through the stations between the compressors (25) and in the turbine (41, 45).
     const on = l => (r.cooling && r.ts.some(p => p.label === l) ? [at(l)] : []);
-    return line([at("0"), at("2")].concat(on("25"), r.ts_burner, on("41"), on("45"), [at("5")], r.ts_afterburner || [], [at("9")])); };
+    return line([at("0"), at("2")].concat(on("25"), r.ts_burner, on("41"), on("45"), [at("5")], r.mixer ? [at("6A")] : [], r.ts_afterburner || [], [at("9")])); };
   // Rung 109: the bypass air leaves the core's path at the fan face (2), through the fan (13) and out of its own nozzle (19).
-  const bypass = r => { const q = r.ts.find(p => p.label === "2"); return line([[q.s, q.T]].concat(r.ts_fan.map(p => [p.s, p.T]))); };
+  const bypass = r => { const q = r.ts.find(p => p.label === "2"); return line([[q.s, q.T]].concat(tsBy(r).concat(r.mixer ? r.ts.filter(p => p.label === "6A") : []).map(p => [p.s, p.T]))); };
   if (pinned) g += `<path class="pinned" d="${engine(pinned)} ${line(pinned.ts_reject).replace("M", "L")}"/>`;
-  if (pinned && pinned.ts_fan) g += `<path class="pinned" d="${bypass(pinned)}"/>`;
+  if (pinned && tsBy(pinned)) g += `<path class="pinned" d="${bypass(pinned)}"/>`;
   g += `<path class="cycle" d="${engine(last)}"/>`;
   g += `<path class="reject" d="${line(last.ts_reject)}"/>`;
-  if (last.ts_fan) {
+  if (tsBy(last)) {
     g += `<path class="fanpath" d="${bypass(last)}"/>`;
-    for (const q of last.ts_fan) g += `<circle class="fpt" cx="${X(q.s)}" cy="${Y(q.T)}" r="3.5"/><text class="ptl" x="${X(q.s) + 6}" y="${Y(q.T) + 14}">${q.label}</text>`;
+    for (const q of tsBy(last)) g += `<circle class="fpt" cx="${X(q.s)}" cy="${Y(q.T)}" r="3.5"/><text class="ptl" x="${X(q.s) + 6}" y="${Y(q.T) + 14}">${q.label}</text>`;
   }
   for (const q of last.ts) g += `<circle class="pt" cx="${X(q.s)}" cy="${Y(q.T)}" r="3.5"/><text class="ptl" x="${X(q.s) + 6}" y="${Y(q.T) + (q.label === "41" || (q.label === "5" && last.cooling && last.ts.some(p => p.label === "45")) ? 14 : -6)}">${q.label}</text>`;
   svg.innerHTML = g;
@@ -4545,6 +4644,8 @@ function wire() {
     if (k === "alpha") $("fan-box").hidden = !(v > 0);        // rung 109: the fan's knobs appear with a bypass stream
     if (k === "alpha" || k === "mdot") mdotNote();
   });
+  $("mixed-on").addEventListener("change", () => { S.mixed = $("mixed-on").checked ? 1 : 0; showSettings(); change(); });       // rung 115
+  $("mix-fan").addEventListener("click", matchFan);
   $("cooling-on").addEventListener("change", () => { S.cooling = $("cooling-on").checked ? 1 : 0; showSettings(); change(); });     // rung 112
   $("ab-on").addEventListener("change", () => { S.afterburner = $("ab-on").checked ? 1 : 0; showSettings(); change(); });
   for (const [id, k] of Object.entries(FLY_NUM)) knob($(id), $(id + "-r"), v => { F[k] = v; });
@@ -4802,12 +4903,18 @@ const ENG = (() => {
   }
   // The nacelle's inner wall (a fan only): the fan's tip, then converging to the fan nozzle's exit.
   const nacIn = x => pw(NAC, x, true);
-  const coreOuter = x => Rc(x) + SKIN;    // the core's cowl, outside: the bypass duct's inner wall
+  const coreOuter = x => Rc(x) + skin(x);    // the core's cowl, outside: the bypass duct's inner wall
+  const skin = x => (G && G.mix ? SKIN * (1 - seg(x, MXX.lip - 60, MXX.lip)) : SKIN);     // mixed, the cowl ends in an edge
   const SKIN = 12, NSKIN = 14, LIN_IN0 = 74, LIN_OUT0 = 128, LIN_X0 = 612, LIN_X1 = 792, HOLES = [[690, 700], [735, 745]];
   let LIN_IN = LIN_IN0, LIN_OUT = LIN_OUT0;
   // Rung 112, the cooling air charged: where the streams run and how wide they are (drawn), and what was drawn of them.
   const COOL_W = 240, COOL_MIN = 1.6, X41 = () => TURB[0].stator[1], X45 = () => T0X + G.nH * (T1X - T0X) / G.nT,
         X25 = () => C0 + G.kL * (C1 - C0) / G.K;
+  // Rung 115, a mixed exhaust: the cowl's lip (stations 5/16 -> the meeting) and the mixed gas (6A); the nacelle runs on to the
+  // one nozzle. The lip's radius in the pipe is the model's area ratio; the rest is drawn.
+  const MXX = { lip: 925, s6a: 985 }, PIPE_MAX = 188;
+  let RPIPE = 0, RLIP = 0;
+  const nacEnd = () => (G && G.mix ? X.s9 : FX.s19), mixT = x => smooth(seg(x, MXX.lip, MXX.s6a));
   let compT = [], turbT = [], streams = [], lpRows = 0, lpTurb = 0;
   let COMP = [], TURB = [], FANR = [], G = null, rowsDrawn = 0, turbDrawn = 0, fanDrawn = 0, lastRps = 0, lastFanRps = 0;
   // Rows spaced to fit the count in the drawn length: a rotor, a gap, a stator per stage.
@@ -4843,6 +4950,16 @@ const ENG = (() => {
       NAC = [[0, FT * 0.96], [FX.nlip, FT * 0.96], [FX.fan0, FT], [FX.s13 + 10, FT], [FX.s19, exitR], [1400, exitR]];
     }
     RC_K = rc.map(([x, r]) => [x, r * RS]);
+    if (G.mix) {     // the core's casing to the lip, then the pipe both streams share, inside the nacelle's wall
+      const k = Math.sqrt(1 + G.mix.area);
+      RLIP = Math.min(pw(rc, MXX.lip, true) * RS, PIPE_MAX / k); RPIPE = RLIP * k;
+      const th = G.conv ? X.s9 : X.throat, s = G.ab ? G.ab.scale : 1, dry = Math.min((G.conv ? DRY_CONV : DRY_CD) / 150, 0.98 / s) * RPIPE;
+      G.mix.dry = dry;
+      const pipe = [[MXX.lip, RPIPE], [G.ab ? ABX.s7 : X.jp, RPIPE], [th, dry * s]].concat(G.conv ? [] : [[X.s9, dry * s * 124 / 108]]);
+      pipe.push([1400, pipe[pipe.length - 1][1]]);
+      RC_K = RC_K.filter(([x]) => x < 850).concat([[MXX.lip - 0.01, RLIP]], pipe);
+      NAC = NAC.slice(0, 4).concat(pipe);
+    }
     RH_K = RH_K0.map(([x, r]) => [x === 270 ? X.face : x, r * RS]);
     LIN_IN = LIN_IN0 * RS; LIN_OUT = LIN_OUT0 * RS;
   }
@@ -4866,6 +4983,7 @@ const ENG = (() => {
       if (x < X.s4) return lerp(G.flame, Tt4, smooth(seg(x, FLAME_X, X.s4)));
     }
     if (x < X.s5) return pw(turbT, x);
+    if (G.mix) return x < MXX.lip ? Tt5 : lerp(Tt5, tMixed(x), mixT(x));
     const th = G.conv ? X.s9 : X.throat;
     if (G.ab) {      // the afterburner: the turbine's exit gas to its holders, then burning up to the model's Tt7
       const Tt7 = st["7"].Tt;
@@ -4879,6 +4997,14 @@ const ENG = (() => {
     if (x < X.s9) return lerp(G.throatT, G.T9, seg(x, th, X.s9));
     return G.T9;
   }
+  // The mixed gas behind the lip (rung 115): 6A to the nozzle, the burning zone between if lit.
+  function tMixed(x) {
+    const t6 = G.st["6A"].Tt, th = G.conv ? X.s9 : X.throat, from = G.ab ? ABX.s7 : Math.max(X.jp, MXX.s6a), hot = G.ab ? G.st["7"].Tt : t6;
+    if (G.ab && x < from) return x < ABX.hold ? t6 : lerp(t6, hot, smooth(seg(x, ABX.hold, from)));
+    if (x < from) return t6;
+    if (x < th) return lerp(hot, G.throatT, smooth(seg(x, from, th)));
+    return x < X.s9 ? lerp(G.throatT, G.T9, seg(x, th, X.s9)) : G.T9;
+  }
   function ptgas(x) {
     const st = G.st, k = [[X.s0, st["0"].pt]];
     if (G.fan) k.push([FX.fan0, st["2"].pt]);
@@ -4888,6 +5014,7 @@ const ENG = (() => {
     if (st["41"]) k.push([X41(), st["41"].pt]);
     if (st["45"]) k.push([X45(), st["45"].pt]);
     k.push([X.s5, st["5"].pt]);
+    if (G.mix) k.push([MXX.lip, st["5"].pt], [MXX.s6a, st["6A"].pt]);
     if (G.ab) k.push([ABX.s7, st["7"].pt]);
     k.push([X.s9, st["9"].pt]);
     return logPw(k, x);
@@ -4925,6 +5052,7 @@ const ENG = (() => {
   // ---- the bypass stream (a fan only): its temperature, total pressure and speed along the duct and in its jet
   function TgasBy(x) {
     const f = G.fan, Tt2 = G.st["2"].Tt;
+    if (G.mix && x >= FX.s13) return x < MXX.lip ? f.Tt13 : lerp(f.Tt13, tMixed(x), mixT(x));
     if (x < FX.nlip) return G.T0;
     if (x < FX.fan0) return lerp(G.T0, Tt2, seg(x, FX.nlip, FX.fan0));
     if (x < FX.s13) return lerp(Tt2, f.Tt13, seg(x, FX.fan0, FX.s13));
@@ -4933,29 +5061,35 @@ const ENG = (() => {
     if (x < FX.s19) return lerp(f.throatT, f.T19, seg(x, FX.fthroat, FX.s19));
     return f.T19;
   }
-  const ptBy = x => logPw([[X.s0, G.st["0"].pt], [FX.fan0, G.st["2"].pt], [FX.s13, G.st["13"].pt], [FX.s19, G.st["19"].pt]], x);
+  const ptBy = x => G.mix ? (x > MXX.s6a ? ptgas(x) : logPw([[X.s0, G.st["0"].pt], [FX.fan0, G.st["2"].pt], [FX.s13, G.st["13"].pt], [MXX.lip, G.st["16"].pt], [MXX.s6a, G.st["6A"].pt]], x)) : logPw([[X.s0, G.st["0"].pt], [FX.fan0, G.st["2"].pt], [FX.s13, G.st["13"].pt], [FX.s19, G.st["19"].pt]], x);
   function bySpeedAt(x) {
     const f = G.fan, Vin = G.V0 > 0 ? G.V0 : 0.5 * f.vx;
     if (x < FX.nlip) return Vin * PX;
     if (x < FX.fan0) return lerp(Vin, f.vx, seg(x, FX.nlip, FX.fan0)) * PX;
     if (x < FX.s13) return f.vx * PX;
+    if (G.mix) return x < MXX.s6a ? lerp(f.vx * PX, speedAt(MXX.s6a), smooth(seg(x, FX.s13, MXX.s6a))) : speedAt(x);
     if (x < FX.s19) return lerp(f.vx, f.V19, smooth(seg(x, FX.s13, FX.s19))) * PX;
     return f.V19 * PX * lerp(1, 0.8, seg(x, FX.s19, W));
   }
   // The two streams' radial bands at x: [inner, outer] radius, px.
   function coreBand(x) {
     if (G.fan && x < FX.split) return [Rh(x), RSPLIT];
+    if (G.mix && x >= MXX.lip) return [Rh(x), lerp(RLIP, Rc(x), mixT(x))];
     return [Rh(x), Rc(x)];
   }
   function byBand(x) {
     if (x < FX.split) return [RSPLIT, nacIn(x)];
+    if (G.mix) return x < MXX.lip ? [coreOuter(x), nacIn(x)] : [lerp(RLIP, Rh(x), mixT(x)), Rc(x)];
     if (x <= FX.s19) return [coreOuter(x), nacIn(x)];
     const inner = coreOuter(Math.min(x, X.s9)), outer = nacIn(FX.s19) + (x - FX.s19) * 0.1;
     return [inner, Math.max(outer, inner + 8)];
   }
   function regionAt(x, y) {
     const r = Math.abs(y - CY);
-    if (G.fan && x >= FX.split && (x <= FX.s19 ? r > coreOuter(x) : r > coreOuter(Math.min(x, X.s9)) && r < byBand(x)[1] + 20)) {
+    if (G.mix && x >= FX.split) {
+      if (x < MXX.lip && r > coreOuter(x)) return "Bypass duct";
+      if (x >= MXX.lip && x < (G.ab ? ABX.hold - 25 : MXX.s6a + 10)) return "Mixer";
+    } else if (G.fan && x >= FX.split && (x <= FX.s19 ? r > coreOuter(x) : r > coreOuter(Math.min(x, X.s9)) && r < byBand(x)[1] + 20)) {
       return x < FX.fthroat ? "Bypass duct" : x < FX.s19 ? "Fan nozzle" : "Fan jet";
     }
     if (G.fan && x < FX.split) {
@@ -5082,9 +5216,9 @@ const ENG = (() => {
     for (let x = x1 - 4; x >= x0; x -= 4) ctx.lineTo(x, CY + s * rIn(x));
     ctx.closePath();
   }
-  const casingPath = top => wallPath(top, Rc, () => SKIN, X.lip, X.s9);
-  const nacTh = x => NSKIN * (0.55 + 0.45 * Math.sin(Math.PI * seg(x, FX.nlip, FX.s19)));
-  const nacellePath = top => wallPath(top, nacIn, nacTh, FX.nlip, FX.s19);
+  const casingPath = top => wallPath(top, Rc, skin, X.lip, G.mix ? MXX.lip - 1 : X.s9);
+  const nacTh = x => NSKIN * (0.55 + 0.45 * Math.sin(Math.PI * seg(x, FX.nlip, nacEnd())));
+  const nacellePath = top => wallPath(top, nacIn, nacTh, FX.nlip, nacEnd());
   function hubPath() {
     ctx.beginPath(); ctx.moveTo(X.tip, CY);
     for (let x = X.tip; x <= 1000; x += 3) ctx.lineTo(x, CY - Rh(x));
@@ -5200,8 +5334,8 @@ const ENG = (() => {
     if (G.fan) { // the bypass duct's far wall
       const g = ctx.createLinearGradient(0, CY - FT, 0, CY + FT); g.addColorStop(0, TK.boreLo); g.addColorStop(.5, TK.bore); g.addColorStop(1, TK.boreLo);
       ctx.fillStyle = g; ctx.globalAlpha = .55; ctx.beginPath(); ctx.moveTo(FX.nlip, CY - nacIn(FX.nlip));
-      for (let x = FX.nlip; x <= FX.s19; x += 4) ctx.lineTo(x, CY - nacIn(x));
-      for (let x = FX.s19; x >= FX.nlip; x -= 4) ctx.lineTo(x, CY + nacIn(x));
+      for (let x = FX.nlip; x <= nacEnd(); x += 4) ctx.lineTo(x, CY - nacIn(x));
+      for (let x = nacEnd(); x >= FX.nlip; x -= 4) ctx.lineTo(x, CY + nacIn(x));
       ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
     }
     { // the bore: the casing's far inner wall
@@ -5262,7 +5396,7 @@ const ENG = (() => {
     const tail0 = clamp(G.V0 * PX * .045, 1.5, 30);
     ctx.strokeStyle = colorT(G.T0); ctx.lineWidth = 1.6; ctx.globalAlpha = .45;
     for (const o of OUT) {
-      const base = G.fan ? nacIn(clamp(o.x, FX.nlip, FX.s19)) + NSKIN : Rc(clamp(o.x, X.lip, X.s9)) + SKIN;
+      const base = G.fan ? nacIn(clamp(o.x, FX.nlip, nacEnd())) + NSKIN : Rc(clamp(o.x, X.lip, X.s9)) + SKIN;
       const y = CY + o.s * (base + 10 + o.e * 50);
       ctx.beginPath(); ctx.moveTo(o.x - tail0, y); ctx.lineTo(o.x, y); ctx.stroke();
     }
@@ -5291,7 +5425,7 @@ const ENG = (() => {
       }
     }
     if (G.ab) {  // the dry nozzle's throat, dashed: the lit throat is opened by the model's ratio
-      const dry = (G.conv ? DRY_CONV : DRY_CD) * RS, xt = G.conv ? X.s9 : X.throat;
+      const dry = G.mix ? G.mix.dry : (G.conv ? DRY_CONV : DRY_CD) * RS, xt = G.conv ? X.s9 : X.throat;
       ctx.setLineDash([2, 3]); ctx.strokeStyle = TK.station; ctx.lineWidth = 1.2; ctx.globalAlpha = .8;
       for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(xt - 26, CY + s * dry); ctx.lineTo(xt + 26, CY + s * dry); ctx.stroke(); }
       ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -5303,7 +5437,7 @@ const ENG = (() => {
     for (const [n, x] of STN) {
       if (x === null) continue;
       let r = x < X.lip || x > X.s9 ? 150 * RS : Rc(x) + SKIN;
-      if (G.fan && x >= FX.nlip && x <= FX.s19) r = nacIn(x) + nacTh(x);
+      if (G.fan && x >= FX.nlip && x <= nacEnd()) r = nacIn(x) + nacTh(x);
       else if (G.fan && x < FX.nlip) r = FT + NSKIN;
       const top = 70, bottom = below(n) ? H - 62 : H - 10;
       if (CY - r > top) { ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, CY - r); ctx.stroke(); }
@@ -5334,7 +5468,7 @@ const ENG = (() => {
   // ---- the HTML around it: the stations this engine has (a fan adds 13 and 19 and moves 2 to its face; a lit
   // afterburner adds 7)
   let STN = [];
-  const STN_SIDE = { "4": " end", "5": " start" }, BELOW = new Set(["0", "13", "19"]);
+  const STN_SIDE = { "4": " end", "5": " start", "6A": " start" }, BELOW = new Set(["0", "13", "16", "19"]);
   const below = n => !!(G && ((G.fan && BELOW.has(n)) || n === "25"));
   function stations() {
     STN = [["0", X.s0, "free stream"]];
@@ -5342,12 +5476,13 @@ const ENG = (() => {
     else STN.push(["2", X.face, "compressor face"]);
     if (G.st["25"]) STN.push(["25", X25(), "HP face"]);
     STN.push(["3", X.s3, "compressor exit"]);
-    if (G.fan) STN.push(["19", FX.s19, "fan nozzle exit"]);
+    if (G.fan && !G.mix) STN.push(["19", FX.s19, "fan nozzle exit"]);
     STN.push(["4", X.s4, "turbine inlet"]);
     // Inside the turbine (rung 112): tiles only -- there is no room between 4 and 5 for their names on the drawing.
     if (G.st["41"]) STN.push(["41", null, "first rotor inlet"]);
     if (G.st["45"]) STN.push(["45", null, "LP turbine inlet"]);
     STN.push(["5", X.s5, "turbine exit"]);
+    if (G.mix) STN.push(["16", MXX.lip, "bypass air meets it"], ["6A", MXX.s6a, "mixed gas"]);
     if (G.ab) STN.push(["7", ABX.s7, "afterburner exit"]);
     STN.push(["9", X.s9, "nozzle exit"]);
     $("eng-stations").innerHTML = STN.filter(q => q[1] !== null).map(([n, x, l]) => below(n)
@@ -5369,6 +5504,7 @@ const ENG = (() => {
     const where = regionAt(x, y), by = G.fan && /^(Bypass|Fan nozzle|Fan jet)/.test(where);
     const T = by ? TgasBy(x) : Tgas(x), pt = by ? ptBy(x) : ptgas(x);
     const f = by || x < X.dome ? 0 : x >= (G.ab ? ABX.hold : W) ? G.st["9"].far
+      : G.mix && x >= MXX.lip ? G.st["6A"].far
       : x >= X.s5 ? G.st["5"].far : G.st["45"] && x >= X45() ? G.st["45"].far : G.st["41"] && x >= X41() ? G.st["41"].far : G.st["4"].far;
     probe.hidden = false;
     probe.innerHTML = `<div class="r">${where}</div><div class="v"><span>T</span><span>${K_(T)}</span></div><div class="v"><span>pt</span><span>${kPa(pt)}</span></div><div class="v"><span>f</span><span>${f.toFixed(4)}</span></div>`;
@@ -5389,7 +5525,7 @@ const ENG = (() => {
   function set(r, flame) {
     const run = r.run, st = {};
     for (const s of run.stations) st[s.label] = s;
-    const kind = (G && G.fan ? "fan" : "") + (G && G.ab ? "ab" : "");
+    const kind = (G && G.fan ? "fan" : "") + (G && G.mix ? "mix" : "") + (G && G.ab ? "ab" : "");
     // Rung 112: kL low-pressure compressor stages ahead of the others (0: one compressor), nH turbine stages on the
     // high-pressure shaft, and the low-pressure shaft's one turn rate (the fan's where there is one; null: one shaft).
     const lp = r.lp_compressor || null, kL = lp ? lp.stages : 0, cool = run.cooling || null;
@@ -5398,7 +5534,8 @@ const ENG = (() => {
           nH: cool ? cool.turbine[0] : r.turbine_stages - (r.fan ? 1 : 0),
           nT: r.turbine_stages, rpm: r.compressor.rpm, flame, throatT: r.throat.t, conv: run.settings.nozzle === "convergent",
           fan: r.fan ? { K: r.fan.stages, rpm: r.fan.rpm, ratio: r.fan.radius_ratio, h: r.fan.h, share: r.fan.bypass_share,
-                         vx: r.fan.vx, throatT: r.fan.throat.t, Tt13: st["13"].Tt, T19: run.fan.T19, V19: run.fan.V19 } : null,
+                         vx: r.fan.vx, throatT: run.mixer ? null : r.fan.throat.t, Tt13: st["13"].Tt, T19: run.mixer ? null : run.fan.T19, V19: run.mixer ? null : run.fan.V19 } : null,
+          mix: run.mixer ? { area: run.mixer.area_ratio } : null,
           ab: run.afterburner ? { scale: r.ab_throat_scale } : null };
     layout();
     COMP = rows(G.K, C0, C1, true); TURB = rows(G.nT, T0X, T1X, false);
@@ -5408,7 +5545,7 @@ const ENG = (() => {
     $("eng-nturb").textContent = String(G.nT);
     stations();
     // A new engine kind (or the first) re-seeds the parcels: a fan's share, or none, is fixed per parcel.
-    const kindNow = (G.fan ? "fan" : "") + (G.ab ? "ab" : "");
+    const kindNow = (G.fan ? "fan" : "") + (G.mix ? "mix" : "") + (G.ab ? "ab" : "");
     if (!P.length || kind !== kindNow || (G.fan && P.filter(p => p.byp).length !== Math.round(P.length * G.fan.share))) {
       seed(); for (let i = 0; i < 90; i++) advance(1 / 30);
     }
@@ -5426,11 +5563,15 @@ const ENG = (() => {
     if (G.fan) {
       const byp = P.filter(p => p.byp).length;
       out.fan = { rows: fanDrawn, rps: lastFanRps, ratio: nacIn(FX.s13) / Rc(X.face), share: byp / P.length, parcels: P.length,
-                  T13: TgasBy((FX.s13 + FX.duct) / 2), throatT: TgasBy(FX.fthroat), T19: TgasBy(FX.s19),
-                  vx: bySpeedAt((FX.fan0 + FX.s13) / 2) / PX, v19: bySpeedAt(FX.s19) / PX };
+                  T13: TgasBy((FX.s13 + FX.duct) / 2), throatT: G.mix ? null : TgasBy(FX.fthroat), T19: G.mix ? null : TgasBy(FX.s19),
+                  vx: bySpeedAt((FX.fan0 + FX.s13) / 2) / PX, v19: G.mix ? null : bySpeedAt(FX.s19) / PX };
+    }
+    if (G.mix) {
+      const lip = coreBand(MXX.lip)[1], pipe = Rc(MXX.lip);
+      out.mix = { area: (pipe * pipe - lip * lip) / (lip * lip), T6A: Tgas(MXX.s6a), by6A: TgasBy(MXX.s6a), exitBy: byBand(X.s9), exitCore: coreBand(X.s9) };
     }
     if (G.ab) {
-      const dry = (G.conv ? DRY_CONV : DRY_CD) * RS;
+      const dry = G.mix ? G.mix.dry : (G.conv ? DRY_CONV : DRY_CD) * RS;
       out.ab = { T7: Tgas(ABX.s7), scale: Rc(G.conv ? X.s9 : X.throat) / dry };
     }
     return out;
@@ -5546,13 +5687,17 @@ function showEngine() {
     ["Stations", `the ${c.run.stations.length} tiles`, "the Design view's run"],
   ];
   if (c.fan) {    // roadmap A11: the fan, sized as the compressor is, on its own shaft
-    const fn = c.fan, rf = c.run.fan, fth = fn.throat;
+    const fn = c.fan, rf = c.run.fan || c.run.mixer, fth = fn.throat;
     rows.push(
       ["Air around the core", `${fmt(100 * fn.bypass_share, 3)} % of the parcels`, `bypass ratio ${fmt(rf.alpha, 3)}: ${fmt(rf.alpha, 3)} kg around the core for each kg through it`],
       ["Fan stages", String(fn.stages), `rung 85's blade sizing on the fan's own work: ${fmt(fn.k_star, 3)} stages' worth at the ${fn.binding} limit, rounded up`],
       ["Fan size", `${fmt(fn.radius_ratio, 3)} × the ${lp ? "low-pressure " : ""}compressor's`, `the fan's face passes all the air (core and bypass): tip radius ${fmt(fn.r_tip * 100, 3)} cm at hub-to-tip ${fn.h}; the whole engine is drawn at that proportion`],
       ["Fan shaft speed", `${fmt(fn.rpm)} rpm`, `fan tip speed ${fmt(fn.u_tip)} m/s over its radius: a second shaft, ${fn.rpm < c.compressor.rpm ? "slower" : "here faster"} than the ${lp ? "high-pressure " : ""}compressor's ${fmt(c.compressor.rpm)} rpm`],
-      ["Air speed into the fan", `${fmt(fn.vx)} m/s`, `rung 85's design flow coefficient times the fan's mean blade speed (${fmt(fn.u_m)} m/s)`],
+      ["Air speed into the fan", `${fmt(fn.vx)} m/s`, `rung 85's design flow coefficient times the fan's mean blade speed (${fmt(fn.u_m)} m/s)`]);
+    if (c.run.mixer) rows.push(
+      ["The cowl's lip in the pipe", `bypass ${fmt(rf.area_ratio, 3)} × the core's area`, `the Design view's run: both at ${fmt(rf.p_meet / 1e3, 4)} kPa, the core at Mach ${fmt(rf.M6, 3)}, the bypass air at Mach ${fmt(rf.M16, 3)}`],
+      ["Mixed gas", `${fmt(c.run.stations.find(x => x.label === "6A").Tt)} K`, "the Design view's run (station 6A)"]);
+    else rows.push(
       ["Fan jet speed", `${fmt(rf.V19)} m/s`, "the Design view's run (station 19)"],
       ["Fan nozzle throat", fth.choked ? `${fmt(fth.t)} K, at the speed of sound` : `${fmt(fth.t)} K, at the exit`,
        fth.choked ? "the model's sonic throat for cold air, on station 19" : "the fan's jet never reaches the speed of sound: its exit temperature"]);
@@ -5567,7 +5712,7 @@ function showEngine() {
   // The fan's hub: what a real fan's smaller one would change, for THIS design (the reply sizes the fan again at it).
   const hub = c.fan && c.fan.typical_hub;
   $("eng-fan-hub").textContent = !c.fan ? "" : !hub ? "; at that hub this fan cannot be sized at these blade settings"
-    : `; at ${hub.h} this fan would be ${fmt(100 * (1 - hub.r_tip / c.fan.r_tip), 2)} % narrower and its shaft `
+    : `; at ${hub.h} this fan would be ${fmt(100 * Math.abs(1 - hub.r_tip / c.fan.r_tip), 2)} % ${hub.r_tip <= c.fan.r_tip ? "narrower" : "wider"} and its shaft `
       + `${fmt(100 * Math.abs(hub.rpm / c.fan.rpm - 1), 2)} % ${hub.rpm >= c.fan.rpm ? "faster" : "slower"} (sized again the same way)`;
   $("eng-computed").querySelector("tbody").innerHTML = rows.map(([a, b, w]) =>
     `<tr><td>${a}</td><td>${b}</td><td style="text-align:left;white-space:normal">${w}</td></tr>`).join("");

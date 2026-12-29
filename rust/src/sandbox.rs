@@ -940,6 +940,12 @@ pub fn outcome_json(o: &Outcome) -> Result<Json, DoesNotRun> {
                                   "pt" => finite(st.pt, "pressure")?, "far" => 0.0 });
         }
     }
+    if let Some(m) = &o.mixed {
+        for (l, st) in [("13", &m.run.s13), ("16", &m.run.detail.s16)] {
+            stations.push(jobj! { "label" => l, "Tt" => finite(st.tt, "temperature")?,
+                                  "pt" => finite(st.pt, "pressure")?, "far" => 0.0 });
+        }
+    }
     let mut j = jobj! {
         "ok" => Json::Int(1),
         "settings" => s.to_json(),
