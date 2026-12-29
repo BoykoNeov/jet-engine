@@ -2088,7 +2088,7 @@ const EXPERIMENTS = /* JSON */ [
   {"view": "design", "title": "Add a fan: bypass ratio 6", "patch": {"alpha": 6},
    "text": "A fan on the same turbine now blows six kilograms of air around the core for every kilogram through it. Thrust rises and fuel per thrust falls a lot: more air thrown back more slowly leaves less of the fuel's energy behind in the jet. The fan tiles name the best fan pressure ratio for this bypass ratio. Type it in: the fan jet still leaves slower than the core jet, because work passed from one jet to the other loses a share in the turbine and again in the fan. The chart shows fuel per thrust falling with bypass ratio, then flattening."},
   {"view": "design", "title": "Mix the two jets into one", "patch": {"alpha": 2, "pi_f": 2.3, "mixed": 1},
-   "text": "Two kilograms of air go around the core, and now they are mixed into its hot gas before one shared nozzle. The first mixer tile compares this with two separate nozzles, each at its own best fan: mixing saves a few percent of the fuel. The best fan is also weaker: the mixer wants both streams to arrive at nearly the same pressure, because a pressure difference is thrown away where they meet. Set the Mach number to 0 with the fan re-matched and raise the bypass ratio to 8: the saving turns into a cost."},
+   "text": "Two kilograms of air go around the core, and now they are mixed into its hot gas before one shared nozzle. The first mixer tile compares this with two separate nozzles, each at its own best fan: mixing saves a few percent of the fuel. The best fan is also weaker: the mixer wants both streams to arrive at nearly the same pressure, because evening out a pressure difference costs pressure, and that cost grows quickly with the difference. Set the Mach number to 0 with the fan re-matched and raise the bypass ratio to 8: the saving turns into a cost."},
   {"view": "design", "title": "An afterburning turbofan", "patch": {"alpha": 1, "pi_f": 2.8, "mixed": 1, "afterburner": 1},
    "text": "Fighter engines are built this way: a little bypass air, mixed in, then a second burner. All that bypass air still carries its oxygen, so there is much more to burn than behind a turbojet, and lighting it multiplies the thrust by more. The price is the usual one: fuel per thrust rises steeply."},
   {"view": "fly", "title": "Throttle back to 900 K", "patch": {"Tt4": 900},
@@ -2431,6 +2431,7 @@ function showAmbient(a) {
 
 // ---------------------------------------------------------------- running
 async function runNow() {
+  if (mixNoteKey !== mixKey()) $("mix-note").textContent = "";      // the button's words are about the design it was pressed on
   if (mode === "engine") return runEngine();
   if (mode === "blades") return runBlades();
   if (mode === "controls") { scheduleCtl(); return; }
@@ -4511,8 +4512,12 @@ function render() {
 
 // Rung 115: the fan pressure ratio at which the two streams reach the mixer with one total pressure (where none does inside the
 // knob's range, the best one that runs).
+let mixNoteKey = null;
+const mixKey = () => JSON.stringify({ ...S, pi_f: 0, afterburner: 0 });
 async function matchFan() {
-  const t = await model.ask(JSON.stringify({ op: "mixer_fan", settings: S }));
+  const key = mixKey(), t = await model.ask(JSON.stringify({ op: "mixer_fan", settings: S }));
+  if (key !== mixKey()) return;      // the design moved on while the model answered
+  mixNoteKey = key;
   if (t.trap || !t.reply.ok) { $("mix-note").textContent = t.trap ? "The model stopped on this design." : t.reply.reason; return; }
   const m = t.reply;
   S.pi_f = Math.round((m.matched ?? m.best) * 1000) / 1000;

@@ -8,8 +8,8 @@ browser check. **No panel** (as rungs 112 to 114).
 Rung 109's turbofan blows two jets from two nozzles. Here the bypass air is led back into the core's gas behind the turbine, and one nozzle takes both. An
 afterburner can then burn on all of the air. The design point only.
 
-> **THE HEADLINE — a mixer wants its two streams level, so it wants a weaker fan than two nozzles do.** Whatever pressure one stream has over the other is thrown away where they
-> meet. On the page's cruise design (thermally perfect, cooling free) at bypass 2, each exhaust at its own best fan, mixing saves **4.3 %** of the fuel per thrust with a fan ratio of 2.34 in place of
+> **THE HEADLINE — a mixer wants its two streams level, so it wants a weaker fan than two nozzles do.** Evening out a pressure difference where
+> they meet costs pressure, and the cost grows as its square; so the best fan sits near the matched one, not on it (the page's opening engine at bypass 2, cooled: 2.244 and 2.220). On the page's cruise design (thermally perfect, cooling free) at bypass 2, each exhaust at its own best fan, mixing saves **4.3 %** of the fuel per thrust with a fan ratio of 2.34 in place of
 > 3.46. Standing still at bypass 8 it mostly COSTS fuel: nothing magnifies the gain there, and the extra pressure loss stays.
 > **EXTENDS 109; BOUNDS its "the best fan does not make the two jets equally fast": with a mixer the fan is set by pressure, not speed. LIFTS its refusal of the afterburner.**
 

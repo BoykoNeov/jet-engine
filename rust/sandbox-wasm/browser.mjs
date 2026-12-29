@@ -1254,6 +1254,24 @@ try {
   const matchedRun = await ev('window.sandbox.last');
   check('a_fan_too_weak_for_the_mixer_is_refused_and_the_button_matches_it', weak === 'does-not-run' && /drive it back up the duct/.test(weakWords)
         && matchedNow && Math.abs(matchedRun.mixer.pressure_ratio - 1) < 0.002, JSON.stringify([weak, weakWords, matchedRun?.mixer?.pressure_ratio]));
+  const noteAt2 = await ev(`document.getElementById('mix-note').textContent`);
+  await ev(`window.sandbox.set({alpha: 3})`, 30000);
+  const noteAt3 = await ev(`document.getElementById('mix-note').textContent`);
+  check('the_matching_buttons_words_leave_with_the_design_they_were_about', /^runs from/.test(noteAt2) && noteAt3 === '', JSON.stringify([noteAt2, noteAt3]));
+  await ev(`window.sandbox.set({alpha: 2})`, 30000);
+  // Into Fly it from a mixed design, dry and lit: refused in words, no result beside them, and Design comes back.
+  for (const ab of [0, 1]) {
+    await ev(`window.sandbox.set({pi_f: 2.25, afterburner: ${ab}})`, 60000);
+    const before = await ev('JSON.stringify(window.sandbox.last)');
+    await ev(`document.getElementById('mode-fly').click()`);
+    await waitFor(`window.sandbox.view() === 'fly' && window.sandbox.state === 'does-not-run'`, 60000);
+    const flew = await ev(`[window.sandbox.state, document.getElementById('bad').classList.contains('show'), document.getElementById('bad-plain').textContent,
+      document.getElementById('out').classList.contains('stale')]`);
+    await ev(`document.getElementById('mode-design').click()`);
+    const backOn = await waitFor(`window.sandbox.view() === 'design' && window.sandbox.state === 'ran'`, 60000);
+    check(`fly_it_refuses_a_mixed_exhaust_${ab ? 'lit' : 'dry'}_in_words`, flew[0] === 'does-not-run' && flew[1] && /mixed/i.test(flew[2]) && flew[3]
+          && backOn && before === await ev('JSON.stringify(window.sandbox.last)'), JSON.stringify([flew, backOn]));
+  }
   const mixLit = await ev(`window.sandbox.set({pi_f: 2.25, afterburner: 1})`, 60000), litRun = await ev('window.sandbox.last');
   const eMixLit = litRun ? close(litRun, natMix(1)) : 'no result';
   check('an_afterburner_behind_the_mixer_matches_native', mixLit === 'ran' && litRun.afterburner && litRun.mixer && !eMixLit

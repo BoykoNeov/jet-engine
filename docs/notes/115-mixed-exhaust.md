@@ -10,7 +10,7 @@ loses. The two streams meet behind the turbine, where nothing can hold a pressur
 mass, the push and the energy going in must all come out.
 
 - **It saves about 4 % in cruise.** At two kilograms of bypass air per kilogram of core air, each exhaust with its own best fan: 4.3 %.
-- **It wants a weaker fan.** Any pressure one stream has over the other is wasted where they meet. So the best fan pressure ratio falls from 3.46 to 2.34.
+- **It wants a weaker fan.** Evening out a pressure difference where the streams meet costs pressure, and the cost grows quickly with the difference. So the best fan pressure ratio falls from 3.46 to 2.34.
 - **Only some fans work at all.** Too weak a fan, and the core's gas would push the bypass air back up its duct. Too strong, and that air would arrive faster than sound. In the same
   engine the fan pressure ratio must lie between 2.20 and 3.07.
 - **Standing still it can cost fuel.** At eight times as much bypass air as core air, the extra pressure loss usually outweighs the gain.
