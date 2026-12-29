@@ -89,6 +89,10 @@ const MARGIN = /\.sm_(n|flow)$/;
 // difference. Behind a cooled turbine almost nothing is left to react: 6e-5 m/s of 630 (check requests #632 and #636,
 // 2026-12-28), where the builds differ by 1.0e-10 m/s, 1.6e-13 of the jet speed. So it also passes within 1e-9 m/s (1e-12 as a share).
 const GAIN = /\.dv9(_frac)?$/;
+// Rung 115: WHERE the best mixed fan sits. Its golden-section search (mixer.rs, best_mixed_pi_f) stops on a bracket 1e-4 wide,
+// and two trials almost level about a flat minimum are told apart by their last digits, so the builds may keep different
+// halves (seen 2026-12-29: up to 2.6e-5 apart, on 6 requests). The place is held to that width; the fuel and the thrust AT it keep 1e-9.
+const BEST_MIXED = /(\.mixed\.pi_f|\.mixer\.best\.pi_f|^#\d+\.best)$/, BEST_MIXED_ABS = 1e-4;
 const gainBar = path => (path.endsWith('_frac') ? 1e-12 : 1e-9);
 // RUNG 112's slam: `cooling.over` is the hottest row's metal MINUS its limit, two temperatures of ~1000 K, and re-set air
 // holds it at 0 to a few mK, so its relative gap is meaningless. It takes its kind's relative bar at the metal's own scale:
@@ -133,10 +137,10 @@ function compare(a, b, path, fails, kind) {
     const isS = isGap || ENTROPY.test(path);
     const d = isS ? Math.abs(a - b) : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b));
     const bar = isGap ? GAP_ABS : isS ? BARS[kind].s_abs : BARS[kind].rel;
-    const key = kind + (isGap ? ' thrust-gap parts (abs)' : isS ? (kind === 'march' ? ' settled gap (abs)' : ' entropy (abs)') : ' relative');
+    const key = BEST_MIXED.test(path) ? kind + ' best mixed fan (rel)' : kind + (isGap ? ' thrust-gap parts (abs)' : isS ? (kind === 'march' ? ' settled gap (abs)' : ' entropy (abs)') : ' relative');
     if (!worst[key] || d > worst[key].d) worst[key] = { d, where: path };
     const gapRel = isGap && d <= GAP_REL * Math.max(Math.abs(a), Math.abs(b));
-    const shareAbs = (SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS) || (MARGIN.test(path) && Math.abs(a - b) <= bar)
+    const shareAbs = (BEST_MIXED.test(path) && Math.abs(a - b) <= BEST_MIXED_ABS) || (SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS) || (MARGIN.test(path) && Math.abs(a - b) <= bar)
       || (GAIN.test(path) && Math.abs(a - b) <= gainBar(path));
     if (!(d <= bar) && !gapRel && !shareAbs) fails.push(`${path}: browser ${a} vs native ${b} (${isS ? 'abs' : 'rel'} ${d.toExponential(2)} > ${bar})`);
     return;

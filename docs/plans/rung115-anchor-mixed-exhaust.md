@@ -131,3 +131,5 @@ has heated it; design point only.
 * **P6 is weakly tested:** only 2 of 8 cells per gas run at all four bypass ratios.
 * **The ideal twin** of a mixed design can be refused with the same fan, as the window moves up without losses. *Engine* then says why, with the button off.
 * **Found on the way:** *Engine* claimed a smaller hub "always" makes a fan narrower. At bypass 1, fan ratio 2.8, cooled, it is 0.22 % wider. Reworded; rung 85's sizing is unchanged.
+* **The browser and native builds place the best mixed fan up to 2.6e−5 apart** on 6 of 727 check requests: the search stops on a bracket 1e−4 wide and the last digit decides which half it
+  keeps. The check holds that one number to 1e−4 and the fuel and thrust there to the old 1e−9; planted errors of 0.1 % and 1e−8 in them are still caught.

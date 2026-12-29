@@ -55,6 +55,8 @@ function close(a, b, path = '') {
     const isGap = /\.gap_(ram|nozzle)\.\d+$/.test(path);
     // Rung 112's slam: the metal minus its limit, at the metal's own scale, as check.mjs.
     if (/\.cooling\.(start\.|end\.)?over(\.\d+)?$/.test(path)) return Math.abs(a - b) <= 1e-6 ? null : `${path}: ${a} vs ${b}`;
+    // Rung 115: the best mixed fan's place, to its search's stopping width, as check.mjs.
+    if (/(\.mixed|\.mixer\.best)\.pi_f$/.test(path)) return Math.abs(a - b) <= 1e-4 ? null : `${path}: ${a} vs ${b}`;
     const d = isS || isGap ? Math.abs(a - b) : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b), 1e-300);
     return a === b || d <= (isGap ? 1e-10 : isSettled ? 1e-11 : isS ? 1e-6 : 1e-9) ? null : `${path}: ${a} vs ${b}`;
   }
