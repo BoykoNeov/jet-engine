@@ -173,7 +173,7 @@ start on the balance the shafts run away from; two-shaft afterburner runs refuse
 * **The two-shaft efficiency rule is chosen** (§ 3.3: two held efficiencies, not one): worth 0.05 % of the turbine-exit pressure on
   the opening design, 0.2 % at bypass 6.
 * **Below choke, rung 102's dry-throat rule** leaves a standing engine with an afterburner about 5 % off its design speed.
-* **Refused in words:** the slam of a turbofan (rung 114), on the equilibrium gas, or with an afterburner fitted; the
+* **Refused in words:** the slam of a turbofan (since built: rung 114), on the equilibrium gas, or with an afterburner fitted; the
   afterburner beside a fan or the vane law, and on two shafts on the equilibrium gas; the two-shaft vane law with a fan.
 * **Open:** two random slams near 500 K, about half speed, with the HP vane's reaction law on, are refused where *Fly it* runs
   (§ 15); and on one shaft with re-set air a few settings take 10 to 40 s to say the cooling did not settle.

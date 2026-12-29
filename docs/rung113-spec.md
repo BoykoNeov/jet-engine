@@ -75,7 +75,7 @@ P4 (three published engines' spread) was settled by construction and gets no cre
 * **The LP turbine's blades** are the HP's shape: too short for their chord, so somewhat heavy.
 * **An uncooled engine is weighed as cooled for free:** its rows at the metal limit, hollow.
 * **The drawing on *Engine* keeps its own shape;** the computed turbine sizes set the weights only.
-* **Refused in words:** a turbofan (its fan is not weighed); an uncooled design on *Engine*; with the switch on, `ρ` outside 0.2 to 5.
+* **Refused in words:** a turbofan (since weighed: rung 114); an uncooled design on *Engine*; with the switch on, `ρ` outside 0.2 to 5 (*Fly it*: 10 since rung 114).
 
 ## *Controls* (O28, settled by the user 2026-12-29; anchor § 14)
 

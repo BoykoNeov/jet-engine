@@ -106,12 +106,30 @@ pub fn blowing(c: CloseState) -> Result<CloseState, Abort> {
     if c.fan.is_some_and(|f| f.alpha == 0.0) { Err(Abort(FAN_CANNOT_BLOW.to_string())) } else { Ok(c) }
 }
 
+/// The fan nozzle's mass flux at station 13, kg/(s·m²): `Bypass::flux` with the sonic throat found by Newton instead of ~45
+/// halvings. The flux is at its LARGEST there, so a throat temperature good to 1e-9 gives it to the last digit; the closed
+/// instant's own jet is rung 109's nozzle, unchanged ([`FanClose::try_exit`]). Gate 6 holds the two together.
+pub fn flux(fan: &FanHw, s13: &FlowState, p0: f64, gas: &Gas) -> f64 {
+    let (tt, pt, r) = (s13.tt, fan.bypass.pi_fn * s13.pt, gas.r_c());
+    if gas.cold_is_cpg() { return fan.bypass.flux(s13, p0, gas) }
+    let (h, pr) = (gas.h_c(tt), gas.pr_c(tt));
+    let mut t = tt / 1.2;
+    for _ in 0..12 {
+        let g = 0.5 * gas.gamma_c_at(t) * r;
+        let step = (h - gas.h_c(t) - g * t) / (gas.cp_c_at(t) + g);
+        t += step;
+        if step.abs() <= 1e-10 * tt { break }
+    }
+    if !(pt * gas.pr_c(t) / pr > p0) { return fan.bypass.flux(s13, p0, gas) }
+    pt * gas.pr_c(t) / pr / (r * t) * (2.0 * (h - gas.h_c(t))).sqrt()
+}
+
 /// The bypass air asked for less what the fan nozzle passes, over the design core flow (both corrected).
 pub fn split_residual(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: f64, p0: f64, n: f64, m_core: f64, alpha: f64)
     -> Result<f64, Abort> {
     // Past the end of the speed line the fan makes no pressure, so its nozzle passes nothing.
     let passed = match try_fan_at(c, gas, fan, tt2, pt2, n, m_core, alpha) {
-        Ok(f) => fan.a18 * fan.bypass.flux(&f.s13(), p0, gas) * powp(tt2, 0.5) / pt2 / c.mcorr_lp_d,
+        Ok(f) => fan.a18 * flux(fan, &f.s13(), p0, gas) * powp(tt2, 0.5) / pt2 / c.mcorr_lp_d,
         Err(_) => 0.0,
     };
     Ok(alpha * m_core - passed)

@@ -447,7 +447,8 @@ the core.
   no maps, on the two-shaft engine — model and a CLI panel, no page change). **On charts, on the page: DONE — rung 111,
   2026-12-07** (`docs/rung111-spec.md`; the fan and HP-compressor charts with a stall line each, *Fly it* switched to
   this engine for every design (two shafts at bypass 0, with the slam and the afterburner), the edge of running named).
-  Open: rung 114 (the throttle slam on a turbofan; renumbered twice on 2026-12-07 — rung 112, done, is the turbine cooling air charged; rung 113, done, is B2), a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
+  **The throttle slam: DONE — rung 114, 2026-12-29** (`docs/rung114-spec.md`; cooled or not, the fan weighed, on *Fly it*).
+  Open: a mixed exhaust (and with it an afterburning turbofan). The fan is on the Engine view (task A11, done 2026-12-03); each
   later step draws its own change there too.
 
 ### B2. Real seconds

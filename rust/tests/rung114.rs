@@ -1,7 +1,7 @@
 //! RUNG 114 — the throttle slam on a turbofan. Anchor `docs/plans/rung114-anchor-turbofan-slam.md` § 2 (gates), § 3 (scores).
 
 use turbojet::engine::FlightCondition;
-use turbojet::fan_transient::{plant, split_residual, try_fan_face};
+use turbojet::fan_transient::{flux, plant, split_residual, try_fan_face};
 use turbojet::flown_turbofan::{split_rung109, FlownTurbofan};
 use turbojet::fuel_transient::{FuelLimiters, FuelTransientCore};
 use turbojet::gas::Gas;
@@ -107,7 +107,11 @@ fn gate6_one_split() {
                         }
                         let at = format!("({alpha},{pi_f}) {name} M{} nu {nu} core {core}", fl.m0);
                         match try_fan_face(c, &g, &fh, tt2, pt2, fl.p0, nl, core) {
-                            Ok(_) => assert_eq!(turns.len(), 1, "{at}: first {first:.2e}, turns {turns:?}"),
+                            Ok(f) => {
+                                assert_eq!(turns.len(), 1, "{at}: first {first:.2e}, turns {turns:?}");
+                                let (fast, slow) = (flux(&fh, &f.s13(), fl.p0, &g), fh.bypass.flux(&f.s13(), fl.p0, &g));
+                                assert!(rel(fast, slow) < 1e-13, "{at}: flux {fast} {slow}");
+                            }
                             Err(e) => { assert!(turns.is_empty(), "{at}: {} but turns {turns:?}", e.0); dry += 1 }
                         }
                         n += 1;
@@ -303,24 +307,23 @@ fn march(p: &FuelTransientCore, fl: &FlightCondition, (from, to): (f64, f64), fu
     }).collect(), done)
 }
 
-/// Gate 7: half the step moves no extreme, and a run is the same run twice.
-#[test]
-fn gate7_half_the_step() {
-    let (_, p) = pair(&Gas::thermally_perfect(), 6.0, 1.81, MapShape::Flow.map());
-    let mut worst = 0.0f64;
-    for fuel in [false, true] {
-        let (a, x) = march(&p, &cruise(), (1100.0, 1500.0), fuel, DS);
-        let (b, y) = march(&p, &cruise(), (1100.0, 1500.0), fuel, 0.5 * DS);
-        assert!(x && y);
-        let ext = |v: &[At]| [v.iter().map(|q| q.phi[0]).fold(f64::INFINITY, f64::min), v.iter().map(|q| q.phi[1]).fold(f64::INFINITY, f64::min),
-                              v.iter().map(|q| q.tt4).fold(0.0, f64::max), v.last().unwrap().thrust];
-        for (p, q) in ext(&a).into_iter().zip(ext(&b)) { worst = worst.max(rel(p, q)) }
-        let (c, _) = march(&p, &cruise(), (1100.0, 1500.0), fuel, DS);
-        assert!(a.iter().zip(&c).all(|(p, q)| p.thrust.to_bits() == q.thrust.to_bits() && p.alpha.to_bits() == q.alpha.to_bits()));
-    }
-    println!("gate 7: halving the step moves an extreme by {worst:.1e}");
+/// Gate 7: half the step moves no extreme, and a run is the same run twice; at equal shafts and at the heaviest LP shaft the page
+/// runs (`sandbox_seconds::SLAM_RHO_MAX`).
+fn half_the_step(rho: f64, fuel: bool) {
+    let (_, p) = pair_rho(&Gas::thermally_perfect(), 6.0, 1.81, MapShape::Flow.map(), rho);
+    let (a, x) = march(&p, &cruise(), (1100.0, 1500.0), fuel, DS);
+    let (b, y) = march(&p, &cruise(), (1100.0, 1500.0), fuel, 0.5 * DS);
+    assert!(x && y);
+    let ext = |v: &[At]| [v.iter().map(|q| q.phi[0]).fold(f64::INFINITY, f64::min), v.iter().map(|q| q.phi[1]).fold(f64::INFINITY, f64::min),
+                          v.iter().map(|q| q.tt4).fold(0.0, f64::max), v.last().unwrap().thrust];
+    let worst = ext(&a).into_iter().zip(ext(&b)).map(|(p, q)| rel(p, q)).fold(0.0, f64::max);
+    let (c, _) = march(&p, &cruise(), (1100.0, 1500.0), fuel, DS);
+    assert!(a.iter().zip(&c).all(|(p, q)| p.thrust.to_bits() == q.thrust.to_bits() && p.alpha.to_bits() == q.alpha.to_bits()));
+    println!("gate 7: rho {rho} fuel {fuel}: halving the step moves an extreme by {worst:.1e}");
     assert!(worst < 1e-4);
 }
+#[test] fn gate7_half_the_step_equal_shafts() { half_the_step(1.0, false); half_the_step(1.0, true) }
+#[test] fn gate7_half_the_step_heaviest_shaft() { half_the_step(turbojet::sandbox_seconds::SLAM_RHO_MAX, true) }
 
 /// § 3's frozen grid, one design at a time (four tests, so they run side by side). Each prediction's hits are printed and held.
 struct Case { shape: usize, still: bool, up: bool, fuel: bool, run: Vec<At>, done: bool, steady: Vec<(f64, [f64; 2], f64)> }
@@ -513,5 +516,32 @@ fn part3_the_fans_weight() {
             }
         }
     }
-    println!("{rho:?}");
+    // Q9; and every fan's shaft is slower than its core's, inside the slam's range.
+    assert!(rho.len() == 4 && rho[2] > 1.75, "{rho:?}");
+    assert!(rho[1..].iter().all(|r| *r > rho[0] && *r < turbojet::sandbox_seconds::SLAM_RHO_MAX));
+}
+
+/// At its own rotors' ratio a fan engine takes about as long again to push as its HP shaft does to spin up.
+#[test]
+fn part3_the_page_runs_it_in_seconds() {
+    use turbojet::sandbox::FlySettings;
+    use turbojet::sandbox_seconds::fly_rotors;
+    use turbojet::sandbox_transient::{SlamSettings, ThrottleMode};
+    let d = FlySettings::defaults();
+    for (alpha, pi_f) in [(0.0, 1.6), (6.0, 1.81)] {
+        let fly = FlySettings { design: Settings { alpha, pi_f, ..d.design }, ..d };
+        let clock = fly_rotors(&fly).unwrap_or_else(|e| panic!("{}", e.0)).clock();
+        for weights in [false, true] {
+            let s = SlamSettings { fly, mode: ThrottleMode::Fuel, weights, settle: 8.0, ..SlamSettings::defaults() };
+            let o = turbojet::sandbox_two_slam::slam(&s).unwrap_or_else(|e| panic!("{}", e.0));
+            assert!(o.stop.is_none());
+            let t = |part: f64| {
+                let goal = o.start.thrust + part * (o.end.thrust - o.start.thrust);
+                o.points.iter().rposition(|(_, p)| p.thrust < goal).map_or(0.0, |k| o.points[(k + 1).min(o.points.len() - 1)].0)
+            };
+            println!("({alpha},{pi_f}) rho {:.2}: 90% of the thrust at {:.2} tau = {:.2} s; 95% {:.2} tau; peak Tt4 {:.0}", o.rho, t(0.9), t(0.9) * clock, t(0.95),
+                     o.points.iter().map(|p| p.1.tt4).fold(0.0, f64::max));
+            assert!(t(0.95) < 8.0);
+        }
+    }
 }

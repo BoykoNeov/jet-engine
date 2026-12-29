@@ -1202,8 +1202,8 @@ footer h2.sec { margin: 8px 0 4px; }
         <p class="note">A fan at the front, driven by the same turbine as the compressor, pushes extra air around the core
           and out of its own nozzle. The air mass flow above is the core's; the bypass air is that times the bypass ratio.
           The fan's efficiency follows the compressor's isentropic/polytropic switch, and its nozzle follows the core
-          nozzle's choice. Fly it flies the turbofan on two shafts (the fan on the low-pressure turbine); its throttle
-          slam comes with a later rung, and an afterburner is not modelled with a fan.</p>
+          nozzle's choice. Fly it flies the turbofan on two shafts (the fan on the low-pressure turbine) and slams its
+          throttle. An afterburner is not modelled with a fan.</p>
       </div>
     </fieldset>
     <!-- Rung 112: the turbine's cooling air charged to the design (Design and Engine; Fly it takes the three knobs along). -->
@@ -1423,7 +1423,9 @@ footer h2.sec { margin: 8px 0 4px; }
         turbine's full power alone would take to spin the rotor up from rest; the throttle slam in <b>Fly it</b> counts in it, for the engine flown there, which can differ a little.
         A blade's life is how long its metal lasts at its root's stress and temperature, on test data for B-1900, a cast alloy of the 1960s. The
         limits on the metal (film-cooled 1985 metals) are set for a part's life on Gauntner's scale, so the two need not agree. A life of a few hours means this alloy could not do
-        that stage's job. A faster gas leaving the turbine helps: a smaller turbine pulls less on its blades. Stage loading hardly does.</p>
+        that stage's job. A faster gas leaving the turbine helps: a smaller turbine pulls less on its blades. Stage loading hardly does.
+        With bypass air the low-pressure rotor is the fan (rung 114), weighed on all the air it blows and turning with its turbine, no
+        gearbox between them; the low-pressure stages drawn behind it are the work of the fan's inner part, already counted in it.</p>
       <h2 class="sec" style="margin-top:14px">Drawn, not computed</h2>
       <ul class="eng-drawn" id="eng-drawn">
         <li data-drawn="geometry">All the geometry: the casing, the hub, the burner's liner, the nozzle's shape and every length.
@@ -1544,6 +1546,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <button type="button" id="q-fuel" aria-pressed="false">Fuel flow</button>
         <button type="button" id="q-pi_c" aria-pressed="false">Pressure ratio</button>
         <button type="button" id="q-phi" aria-pressed="false">Flow vs stall line</button>
+        <button type="button" id="q-alpha" aria-pressed="false" hidden>Bypass ratio</button>
         <button type="button" id="q-air" aria-pressed="false" hidden>Cooling air</button>
         <button type="button" id="q-over" aria-pressed="false" hidden>Metal vs its limit</button></div>
       <div class="toggle" role="group" aria-label="Which shaft and compressor the chart shows" id="slam-which" hidden style="max-width: 360px">
@@ -1699,8 +1702,8 @@ footer h2.sec { margin: 8px 0 4px; }
   compressor (with bypass air, the fan) on its own turbine and shaft, the high-pressure compressor on the other. Each
   compressor has its own representative map and stall line, and both stall margins are read with the nozzle choked or
   not. With bypass air the fan blows its own stream through its own nozzle, and the bypass ratio becomes an output. With
-  no bypass air the afterburner can be fitted (rung 102's, whose nozzle throat opens together with the light-off) and
-  the throttle slammed (below). The slam of a turbofan comes with rung 114.</p>
+  no bypass air the afterburner can be fitted (rung 102's, whose nozzle throat opens together with the light-off). The
+  throttle can be slammed on either (below).</p>
   <p data-views="fly"><b>Slam the throttle.</b> The project's rungs 34 and 35: the shaft speed becomes something that changes in time,
   driven by the gap between the turbine's power and the compressor's, and the engine is stepped forward in small
   time steps. Time is counted in the shaft's own response time τ (its rotor inertia times the design speed squared,
@@ -1720,6 +1723,12 @@ footer h2.sec { margin: 8px 0 4px; }
   (rung 112) the slam runs on the cooled engine, one shaft or two; the fuel then moves between the cooled engine's own two
   steady fuel flows, and the chart can show the air taken and the hottest metal against its limit. With an afterburner fitted
   the slam is refused, cooled or not.</p>
+  <p data-views="fly"><b>Slamming a turbofan</b> (rung 114). The fan sits on the low-pressure shaft, so while that shaft catches up the
+  fan does too, and how the air splits between core and bypass changes all through the move: opening the throttle, the bypass
+  ratio stays above its steady value until the fan has spun up. Most of the push comes from the fan, so with <b>Shaft weights</b> set to each
+  its own the thrust arrives late: the fan's shaft answers several times as slowly as the core's, and the run may need more settling
+  time than the opening 3 τ. The fan is weighed on all the air it blows; a gearbox, a splitter between the two streams and the air
+  stored in the bypass duct are not modelled. The mass flow shown is the core's.</p>
   <p data-views="blades"><b>Blades.</b> Rung 85 on its own two-spool engine (a separate engine from <b>Design</b>'s, which has one
   compressor). Each compressor's front row is sized from two limits, how fast the air may meet the blade tips (an
   efficiency target) and the blade material's strength at the root, and the stage count, blade speeds and the
@@ -2154,9 +2163,8 @@ function showSettings() {
     $("map-which").hidden = !two;
     $("map-fan").textContent = Lp;
     for (const w of ["fan", "hp"]) $("map-" + w).setAttribute("aria-pressed", String(mapWhich === w));
-    // Rung 111 step 4: the slam's shaft speed, pressure ratio and flow follow the same choice (both shafts: no fan here,
-    // the turbofan's slam is refused).
-    $("slam-which").hidden = !two;
+    // Rung 111 step 4: the slam's shaft speed, pressure ratio and flow follow the same choice. Rung 114: the first is the fan's.
+    $("slam-which").hidden = !two; $("slam-fan").textContent = fanF() ? "Fan and its shaft" : "Low-pressure shaft";
     for (const w of ["fan", "hp"]) $("slam-" + w).setAttribute("aria-pressed", String(mapWhich === w));
     // Rung 102: the afterburner fitted to the engine you fly.
     $("fly-ab").value = F.ab; $("fly-a8-match").checked = F.a8_match === 1;
@@ -2173,7 +2181,8 @@ function showSettings() {
     }
     $("slam-weights").value = SL.weights; $("slam-weights-row").hidden = !twoF();
     for (const m of ["both", "temperature", "fuel"]) $("slam-" + m).setAttribute("aria-pressed", String(SL.mode === m));
-    if (!cooledF() && SLAM_Q[slamQ].cool) slamQ = "Tt4";
+    if (!cooledF() && SLAM_Q[slamQ].cool || !fanF() && slamQ === "alpha") slamQ = "Tt4";
+    $("q-alpha").hidden = !fanF();
     for (const id of ["q-air", "q-over", "slam-cool-note"]) $(id).hidden = !cooledF();
     for (const q of Object.keys(SLAM_Q)) $("q-" + q).setAttribute("aria-pressed", String(slamQ === q));
   }
@@ -2878,6 +2887,8 @@ const SLAM_Q = {
   fuel: { label: "fuel flow, kg/s", f: v => v, col: "fuel", st: "fuel" },
   pi_c: { label: "compressor pressure ratio", f: v => v, col: "pi_c", st: "pi_c" },
   phi: { label: "flow coefficient (design = 1)", f: v => v, col: "phi", st: "phi" },
+  // Rung 114, a turbofan only.
+  alpha: { label: "bypass air per kg of core air", f: v => v, col: "alpha", st: "alpha" },
   // Rung 112, with the cooling air charged only: the reply's `cooling` object.
   air: { label: "cooling air, % of the compressor's", f: v => v * 100, cool: "air" },
   over: { label: "hottest row's metal over its limit, K", f: v => v, cool: "over" },
@@ -2887,11 +2898,11 @@ const ran = r => r && r.ok === 1;
 // choice), and the stall line is that compressor's own.
 const SLAM_TWO = { nu: ["nu_lp", "nu_hp"], pi_c: ["pi_lpc", "pi_hpc"], phi: ["phi_lp", "phi_hp"] };
 const slamKey2 = q => SLAM_TWO[q] && SLAM_TWO[q][mapWhich === "fan" ? 0 : 1];
-const slamCol = (r, q) => (SLAM_Q[q].cool ? (r.cooling || {})[SLAM_Q[q].cool] || r.s.map(() => NaN) : r.two && slamKey2(q) ? r.two[slamKey2(q)] : r[SLAM_Q[q].col]);
+const slamCol = (r, q) => (SLAM_Q[q].cool ? (r.cooling || {})[SLAM_Q[q].cool] || r.s.map(() => NaN) : r.two && slamKey2(q) ? r.two[slamKey2(q)] : r[SLAM_Q[q].col] || r.s.map(() => NaN));
 const slamEnd = (r, which, q) => (SLAM_Q[q].cool ? (r.cooling ? r.cooling[which][SLAM_Q[q].cool] : NaN) : slamAt(r[which], q));
 const slamAt = (pt, q) => (pt.two && slamKey2(q) ? pt.two[slamKey2(q)] : pt[SLAM_Q[q].st]);
 const slamSurge = r => (r.two ? r.two[mapWhich === "fan" ? "phi_surge_fan" : "phi_surge_hp"] : r.phi_surge);
-const shaftWord = () => (mapWhich === "fan" ? "low-pressure" : "high-pressure");
+const shaftWord = () => (mapWhich === "fan" ? (fanF() ? "fan" : "low-pressure") : "high-pressure");
 // What one τ is on this engine, in seconds, beside the run (rung 113), with what the seconds do not say.
 const SHAFT_NAME = { one: "rotor", hp: "high-pressure rotor", lp: "low-pressure rotor" };
 function slamClockNote(any) {
@@ -2914,7 +2925,7 @@ function slamClockNote(any) {
 function drawSlam() {
   const svg = $("slam-chart"), q = SLAM_Q[slamQ];
   const runs = [["temperature", "tcmd"], ["fuel", "tfuel"]].filter(([m]) => ran(slamRuns[m]));
-  const pins = slamPinned ? ["temperature", "fuel"].filter(m => ran(slamPinned[m]) && (!q.cool || slamPinned[m].cooling)) : [];
+  const pins = slamPinned ? ["temperature", "fuel"].filter(m => ran(slamPinned[m]) && (!q.cool || slamPinned[m].cooling) && (slamQ !== "alpha" || slamPinned[m].alpha)) : [];
   $("slam-pin-legend").hidden = !pins.length;
   const any = runs.length ? slamRuns[runs[0][0]] : null;
   const series = r => { const c = slamCol(r, slamQ); return r.s.map((x, i) => [x, q.f(c[i])]); };
@@ -2970,6 +2981,10 @@ function slamTable() {
     if (r.stop) {
       const at = r.stop.s === null ? "" : ` at ${fmt(r.stop.s, 3)} τ${secs(r.stop.s)}`;
       note(`The ${MODE_WORDS[m]} run stopped${at}, after ${r.s.length} of ${r.expected_points} points. ${r.stop.words}`, r.stop.message);
+    } else if (r.two && r.s.length) {
+      // Rung 114: a heavy fan shaft can still be on its way when the run ends.
+      const left = Math.abs(r.end.thrust - r.thrust[r.thrust.length - 1]), all = Math.abs(r.end.thrust - r.start.thrust);
+      if (all > 0 && left > 0.05 * all) note(`The ${MODE_WORDS[m]} run ends with ${fmt(100 * left / all, 2)} % of the thrust change still to come: give it more settling time to see the rest.`);
     }
   }
   // Rung 111 step 4: a two-shaft run names both shafts (its speed-change time is the HP shaft's, the one the burner
@@ -2983,13 +2998,15 @@ function slamTable() {
     ["Peak turbine inlet temperature (K)", r => Math.max(...r.Tt4), 5],
     ["Overshoot above the final setting (K)", r => Math.max(...r.Tt4) - r.end.Tt4, 3],
     ["Highest overall pressure ratio", r => Math.max(...r.two.pi_lpc.map((x, i) => x * r.two.pi_hpc[i])), 4],
-    ["Lowest low-pressure flow coefficient (its stall line is on the chart)", r => Math.min(...r.two.phi_lp), 4],
+    [`Lowest ${fanF() ? "fan" : "low-pressure"} flow coefficient (its stall line is on the chart)`, r => Math.min(...r.two.phi_lp), 4],
     ["Lowest high-pressure flow coefficient (its stall line is on the chart)", r => Math.min(...r.two.phi_hp), 4],
     ["Time to 90 % of the HP shaft-speed change (τ)", r => inS(t90(r.two.nu_hp, r.start.two.nu_hp, r.end.two.nu_hp, r.s))],
     ["Time to 90 % of the LP shaft-speed change (τ)", r => inS(t90(r.two.nu_lp, r.start.two.nu_lp, r.end.two.nu_lp, r.s))],
     ["LP shaft speed at the end (% of design)", r => last1(r.two.nu_lp) * 100, 4],
     ["HP shaft speed at the end (% of design)", r => last1(r.two.nu_hp) * 100, 4],
     ["Thrust at the end (kN)", r => last1(r.thrust) / 1e3, 4],
+    ["Time to 90 % of the thrust change (τ)", r => inS(t90(r.thrust, r.start.thrust, r.end.thrust, r.s))],
+    ...(fanF() ? [["Bypass ratio: lowest to highest in the run", r => (r.alpha ? `${fmt(Math.min(...r.alpha), 3)} to ${fmt(Math.max(...r.alpha), 3)}` : NaN)]] : []),
     ["Points computed", r => `${r.s.length} of ${r.expected_points}`],
   ] : [
     ["Peak turbine inlet temperature (K)", r => Math.max(...r.Tt4), 5],
@@ -5491,7 +5508,7 @@ function showRotors() {
       [n > 1 ? `Turbine stage ${i + 1} on the shaft: blade` : "Turbine blade", q => (q.turbine[i] ? `${fmt(q.turbine[i].stress / 1e6, 3)} MPa at the root, metal ${fmt(q.turbine[i].metal)} K, ${q.turbine[i].hollow ? "hollow" : "solid"}` : "–")],
       [n > 1 ? `Turbine stage ${i + 1} on the shaft: blade life` : "Turbine blade life", q => (q.turbine[i] ? life(q.turbine[i]) : "–")]]).flat(),
   ];
-  $("eng-rotors").tHead.innerHTML = "<tr><th>Rotor</th>" + sh.map(q => `<th>${{ one: "The one shaft", hp: "High-pressure shaft", lp: "Low-pressure shaft" }[q.shaft]}</th>`).join("") + "</tr>";
+  $("eng-rotors").tHead.innerHTML = "<tr><th>Rotor</th>" + sh.map(q => `<th>${{ one: "The one shaft", hp: "High-pressure shaft", lp: S.alpha > 0 ? "Fan's shaft (low-pressure)" : "Low-pressure shaft" }[q.shaft]}</th>`).join("") + "</tr>";
   $("eng-rotors").tBodies[0].innerHTML = rows.map(([a, f]) => `<tr><td>${a}</td>${sh.map(q => `<td style="white-space:normal">${f(q)}</td>`).join("")}</tr>`).join("");
 }
 function showEngine() {

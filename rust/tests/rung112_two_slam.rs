@@ -3,7 +3,7 @@
 use turbojet::charged_cooling::{Charge, TAP_MARGIN};
 use turbojet::engine::FlightCondition;
 use turbojet::flown_cooling::{Hardware, Shares, Throttle, VALVE_CLOSE};
-use turbojet::flown_two_cooling::{FlownTwoCooling, TwoCooledInstant, TwoCooledPoint, NO_EQUILIBRIUM_SLAM, NO_FAN_SLAM};
+use turbojet::flown_two_cooling::{FlownTwoCooling, TwoCooledInstant, TwoCooledPoint, NO_EQUILIBRIUM_SLAM};
 use turbojet::hp_vane::HpVane;
 use turbojet::sandbox::{FlySettings, GasModel, Settings};
 use turbojet::sandbox_transient::{SlamSettings, ThrottleMode, DS};
@@ -150,9 +150,7 @@ fn the_valve_is_a_state() {
 /// Refused, or stopped, in words, with where it happened.
 #[test]
 fn refusals_and_stops() {
-    let fan = engine_on(GasModel::Perfect, opening(6.0, 1500.0), Charge::default(), Shares::ReSet, HpVane::Pin);
     let why = |e: &FlownTwoCooling| e.try_instant(&cruise(), [1.0; 2], Throttle::Tt4(1500.0), &[false; 6], &[0.0; 6]).unwrap_err().0;
-    assert_eq!(why(&fan), NO_FAN_SLAM);
     assert_eq!(why(&engine(GasModel::Equilibrium, Shares::ReSet)), NO_EQUILIBRIUM_SLAM);
     // Past what the metal can be held at: the march ends there and says which row.
     let e = engine(GasModel::Perfect, Shares::ReSet);

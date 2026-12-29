@@ -412,6 +412,25 @@ pub fn slam(s: &SlamSettings) -> Result<TwoSlamOutcome, DoesNotRun> {
     Ok(TwoSlamOutcome { settings: *s, start: sv.start, end: sv.end, points, stop, rho: sv.core.rho() })
 }
 
+/// RUNG 114's requests, appended after every other: the opening engine with 6 kg of bypass air per kg of core air, slammed both
+/// ways at equal shafts and at its rotors' own ratio, cut, on the reacting gas standing still, and cooled; and its rotors.
+pub fn check_fan_requests() -> Vec<String> {
+    use crate::sandbox::{GasModel, Settings};
+    let d = SlamSettings::defaults();
+    let fan = FlySettings { design: Settings { alpha: 6.0, ..d.fly.design }, ..d.fly };
+    let base = SlamSettings { fly: fan, ..d };
+    let short = SlamSettings { settle: 1.0, ..base };
+    let ask = |s: SlamSettings| jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact();
+    let mut out: Vec<String> = ThrottleMode::ALL.iter().map(|&mode| ask(SlamSettings { mode, ..base })).collect();
+    out.push(ask(SlamSettings { weights: true, mode: ThrottleMode::Fuel, ..base }));
+    out.push(ask(SlamSettings { from: 1500.0, to: 1200.0, mode: ThrottleMode::Fuel, ..short }));
+    let still = FlySettings { gas: GasModel::Reacting, t0: 288.15, p0: 101_325.0, m0: 0.0, ..fan };
+    out.push(ask(SlamSettings { fly: still, ..short }));
+    out.push(ask(SlamSettings { fly: FlySettings { cooling: Some(crate::flown_cooling::Shares::ReSet), ..fan }, weights: true, ..short }));
+    out.push(jobj! { "op" => "rotors", "fly" => fan.to_json() }.dump_compact());
+    out
+}
+
 fn num_or_null(x: f64) -> Json { if x.is_finite() { Json::Float(x) } else { Json::Null } }
 
 /// The page's view of a two-shaft slam, FULL precision, as COLUMNS.

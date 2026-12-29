@@ -262,13 +262,32 @@ try {
   await ev(`document.getElementById('slam-fan').click()`); await ev(`document.getElementById('q-Tt4').click()`);
   const lpEnd = sl2 && sl2.temperature && sl2.temperature.two ? sl2.temperature.two.nu_lp[sl2.temperature.two.nu_lp.length - 1] * 100 : NaN;
   check('the_slam_on_two_shafts_matches_native_and_draws_both_shafts', !es2 && sl2.fuel && sl2.fuel.ok === 1 && sl2.fuel.two
-        && drawn2[0] === 4 && drawn2[1] === 2 && drawn2[2] === 11 && drawn2[3] === false && drawn2[4]
+        && drawn2[0] === 4 && drawn2[1] === 2 && drawn2[2] === 12 && drawn2[3] === false && drawn2[4]
         && Math.abs(parseFloat(drawn2[5]) - lpEnd) < 0.05 && hpStall[0] && hpStall[0] !== drawn2[4]
         && hpStall[1] === 'true' && hpStall[2] === 2, (es2 || '') + ` ${JSON.stringify([drawn2, hpStall, lpEnd])}`);
   if (process.env.SANDBOX_SHOTS) {
     await shot('slam-two'); await ev(`document.getElementById('q-nu').click()`); await shot('slam-two-nu');
     await ev(`document.getElementById('q-Tt4').click()`);
   }
+  // RUNG 114: the same slam on a turbofan. The native runs at the rotors' own ratio; the bypass-ratio chart draws; the button
+  // names the fan; a run too short for the fan's shaft says how much is still to come; and without a fan the chart's button goes.
+  await ev(`window.sandbox.design()`, 60000); await ev(`window.sandbox.set({alpha: 6})`, 60000);
+  await ev(`window.sandbox.fly({T0: 250, p0: 50000, M0: 0.85, Tt4: 1500})`, 60000);
+  const slF = await ev(`window.sandbox.slam({from: 1100, ramp: 0.5, settle: 3, mode: 'both', weights: 'rotors'}).then(r => r)`, 180000);
+  const natF = nativeOf2(q => { const x = JSON.parse(q); return x.op === 'slam' && x.slam.fly && x.slam.fly.design.alpha === 6 && !x.slam.fly.cooling && x.slam.weights === 'rotors' && x.slam.mode === 'fuel' && x.slam.settle === 3; });
+  const eF = slF && slF.fuel ? close(slF.fuel, natF) : 'no slam result';
+  await ev(`document.getElementById('q-alpha').click()`);
+  const drawnF = await ev(`[document.querySelectorAll('#slam-chart .tcmd, #slam-chart .tfuel').length, document.getElementById('slam-fan').textContent,
+    document.getElementById('slam-stops').textContent, document.getElementById('slam-table').textContent, document.getElementById('q-alpha').hidden]`);
+  check('a_turbofan_slams_and_shows_its_bypass_ratio', !eF && slF.fuel.ok === 1 && slF.fuel.two.rho > 2 && slF.fuel.alpha.length === slF.fuel.s.length
+        && drawnF[0] === 4 && /Fan/.test(drawnF[1]) && /thrust change still to come/.test(drawnF[2]) && /Bypass ratio: lowest to highest/.test(drawnF[3])
+        && !/NaN|undefined/.test(drawnF[3]) && drawnF[4] === false, (eF || '') + ' ' + JSON.stringify([slF && slF.fuel && slF.fuel.reason, drawnF]));
+  if (process.env.SANDBOX_SHOTS) { await shot('slam-turbofan'); await shot('slam-turbofan-phone', 390); }
+  await ev(`window.sandbox.design()`, 60000); await ev(`window.sandbox.set({alpha: 0})`, 60000);
+  await ev(`window.sandbox.fly({T0: 250, p0: 50000, M0: 0.85, Tt4: 1500})`, 60000);
+  await ev(`window.sandbox.slam({from: 1100, ramp: 0.5, settle: 3, mode: 'both', weights: 'equal'}).then(r => 1)`, 180000);
+  check('without_a_fan_the_bypass_chart_goes', await ev(`document.getElementById('q-alpha').hidden && document.getElementById('q-Tt4').getAttribute('aria-pressed') === 'true'
+        && !window.sandbox.slamRuns().fuel.alpha`));
   // The afterburner on two shafts, held lit (the native first lit line on the opening design): less thrust than unlit,
   // station 7 drawn, both compressors' unlit margins beside the lit ones; then not fitted again.
   const lit2State = await ev(`window.sandbox.fly({ab: 'lit', Tt7: 1900})`, 60000);
@@ -1396,9 +1415,10 @@ try {
   }
   check('the_engines_rotors_are_the_native_ones_on_one_shaft_and_two', offR.length === 0, JSON.stringify(offR));
   await ev(`window.sandbox.engine({cooling: 0})`, 60000); const uncooledR = await rotorsNow();
-  await ev(`window.sandbox.engine({cooling: 1, alpha: 6})`, 60000); const fanR = await rotorsNow();
+  await ev(`window.sandbox.engine({cooling: 1, alpha: 6})`, 60000); const fanR = await rotorsNow(), eFanR = close(fanR.w, natR({ alpha: 6 }));
+  check('a_turbofans_rotors_are_weighed_and_name_the_fan', !eFanR && !fanR.box && fanR.cols === 3 && /Fan's shaft/.test(fanR.body) && !/NaN|undefined/.test(fanR.body), eFanR || JSON.stringify(fanR));
   check('an_engine_that_cannot_be_weighed_is_drawn_and_says_why', idealR.box && /ideal twin/.test(idealR.text) && uncooledR.box && /no stages to weigh/.test(uncooledR.text)
-        && fanR.box && /fan is not weighed yet/.test(fanR.text) && await ev(`window.sandbox.state === 'ran' && !document.getElementById('eng-card').hidden`), JSON.stringify([idealR.text, uncooledR.text, fanR.text]));
+        && await ev(`window.sandbox.state === 'ran' && !document.getElementById('eng-card').hidden`), JSON.stringify([idealR.text, uncooledR.text]));
   // A flame request that fails INSIDE the model (the equilibrium burner, on a design whose own gas runs -- the first such
   // case of tests/sandbox_cutaway.rs's survey): the engine is still drawn, with no flame and the reason in words.
   const engRf = await ev(`window.sandbox.engine({gas: 'perfect', pi_c: 1.5, Tt4: 2400, M0: 0, mdot: 1})`, 60000);
@@ -1634,9 +1654,10 @@ try {
   const seen113 = () => ev(`(() => { const T = document.getElementById('slam-table').textContent, C = document.getElementById('slam-chart').innerHTML; return {
     w: window.sandbox.slamRotors(), ticks: document.querySelectorAll('#slam-chart .secs').length, chart: C.includes('in seconds'), cells: (T.match(/\\d \\(\\d[\\d.]* s\\)/g) || []).length,
     note: document.getElementById('slam-clock').textContent, knobs: document.getElementById('slam-in-seconds').textContent, row: document.getElementById('slam-weights-row').hidden }; })()`);
-  // Two seconds cells, not four: this run is 1.5 τ long, and with the temperature commanded neither shaft reaches 90 % in it.
+  // Three seconds cells, not six (two shafts and, since rung 114, the thrust): this run is 1.5 τ long, and with the temperature
+  // commanded none of them reaches 90 % in it.
   const w1 = await seen113(), eW = natW ? close(w1.w, natW) : 'no native line';
-  check('the_slams_rotors_match_native_and_its_time_reads_in_seconds', !eW && w1.ticks >= 3 && w1.chart && w1.cells === 2 && /One τ is 0\.372 s/.test(w1.note)
+  check('the_slams_rotors_match_native_and_its_time_reads_in_seconds', !eW && w1.ticks >= 3 && w1.chart && w1.cells === 3 && /One τ is 0\.372 s/.test(w1.note)
         && /with the shaft weights set to equal/.test(w1.note) && /real engines answer more slowly/.test(w1.note) && /τ is 0\.372 s/.test(w1.knobs) && w1.row === false, JSON.stringify([eW, w1]));
   await ev(`document.getElementById('pin').click()`);
   await ev(`window.sandbox.slam({weights: 'rotors'})`, 120000);

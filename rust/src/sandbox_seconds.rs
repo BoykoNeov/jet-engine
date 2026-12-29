@@ -124,17 +124,21 @@ pub fn controls_rotors_at(s: &ControlsSettings, mdot: f64) -> Result<Weighed, Do
 }
 
 /// The *Controls* run's `ρ` from its rotors; refused, never replaced by the knob's.
-pub fn controls_rho(s: &ControlsSettings) -> Result<f64, DoesNotRun> { in_range(&controls_rotors(s)?, "Set the ratio yourself.") }
+pub fn controls_rho(s: &ControlsSettings) -> Result<f64, DoesNotRun> { in_range(&controls_rotors(s)?, RHO_MAX, "Set the ratio yourself.") }
+
+/// The heaviest LP shaft *Fly it*'s slam runs with. RUNG 114: a fan's shaft answers 3 to 6 times as slowly as the HP one, past the
+/// *Controls* knob's range; at this ratio half the time step moves no extreme (`tests/rung114.rs`).
+pub const SLAM_RHO_MAX: f64 = 10.0;
 
 /// The two-shaft slam's `ρ` from its own rotors (D3's switch on); refused, never replaced by 1.
-pub fn derived_rho(s: &FlySettings) -> Result<f64, DoesNotRun> { in_range(&fly_rotors(s)?, "Set the shaft weights back to equal.") }
+pub fn derived_rho(s: &FlySettings) -> Result<f64, DoesNotRun> { in_range(&fly_rotors(s)?, SLAM_RHO_MAX, "Set the shaft weights back to equal.") }
 
-fn in_range(w: &Weighed, instead: &str) -> Result<f64, DoesNotRun> {
+fn in_range(w: &Weighed, max: f64, instead: &str) -> Result<f64, DoesNotRun> {
     let rho = w.rho().expect("two shafts");
-    if !(RHO_MIN..=RHO_MAX).contains(&rho) {
+    if !(RHO_MIN..=max).contains(&rho) {
         return Err(DoesNotRun(format!(
             "By their rotors' weights the low-pressure shaft answers {rho:.2} times as slowly as the high-pressure shaft: outside {RHO_MIN} to \
-             {RHO_MAX}, where the run's fixed time step has been checked. {instead}")));
+             {max}, where the run's fixed time step has been checked. {instead}")));
     }
     Ok(rho)
 }

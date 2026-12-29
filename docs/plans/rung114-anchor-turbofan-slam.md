@@ -112,3 +112,16 @@ Representative charts; one island for both fan streams; no volume filling, in th
 limiter on *Fly it*'s slam; separate exhausts; the seconds are the rotors' share only (rung 113's headline).
 
 ## 5. Build record
+
+Built 2026-12-29 in the order planned: uncooled, cooled, weighed, page. Results and scores: `docs/rung114-spec.md`. What the plan did not foresee:
+
+* **Gate 1** was run as two trees side by side (this commit's parent and this code): 168 tests of 14 programs, same verdicts, same printed bits.
+  29 of them fail on both, on the Linux box only (last-bit differences of its math library from the pinned Windows one).
+* **Gate 5's hand calculation** first disagreed on the thrust alone, by 2.6e−4: the model finds a CHOKED throat from the energy balance and a subsonic exit
+  from the Mach relation (rungs 30 and 1), and this perfect gas rounds `cp` and `R` apart. The hand calculation now writes each branch as its rung does.
+  It was also widened: a fan engine's core nozzle is mostly unchoked, and only 6 of 45 cells had counted while it was required choked.
+* **A trial flow whose fan blows nothing** cannot be a refusal inside the search (the search's far wall sits there): it reads "no bypass air", and only a CLOSED
+  instant like that is refused.
+* **Q6's second half missed 6 of 6.** Probed: the steady core air grows 1.56 times over the move at bypass 6 against 1.38 at 0, the fuel 2.47 against 2.25.
+* **Q9** holds at every stage count tried; five stages reach `ρ` 5.7, so *Fly it*'s limit went from 5 to 10, after gate 7 passed there.
+* **The split's cost** was the fan nozzle's sonic throat (~45 halvings a trial): found by Newton inside the search, the flux being stationary there.
