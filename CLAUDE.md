@@ -223,7 +223,7 @@ The code is the Rust crate `rust/`. The deleted Python lives at tag **`python-fi
   `two_spool_transient.rs` (40, 44) → `bleed.rs` (42) → `fuel_transient.rs` (43, 45, and the
   fuel-side limiters 46–52) → `stator.rs` (53–54) → `stage.rs` (55–56) → `stator_transient.rs`
   (57–60) → `stator_bleed.rs` (61) → `bleed_transient.rs` (62–63) → `limited_bleed.rs` (64) →
-  `lagged_bleed.rs` (65) → **exactly ONE module per rung, 66→110** (`two_lag.rs` … `flown_turbofan.rs`); 112–113 are several, listed in their specs.
+  `lagged_bleed.rs` (65) → **exactly ONE module per rung, 66→110** (`two_lag.rs` … `flown_turbofan.rs`); 112–114 are several, listed in their specs.
   A rung = a core + a `const` fn-pointer table, reducing to its predecessor; **each module's
   header names its rung, its spec what it adds**, so this entry never grows.
 - `rust/src/main.rs` + `panels/` + `pyfmt.rs` — the CLI: the design-point tables and **one panel per

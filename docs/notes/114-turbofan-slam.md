@@ -9,8 +9,8 @@ Numbers below are copied from it and belong to the cases it ran; the sandbox pag
 Meanwhile the air has to split between the core and the bypass. The model finds the split at every moment: the fan's nozzle is a fixed
 hole, so only one split lets through exactly the bypass air the fan has just pushed.
 
-- **The push comes late.** With each shaft at its own rotor's weight, an engine with six times as much bypass air as core air takes 1.49
-  seconds to gain 90 % of the extra thrust. The same engine without a fan takes 0.41.
+- **The push comes late.** With each shaft at its own rotor's weight, an engine with six times as much bypass air as core air (fan
+  pressure ratio 1.81, fuel metered) takes 1.49 seconds to gain 90 % of the extra thrust. The page's opening engine, which has no fan, takes 0.41.
 - **The fan is safer than the compressor behind it.** At high bypass its flow swings less, compared with its steady line, than the high-pressure compressor's.
 - **In cruise the danger turns round.** Opening the throttle moves the fan away from stall, and closing it moves it toward. Standing on
   the ground it is the usual way about.

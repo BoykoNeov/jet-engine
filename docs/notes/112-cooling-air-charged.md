@@ -28,5 +28,5 @@ wheel's speed. Some of the air is taken partway along the compressor, where it i
   pressure ratio falls.
 
 **On the page.** The page opens with the cooling air charged, on every view that can charge it: look for *Turbine cooling air* on
-*Design* and *Fly it*. *Try this → Cool the turbine for free* switches it off and shows the difference. Still missing: the
-throttle slam of a turbofan (rung 114).
+*Design* and *Fly it*. *Try this → Cool the turbine for free* switches it off and shows the difference. (Later: the throttle
+slam of a turbofan, missing here, came with rung 114.)

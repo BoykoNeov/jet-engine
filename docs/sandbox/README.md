@@ -559,7 +559,7 @@ reply a `cooling` object (`air`, `over`, `switched` columns, and both steady end
 the duct and the dry throat are sized on the cooled engine, and the afterburner burns the oxygen its diluted gas has left. At a
 throat the engine cannot run behind, the reply says which way the hot gas blocks it.
 
-Refused in words so far: an afterburner with a fan, and the slam of a turbofan or on the equilibrium gas, as without the cooling air. So is a slam
+Refused in words so far: an afterburner with a fan, and the slam on the equilibrium gas, as without the cooling air. So is a slam
 with an afterburner fitted.
 
 ### …and on *Controls* (part 7, 2026-12-27)
@@ -618,7 +618,7 @@ leaving the turbine, its least hub-to-tip ratio, the discs' safety factor (*Desi
 default, and every earlier result) or each its own. A pinned run keeps its own τ.
 
 One request, `rotors`, with `"settings"` or `"fly"` (`rust/src/sandbox_seconds.rs`, `rust/tests/sandbox_seconds.rs`); no other reply
-gained a key. Refused in words: a turbofan (its fan is not weighed), an uncooled design on *Engine*, and with each its own a ratio outside 0.2
+gained a key. Refused in words: a turbofan (until rung 114 weighed its fan), an uncooled design on *Engine*, and with each its own a ratio outside 0.2
 to 5. 
 
 **On *Controls*** (O28, 2026-12-29): a **Turbine stages** knob, 2 to 6, one on the high-pressure shaft and the rest on the low-pressure one, so its

@@ -9,7 +9,8 @@ Rung 111 flies a turbofan at steady points on two shafts. Rungs 40 and 43 march 
 
 > **THE HEADLINE — a fan is slammed by its shaft, and its shaft is slow.** Beside the core compressor the fan's own stall danger shrinks, and in cruise it changes
 > direction: against its steady line, opening the throttle moves the fan AWAY from stall and closing it moves it toward. The price is time. The fan makes most of the push and answers with the LP
-> shaft, so by its rotors' weights (`ρ` 4.79 at bypass 6) the thrust takes **1.49 s** to come 90 % of the way, against **0.41 s** without a fan.
+> shaft, so by its rotors' weights (`ρ` 4.79 at bypass 6, `π_f` 1.81) the thrust takes **1.49 s** to come 90 % of the way, against **0.41 s** for the opening
+> engine, which has no fan (fuel metered, 1100 → 1500 K in 0.5 τ, cruise; each shaft at its own weight).
 > **EXTENDS 40, 43 and 111; BOUNDS 44's "the LP takes most of the excursion"; CONFIRMS 45 on a fan.**
 
 **The surprise.** *The fan engine overshoots by MORE, not less.* The same 1100 → 1500 K is a bigger move on it: in cruise its core air has to grow 1.56 times, against 1.38

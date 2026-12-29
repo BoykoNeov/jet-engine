@@ -139,7 +139,8 @@ one, and how far is set by how fast you slam, not by the two shafts' response ti
 **How it works.** The excursion toward stall stays the same to within 2 % over a 25× range of the response-time
 ratio, and the swinging of rung 40 has nothing to do with it (the map with no swing shows the biggest LP-to-HP
 ratio). The two things rung 40 studied are both irrelevant to stall. What matters is the plain one: the speed of the
-throttle move.
+throttle move. (Later: rung 114 puts a fan on the low-pressure shaft. With six or ten times as much bypass air as core air it is the HP
+compressor that moves further.)
 
 **On the page.** *Controls*, the move's duration. *Try this → Slam faster: 0.1 τ* and *A gentle move: 2 τ*; in
 `docs/sandbox/EXPERIMENTS.md` (experiment 14) the peak turbine temperature runs 1895 / 1678 / 1474 K for a move of
