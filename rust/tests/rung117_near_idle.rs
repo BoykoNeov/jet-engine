@@ -80,9 +80,10 @@ fn no_hole(alpha: f64) {
             for k in 1..=16 {
                 let t = hi + 0.75 * k as f64;
                 if let Err(x) = e.try_point(&fl, t) { panic!("bypass {alpha} {name} M{}: runs at {hi:.1} K, not at {t:.1}: {}", fl.m0, x.0) }
-                // The bisection may have closed on a hole's upper edge: below it nothing may run.
-                let t = lo - 0.75 * k as f64;
-                assert!(e.try_point(&fl, t).is_err(), "bypass {alpha} {name} M{}: runs at {t:.1} K, not at {lo:.1}", fl.m0);
+            }
+            // The bisection may have closed on a hole's upper edge: just below it nothing may run (a refusal is slow, it names its edge).
+            for d in [0.75, 1.5, 3.0, 6.0] {
+                assert!(e.try_point(&fl, lo - d).is_err(), "bypass {alpha} {name} M{}: runs {d} K below {lo:.1} K, not there", fl.m0);
             }
         }
     }

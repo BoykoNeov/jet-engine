@@ -500,7 +500,8 @@ afterburner causes says so. "Holds thrust" is refused while it is lit: lit, more
 
 *Fly it*'s throttle slam and its rotor weights run for a mixed design, cooled or not. No new knobs. The `slam` reply gains `mixer` (`pressure_ratio`, `M6`, `M16`: a column each, and in `start` and `end`) and a stop kind,
 `mixer`. The chart gains *Fan air against core gas*, the table two rows. Still refused in words, as with two nozzles: a slam with an afterburner fitted, and on the equilibrium gas.
-**Code:** `src/mixed_slam.rs`, met in `src/sandbox_two_slam.rs` and `src/sandbox_cooled_slam.rs`. **Cost (native):** about 3.5 s temperature commanded and 4.3 s fuel metered for 300 steps uncooled.
+**Code:** `src/mixed_slam.rs`, met in `src/sandbox_two_slam.rs` and `src/sandbox_cooled_slam.rs`. **Cost (native):** about 3.5 s temperature commanded and 4.3 s fuel metered for 300 steps uncooled; cooled 5 to 6 s for 150 steps (35 ms a step).
+The browser is slower than either.
 
 ## Rung 116 — the mixed exhaust flown (2026-12-30)
 

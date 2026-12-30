@@ -70,7 +70,7 @@ Rung 116 flies the mixed engine at steady throttles; rung 114 slams a turbofan w
 ## A repair in rung 116
 
 Checking Q11 found throttles just above idle where rung 116's steady search said the engine does not run, and it does (bypass 4, standing, 921 K; it ran at 920 and 922.5). The stretch of core speeds
-at which it runs is narrower there than the search's step, which passed over it. The search now looks back when its reading's climb slows to under half. Gate: `no_hole_above_idle_*`, every 0.75 K for 12 K above idle.
+at which it runs is narrower there than the search's step, which passed over it. The search now looks back when its reading's climb slows to under half. Gate: `no_hole_above_idle_*`, every 0.75 K for 12 K above idle, and nothing just below it; it fails with the repair taken out.
 
 ## Concessions
 
@@ -78,7 +78,7 @@ at which it runs is narrower there than the search's step, which passed over it.
 * **Mixing is complete at every instant,** and the duct's and mixer's loss ratios are held.
 * **A trial fan past the end of its chart stands at that end** to give the search a side; no answer is taken from there.
 * **No measurement** of a mixed engine's slam was found to check against. No fuel limiter on *Fly it*'s slam. The seconds are the rotors' share only (rung 113). The charts are representative shapes.
-* **Cost:** about seven times the two-nozzle slam uncooled.
+* **Cost:** about seven times the two-nozzle slam uncooled; cooled, about 35 ms a time step.
 
 ## The page
 
