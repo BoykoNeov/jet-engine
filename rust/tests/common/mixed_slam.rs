@@ -1,4 +1,4 @@
-//! What rung 117's two test programs share: the frozen grid's engines and one march of it.
+//! What rung 117's test programs share: the frozen grid's engines and one march of it.
 #![allow(dead_code)]
 
 use turbojet::engine::{FlightCondition, Losses};

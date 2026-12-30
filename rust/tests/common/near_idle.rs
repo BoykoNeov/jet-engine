@@ -1,10 +1,7 @@
 //! RUNG 117 — near idle: Q11 of the anchor's frozen predictions (§ 3), the second balance; and rung 116's steady search, which had a hole there.
-//! Apart from `rung117_grid.rs` so that the gate can deal the two to different machines.
+//! One test program per bypass ratio (`rung117_near_idle_{1,2,4,8}.rs`), so that the gate can deal them to different machines.
 
-#[path = "common/mixed_slam.rs"]
-mod common;
-
-use common::*;
+use crate::common::*;
 use turbojet::engine::FlightCondition;
 use turbojet::flown_mixed::FlownMixed;
 use turbojet::fuel_transient::FuelTransientCore;
@@ -23,7 +20,7 @@ fn eigen(p: &FuelTransientCore, fl: &FlightCondition, (l, h): (f64, f64), t: f64
 }
 
 /// Q11: near idle, every second balance (rung 116's scan along `M6` finds it) and the running one beside it.
-fn second(alpha: f64) {
+pub fn second(alpha: f64) {
     let fan = best_fan(alpha);
     let mut found = 0;
     let grid: Vec<f64> = (4..=50).map(|i| 0.01 * i as f64).collect();
@@ -65,13 +62,9 @@ fn second(alpha: f64) {
     println!("bypass {alpha}: {found} second balances, each run away from");
     assert_eq!(found, 6);
 }
-#[test] fn second_1() { second(1.0) }
-#[test] fn second_2() { second(2.0) }
-#[test] fn second_4() { second(4.0) }
-#[test] fn second_8() { second(8.0) }
 
 /// Rung 116's steady search stepped over the running point within 4 K of idle (found by Q11, 2026-12-30): from idle up, every throttle runs.
-fn no_hole(alpha: f64) {
+pub fn no_hole(alpha: f64) {
     for (name, m) in shapes() {
         let e = mixed(&Gas::thermally_perfect(), alpha, best_fan(alpha), m);
         for fl in [cruise(), sls()] {
@@ -88,7 +81,3 @@ fn no_hole(alpha: f64) {
         }
     }
 }
-#[test] fn no_hole_above_idle_1() { no_hole(1.0) }
-#[test] fn no_hole_above_idle_2() { no_hole(2.0) }
-#[test] fn no_hole_above_idle_4() { no_hole(4.0) }
-#[test] fn no_hole_above_idle_8() { no_hole(8.0) }

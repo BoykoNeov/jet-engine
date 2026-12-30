@@ -2,7 +2,7 @@
 
 **Code.** `rust/src/mixed_slam.rs` (the pipe met at held shaft speeds, the plant), called from rung 40's and rung 43's instants through `TwoSpoolCore::exhaust`; the split of the air against a held pressure is in
 `fan_transient.rs`, the two shafts' balance in `unchoked_lp.rs`. Cooled: `flown_two_cooling.rs`, `flown_two_cooling/mixed.rs`. The page: `sandbox_two_slam.rs`, `sandbox_cooled_slam.rs`, `sandbox_seconds.rs`,
-`sandbox_mixed_fly.rs`. **Gates and scoring:** `rust/tests/rung117.rs`, `rust/tests/rung117_grid.rs`, `rust/tests/rung117_near_idle.rs`, `rust/tests/sandbox_mixed_fly.rs`, the browser check. **No panel** (as rungs 112 to 116).
+`sandbox_mixed_fly.rs`. **Gates and scoring:** `rust/tests/rung117.rs`, `rust/tests/rung117_grid.rs`, `rust/tests/rung117_near_idle_{1,2,4,8}.rs` (one per bypass ratio, on `common/near_idle.rs`), `rust/tests/sandbox_mixed_fly.rs`, the browser check. **No panel** (as rungs 112 to 116).
 **Anchor:** `docs/plans/rung117-anchor-mixed-slam.md`: derivation, every prediction frozen before any code, § 5 the build record.
 
 Rung 116 flies the mixed engine at steady throttles; rung 114 slams a turbofan with two nozzles. This rung puts the shared pipe inside the march.
