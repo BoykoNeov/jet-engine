@@ -17,6 +17,6 @@ the pipe, and more bypass air flows in. An engine with two nozzles cannot do tha
 **What went wrong.** One forecast was checked against a real engine, NASA's test of a TF30. The model's bypass ratio was 0.087 too high at 76 % fan speed, just outside the limit set beforehand. The measured
 curve lies between the mixed model and the two-nozzle one, so it cannot confirm the main finding.
 
-**What is left out.** The two streams mix completely at every throttle. The throttle slam is not built for this engine.
+**What is left out.** The two streams mix completely at every throttle. Later: rung 117 slams its throttle.
 
 **On the page.** Give the design some bypass air, tick *Mix the bypass air into the core's jet*, then open *Fly it* and pull the throttle back.

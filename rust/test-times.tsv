@@ -262,3 +262,6 @@ tt_oracle	0.5
 two_spool_oracle	8.3
 two_spool_transient_oracle	15.1
 visuals	20.8
+rung117	60
+rung117_grid	300
+rung117_near_idle	200

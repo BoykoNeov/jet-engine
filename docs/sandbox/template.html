@@ -1579,6 +1579,7 @@ footer h2.sec { margin: 8px 0 4px; }
         <button type="button" id="q-pi_c" aria-pressed="false">Pressure ratio</button>
         <button type="button" id="q-phi" aria-pressed="false">Flow vs stall line</button>
         <button type="button" id="q-alpha" aria-pressed="false" hidden>Bypass ratio</button>
+        <button type="button" id="q-meet" aria-pressed="false" hidden>Fan air against core gas</button>
         <button type="button" id="q-air" aria-pressed="false" hidden>Cooling air</button>
         <button type="button" id="q-over" aria-pressed="false" hidden>Metal vs its limit</button></div>
       <div class="toggle" role="group" aria-label="Which shaft and compressor the chart shows" id="slam-which" hidden style="max-width: 360px">
@@ -1747,7 +1748,7 @@ footer h2.sec { margin: 8px 0 4px; }
   compressor has its own representative map and stall line, and both stall margins are read with the nozzle choked or
   not. With bypass air the fan blows its own stream through its own nozzle, and the bypass ratio becomes an output. With
   no bypass air, or with the exhaust mixed, the afterburner can be fitted (rung 102's, whose nozzle throat opens together with the
-  light-off). The throttle can be slammed (below), except with the exhaust mixed.</p>
+  light-off). The throttle can be slammed (below), with two nozzles or with the exhaust mixed.</p>
   <p data-views="fly"><b>Flying a mixed exhaust</b> (rung 116). The pipe where the two streams meet keeps the size the design gave each of
   them. At every throttle both streams must meet at one pressure in those two openings, and the one nozzle behind must pass all of it;
   that decides how fast the core's gas enters the pipe, and with it the bypass ratio. Throttled back, the core sends less gas and the
@@ -1785,6 +1786,10 @@ footer h2.sec { margin: 8px 0 4px; }
   its own the thrust arrives late: the fan's shaft answers several times as slowly as the core's, and the run may need more settling
   time than the opening 3 τ. The fan is weighed on all the air it blows; a gearbox, a splitter between the two streams and the air
   stored in the bypass duct are not modelled. The mass flow shown is the core's.</p>
+  <p data-views="fly"><b>Slamming a mixed exhaust</b> (rung 117). Both streams share one pipe, so while the core lags behind the throttle its share of the
+  pipe stands partly free and the bypass air takes it. In cruise, from about twice as much bypass air as core air, the fan then strays less toward stall than with two
+  nozzles, and the high-pressure compressor strays more. <b>Fan air against core gas</b> charts the two streams' pressures where they meet. The streams mix completely
+  at every moment, which a real mixer does not quite do.</p>
   <p data-views="blades"><b>Blades.</b> Rung 85 on its own two-spool engine (a separate engine from <b>Design</b>'s, which has one
   compressor). Each compressor's front row is sized from two limits, how fast the air may meet the blade tips (an
   efficiency target) and the blade material's strength at the root, and the stage count, blade speeds and the
@@ -2244,8 +2249,8 @@ function showSettings() {
     }
     $("slam-weights").value = SL.weights; $("slam-weights-row").hidden = !twoF();
     for (const m of ["both", "temperature", "fuel"]) $("slam-" + m).setAttribute("aria-pressed", String(SL.mode === m));
-    if (!cooledF() && SLAM_Q[slamQ].cool || !fanF() && slamQ === "alpha") slamQ = "Tt4";
-    $("q-alpha").hidden = !fanF();
+    if (!cooledF() && SLAM_Q[slamQ].cool || !fanF() && slamQ === "alpha" || !mixF() && slamQ === "meet") slamQ = "Tt4";
+    $("q-alpha").hidden = !fanF(); $("q-meet").hidden = !mixF();
     for (const id of ["q-air", "q-over", "slam-cool-note"]) $(id).hidden = !cooledF();
     for (const q of Object.keys(SLAM_Q)) $("q-" + q).setAttribute("aria-pressed", String(slamQ === q));
   }
@@ -2955,6 +2960,8 @@ const SLAM_Q = {
   phi: { label: "flow coefficient (design = 1)", f: v => v, col: "phi", st: "phi" },
   // Rung 114, a turbofan only.
   alpha: { label: "bypass air per kg of core air", f: v => v, col: "alpha", st: "alpha" },
+  // Rung 117, with one exhaust only: the reply's `mixer` object.
+  meet: { label: "fan air's total pressure over the core gas's, where they meet", f: v => v, meet: "pressure_ratio" },
   // Rung 112, with the cooling air charged only: the reply's `cooling` object.
   air: { label: "cooling air, % of the compressor's", f: v => v * 100, cool: "air" },
   over: { label: "hottest row's metal over its limit, K", f: v => v, cool: "over" },
@@ -2964,8 +2971,8 @@ const ran = r => r && r.ok === 1;
 // choice), and the stall line is that compressor's own.
 const SLAM_TWO = { nu: ["nu_lp", "nu_hp"], pi_c: ["pi_lpc", "pi_hpc"], phi: ["phi_lp", "phi_hp"] };
 const slamKey2 = q => SLAM_TWO[q] && SLAM_TWO[q][mapWhich === "fan" ? 0 : 1];
-const slamCol = (r, q) => (SLAM_Q[q].cool ? (r.cooling || {})[SLAM_Q[q].cool] || r.s.map(() => NaN) : r.two && slamKey2(q) ? r.two[slamKey2(q)] : r[SLAM_Q[q].col] || r.s.map(() => NaN));
-const slamEnd = (r, which, q) => (SLAM_Q[q].cool ? (r.cooling ? r.cooling[which][SLAM_Q[q].cool] : NaN) : slamAt(r[which], q));
+const slamCol = (r, q) => (SLAM_Q[q].meet ? (r.mixer || {})[SLAM_Q[q].meet] || r.s.map(() => NaN) : SLAM_Q[q].cool ? (r.cooling || {})[SLAM_Q[q].cool] || r.s.map(() => NaN) : r.two && slamKey2(q) ? r.two[slamKey2(q)] : r[SLAM_Q[q].col] || r.s.map(() => NaN));
+const slamEnd = (r, which, q) => (SLAM_Q[q].meet ? (r[which].mixer || {})[SLAM_Q[q].meet] ?? NaN : SLAM_Q[q].cool ? (r.cooling ? r.cooling[which][SLAM_Q[q].cool] : NaN) : slamAt(r[which], q));
 const slamAt = (pt, q) => (pt.two && slamKey2(q) ? pt.two[slamKey2(q)] : pt[SLAM_Q[q].st]);
 const slamSurge = r => (r.two ? r.two[mapWhich === "fan" ? "phi_surge_fan" : "phi_surge_hp"] : r.phi_surge);
 const shaftWord = () => (mapWhich === "fan" ? (fanF() ? "fan" : "low-pressure") : "high-pressure");
@@ -2991,7 +2998,7 @@ function slamClockNote(any) {
 function drawSlam() {
   const svg = $("slam-chart"), q = SLAM_Q[slamQ];
   const runs = [["temperature", "tcmd"], ["fuel", "tfuel"]].filter(([m]) => ran(slamRuns[m]));
-  const pins = slamPinned ? ["temperature", "fuel"].filter(m => ran(slamPinned[m]) && (!q.cool || slamPinned[m].cooling) && (slamQ !== "alpha" || slamPinned[m].alpha)) : [];
+  const pins = slamPinned ? ["temperature", "fuel"].filter(m => ran(slamPinned[m]) && (!q.cool || slamPinned[m].cooling) && (slamQ !== "alpha" || slamPinned[m].alpha) && (!q.meet || slamPinned[m].mixer)) : [];
   $("slam-pin-legend").hidden = !pins.length;
   const any = runs.length ? slamRuns[runs[0][0]] : null;
   const series = r => { const c = slamCol(r, slamQ); return r.s.map((x, i) => [x, q.f(c[i])]); };
@@ -3073,6 +3080,8 @@ function slamTable() {
     ["Thrust at the end (kN)", r => last1(r.thrust) / 1e3, 4],
     ["Time to 90 % of the thrust change (τ)", r => inS(t90(r.thrust, r.start.thrust, r.end.thrust, r.s))],
     ...(fanF() ? [["Bypass ratio: lowest to highest in the run", r => (r.alpha ? `${fmt(Math.min(...r.alpha), 3)} to ${fmt(Math.max(...r.alpha), 3)}` : NaN)]] : []),
+    ...(mixF() ? [["Fan air's total pressure over the core gas's, at the mixer: lowest to highest", r => (r.mixer ? `${fmt(Math.min(...r.mixer.pressure_ratio), 3)} to ${fmt(Math.max(...r.mixer.pressure_ratio), 3)}` : NaN)],
+      ["Fastest the bypass air enters the mixer (Mach)", r => (r.mixer ? Math.max(...r.mixer.M16) : NaN), 3]] : []),
     ["Points computed", r => `${r.s.length} of ${r.expected_points}`],
   ] : [
     ["Peak turbine inlet temperature (K)", r => Math.max(...r.Tt4), 5],

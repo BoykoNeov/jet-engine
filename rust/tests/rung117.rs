@@ -373,3 +373,22 @@ fn gate8_the_cooled_energy_closes_unbalanced() {
         }
     }
 }
+
+/// A slam's search starts from the last instant's pressure. Started far too high, it passes trials whose bypass air is almost at rest, where the
+/// area check read the solver's rounding as a fan past its chart and turned the search round (met on the frozen grid, 2026-12-30).
+#[test]
+fn a_search_started_from_the_other_end_of_the_move_lands_on_the_same_instant() {
+    for (alpha, fl) in [(1.0, sls()), (2.0, cruise()), (8.0, sls())] {
+        for (name, m) in shapes() {
+            let p = mixed(&Gas::thermally_perfect(), alpha, best_fan(alpha), m).plant(1.0);
+            let ends = [1100.0, 1500.0].map(|t| (t, p.inner.try_equilibrium(&fl, t, None).unwrap().0));
+            for (a, b) in [(0, 1), (1, 0)] {
+                let at = |k: usize| p.inner.try_instant(&fl, ends[k].1.nu_lp, ends[k].1.nu_hp, ends[k].0).unwrap_or_else(|x| panic!("{alpha} {name}: {}", x.0));
+                p.inner.inner.base.exhaust.as_ref().unwrap().forget();
+                let cold = at(a).sp_thrust;
+                at(b);
+                assert!(rel(at(a).sp_thrust, cold) < 1e-9, "{alpha} {name}");
+            }
+        }
+    }
+}

@@ -449,7 +449,7 @@ the core.
   this engine for every design (two shafts at bypass 0, with the slam and the afterburner), the edge of running named).
   **The throttle slam: DONE — rung 114, 2026-12-29** (`docs/rung114-spec.md`; cooled or not, the fan weighed, on *Fly it*).
   **The mixed exhaust, and with it an afterburning turbofan: DONE at the design point — rung 115, 2026-12-29** (`docs/rung115-spec.md`; cooled or
-  not, on *Design* and *Engine*). **The mixed engine flown: DONE — rung 116, 2026-12-30** (`docs/rung116-spec.md`; cooled or not, dry or lit, on *Fly it*). Open: slamming it. The fan is on the Engine view (task A11, done 2026-12-03); each
+  not, on *Design* and *Engine*). **The mixed engine flown: DONE — rung 116, 2026-12-30** (`docs/rung116-spec.md`; cooled or not, dry or lit, on *Fly it*). **And slammed: DONE — rung 117, 2026-12-30** (`docs/rung117-spec.md`; cooled or not). B1 is complete. The fan is on the Engine view (task A11, done 2026-12-03); each
   later step draws its own change there too.
 
 ### B2. Real seconds

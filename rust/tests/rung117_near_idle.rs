@@ -1,0 +1,90 @@
+//! RUNG 117 — near idle: Q11 of the anchor's frozen predictions (§ 3), the second balance; and rung 116's steady search, which had a hole there.
+//! Apart from `rung117_grid.rs` so that the gate can deal the two to different machines.
+
+#[path = "common/mixed_slam.rs"]
+mod common;
+
+use common::*;
+use turbojet::engine::FlightCondition;
+use turbojet::flown_mixed::FlownMixed;
+use turbojet::fuel_transient::FuelTransientCore;
+use turbojet::gas::Gas;
+use turbojet::two_spool::IdleRule;
+
+/// The rates' two eigenvalues at a balance (equal shafts).
+fn eigen(p: &FuelTransientCore, fl: &FlightCondition, (l, h): (f64, f64), t: f64) -> Result<[f64; 2], String> {
+    let f = |l: f64, h: f64| p.inner.try_instant(fl, l, h, t).map(|i| [i.phi_lp_dot, i.phi_hp_dot]).map_err(|e| e.0);
+    let d = 1e-4;
+    let (a, b, c, e) = (f(l + d, h)?, f(l - d, h)?, f(l, h + d)?, f(l, h - d)?);
+    let j = [0, 1].map(|k| [(a[k] - b[k]) / (2.0 * d), (c[k] - e[k]) / (2.0 * d)]);
+    let (tr, det) = (j[0][0] + j[1][1], j[0][0] * j[1][1] - j[0][1] * j[1][0]);
+    let root = (0.25 * tr * tr - det).max(0.0).sqrt();
+    Ok([0.5 * tr + root, 0.5 * tr - root])
+}
+
+/// Q11: near idle, every second balance (rung 116's scan along `M6` finds it) and the running one beside it.
+fn second(alpha: f64) {
+    let fan = best_fan(alpha);
+    let mut found = 0;
+    let grid: Vec<f64> = (4..=50).map(|i| 0.01 * i as f64).collect();
+    for (name, m) in shapes() {
+        let e: FlownMixed = mixed(&Gas::thermally_perfect(), alpha, fan, m);
+        let p = e.plant(1.0);
+        p.inner.inner.base.idle_rule.set(IdleRule::Accept);
+        for fl in [cruise(), sls()] {
+            let runs = |t: f64| e.try_point(&fl, t).is_ok();
+            let (mut hi, mut lo) = (1100.0, 500.0);
+            while hi - lo > 1.0 { let t = 0.5 * (hi + lo); if runs(t) { hi = t } else { lo = t } }
+            for t in [hi + 3.0, hi + 40.0] {
+                let v: Vec<(f64, f64)> = grid.iter().zip(e.scan(&fl, t, &grid)).map(|(m, x)| (*m, match x { Ok(v) | Err(v) => v })).filter(|x| !x.1.is_nan()).collect();
+                let rise = v.windows(2).find(|w| w[0].1 <= 0.0 && w[1].1 > 0.0).map(|w| w[1].0);
+                let at = format!("{alpha} {name} M{} {t:.0} K", fl.m0);
+                let q = e.try_point(&fl, t).unwrap_or_else(|x| panic!("{at}: {}", x.0)).point;
+                let n = (q.n_fan_map, q.n_hp_map);
+                let own = eigen(&p, &fl, n, t).unwrap_or_else(|x| panic!("{at}: {x}"));
+                assert!(own[0] < 0.0 && own[1] < 0.0, "{at}: the running balance is not held: {own:?}");
+                let Some(m6) = rise else { println!("{at}: one balance, {n:.3?}, rates {own:.3?}"); continue };
+                // The shafts' own search, from slower and slower starts, until it lands on the balance the scan saw.
+                let other = (1..12).flat_map(|a| [0.0, 0.5, 1.0].map(|b| (n.0 * (1.0 - 0.04 * a as f64), n.1 * (1.0 - 0.04 * b * a as f64))))
+                    .filter_map(|s| p.inner.try_equilibrium(&fl, t, Some(s)).ok()).map(|x| x.0)
+                    .find(|i| (i.nu_lp / n.0 - 1.0).abs() > 1e-4);
+                let Some(other) = other else {
+                    // Behind the weakest fan in cruise the scan also crosses at a crawl (M6 0.08), where the slam's fan is past its chart.
+                    assert!(alpha == 8.0 && fl.m0 > 0.0 && m6 < 0.1, "{at}: the second balance was not found");
+                    println!("{at}: running {n:.3?} rates {own:.3?}; the scan's other crossing, M6 {m6:.2}, is not a point the shafts reach");
+                    continue;
+                };
+                let x = other.close.fan.unwrap().pipe.unwrap();
+                let two = eigen(&p, &fl, (other.nu_lp, other.nu_hp), t).unwrap_or_else(|x| panic!("{at}: {x}"));
+                println!("{at}: running {n:.3?} rates {own:.3?}; second ({:.3}, {:.3}) at M6 {:.3} (scan {m6:.2}) rates {two:.3?}", other.nu_lp, other.nu_hp, x.m6);
+                assert!((x.m6 - m6).abs() < 0.0151 && two[0] > 0.0 && two[1] < 0.0);
+                found += 1;
+            }
+        }
+    }
+    println!("bypass {alpha}: {found} second balances, each run away from");
+    assert_eq!(found, 6);
+}
+#[test] fn second_1() { second(1.0) }
+#[test] fn second_2() { second(2.0) }
+#[test] fn second_4() { second(4.0) }
+#[test] fn second_8() { second(8.0) }
+
+/// Rung 116's steady search stepped over the running point within 4 K of idle (found by Q11, 2026-12-30): from idle up, every throttle runs.
+fn no_hole(alpha: f64) {
+    for (name, m) in shapes() {
+        let e = mixed(&Gas::thermally_perfect(), alpha, best_fan(alpha), m);
+        for fl in [cruise(), sls()] {
+            let (mut hi, mut lo) = (1100.0, 500.0);
+            while hi - lo > 0.5 { let t = 0.5 * (hi + lo); if e.try_point(&fl, t).is_ok() { hi = t } else { lo = t } }
+            for k in 1..=16 {
+                let t = hi + 0.75 * k as f64;
+                if let Err(x) = e.try_point(&fl, t) { panic!("bypass {alpha} {name} M{}: runs at {hi:.1} K, not at {t:.1}: {}", fl.m0, x.0) }
+            }
+        }
+    }
+}
+#[test] fn no_hole_above_idle_1() { no_hole(1.0) }
+#[test] fn no_hole_above_idle_2() { no_hole(2.0) }
+#[test] fn no_hole_above_idle_4() { no_hole(4.0) }
+#[test] fn no_hole_above_idle_8() { no_hole(8.0) }

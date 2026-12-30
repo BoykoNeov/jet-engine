@@ -35,7 +35,7 @@ use crate::matcher::Branch;
 /// How far "passes over arrives" may sit from one at an answer.
 const CLOSED: f64 = 1e-9;
 /// Where the search stops: below the inner loops' own scatter there is nothing to find.
-const STILL: f64 = 1e-13;
+const STILL: f64 = 1e-11;
 
 /// The turbine's gas cannot get into the pipe: the pressure there is as high as its own.
 pub(crate) const ROOM_FULL: &str = "rung-117: the core's gas cannot get into the mixer against the pressure there";
@@ -159,8 +159,10 @@ impl Exhaust {
         let x = try_mix(&a.gas, &a.frozen_at, s5, s13, &Mixer { m_core: m6, ..self.pipe.mixer })?;
         assert!((x.detail.p_meet / p - 1.0).abs() <= 1e-9, "rung-117: the mixer meets at another pressure than the one held");
         let (d, s6a) = (&x.detail, x.detail.s6a);
-        // The two streams must fill the two openings they are given (the perfect gas's rounded `cp` moves this by a few 1e-4).
-        if !((d.area_ratio * self.pipe.a6 / self.pipe.a16 - 1.0).abs() <= 1e-3) { return Err(Abort(WINDMILLS.into())) }
+        // The two streams must fill the two openings they are given (the perfect gas's rounded `cp` moves this by a few 1e-4). A stream
+        // almost at rest shows the solver's rounding: its flow goes as the root of a pressure step, so the area's error grows as 1/M².
+        let room = 1e-3 + 1e-9 / (d.m_bypass * d.m_bypass);
+        if !((d.area_ratio * self.pipe.a6 / self.pipe.a16 - 1.0).abs() <= room) { return Err(Abort(WINDMILLS.into())) }
         let o = way_out(None, self.pipe.pi_n, self.pipe.a8, &x.gas, &x.frozen_at, &s6a, p0, false)?;
         let (e, far) = (o.exit, s6a.far);
         let per_air = (1.0 + far) * (e.v9 + x.gas.r_t_at(far) * e.t9 * (1.0 - p0 / e.p9) / e.v9) - v0;

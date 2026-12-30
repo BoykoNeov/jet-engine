@@ -24,7 +24,7 @@ approach each other and meet, and there the engine stops running. The anchor sai
 * **The running balance is the faster one.** "Passes less arrives" falls through zero there and rises through zero at the slow, choked-down one. Where the top between them drops to zero the engine stops.
 * **A trial that cannot run has a side, and is not an error.** Too slow: the turbine cannot drive its fan. Too fast: the bypass air at the speed of sound, or a choked pipe. Only the answer is judged.
 * **Lit,** the throat reads the gas behind the afterburner. Opened by the rule, nothing ahead of the duct moves.
-* **Refused in words:** below idle, the bypass air faster than sound, the afterburner's own limits, and the throttle slam (not built).
+* **Refused in words:** below idle, the bypass air faster than sound, the afterburner's own limits, and the throttle slam (since built: rung 117).
 
 ## Reduce, and gates
 
@@ -73,7 +73,7 @@ Sixteen engines at 11 km, Mach 0.8; two of the sixteen have no fan that runs (17
 
 ## Concessions
 
-* **Steady throttles only.** The slam needs the pipe inside rung 114's march.
+* **Steady throttles only.** The slam: BUILT BY RUNG 117, 2026-12-30. It also repaired the search here, which had missed running points within 4 K of idle.
 * **Complete mixing at every throttle,** and the duct's and mixer's loss ratios held at their design values. NASA's program scales them with the flow.
 * **The comparison with two nozzles** on the page is at the same throttle, which is not the same thrust; the scores above are at the same thrust.
 * **No measurement checks the mixer's own part** in the rise of the bypass ratio (P8).

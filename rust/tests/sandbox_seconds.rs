@@ -33,7 +33,7 @@ fn the_seconds_divide_by_the_marching_plants_own_power() {
                 let d = FlySettings::defaults();
                 let two = FlySettings { gas, cooling, design: Settings { alpha, ..d.design }, ..d };
                 let Weighed::Two { lp, hp } = fly_rotors(&two).unwrap_or_else(|e| panic!("{tag}: {}", e.0)) else { panic!("two shafts") };
-                let p = match cooling { None => plant(&two).ok().unwrap(), Some(_) => two_solver(&two).ok().unwrap().plant.unwrap() };
+                let p = match cooling { None => plant(&two).ok().unwrap(), Some(_) => two_solver(&two).ok().unwrap().plant };
                 same(lp.p_ref, p.inner.p_ref_lp, &tag);
                 same(hp.p_ref, p.inner.p_ref_hp, &tag);
             }

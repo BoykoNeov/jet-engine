@@ -186,7 +186,7 @@ impl Pipe {
         let mut short = 0;
         // OUTWARD to a change of sign; `above` is the trial before `a` on the way down. A trial the solver cannot follow (not a side) is
         // stepped towards more slowly.
-        let mut above: Option<f64> = None;
+        let mut above: Option<(f64, f64)> = None;
         loop {
             if ra.abs() <= STILL && ca.is_some() { return finish(ra, ca.expect("a trial that ran")) }
             let to = if up { (a + step).min(hi) } else { (a - step).max(lo) };
@@ -195,7 +195,7 @@ impl Pipe {
                     if (r > 0.0) != up || r == 0.0 { (b, rb, cb) = (to, r, c); break }
                     // Going down the residual must climb. Where it falls again with no root passed, its top is between.
                     if !up && r < ra {
-                        match self.top(&mut read, to, above.unwrap_or((a + 2.0 * step).min(hi)))? {
+                        match self.top(&mut read, to, above.map_or((a + 2.0 * step).min(hi), |x| x.0))? {
                             Some((x, rx, cx, over)) => {
                                 (b, rb, cb) = (x, rx, cx);
                                 a = over;
@@ -205,12 +205,24 @@ impl Pipe {
                             None => return Err(Abort(NO_WAY_OUT.into())),
                         }
                     }
+                    // Climbing still, but at under half its slope: the step may have passed over the top, and the running point with it
+                    // (rung 117: met within 4 K of idle, where the stretch above zero is narrower than a step). Not there: go on down.
+                    if let (false, Some((x, rx)), true, true) = (up, above, ca.is_some(), c.is_some()) {
+                        if (r - ra) / (a - to) < 0.5 * (ra - rx) / (x - a) {
+                            if let Ok(Some((x, rx, cx, over))) = self.top(&mut read, to, x) {
+                                (b, rb, cb) = (x, rx, cx);
+                                a = over;
+                                (ra, ca) = read(a)?;
+                                break;
+                            }
+                        }
+                    }
                     if to == lo || to == hi { return Err(met.map_or_else(|| Abort(NO_WAY_OUT.into()), words)) }
                     // Down towards a top that may stand only just above zero: by the line through the last two, a little past its root.
                     step = if up { 2.0 * step } else if ca.is_some() && c.is_some() {
                         (1.3 * r / (ra - r) * (to - a)).abs().clamp(0.004, 0.05)
                     } else { (2.0 * step).min(0.05) };
-                    above = Some(a);
+                    above = Some((a, ra));
                     (a, ra, ca) = (to, r, c);
                 }
                 Err(e) => { short += 1; step *= 0.25; if short > 8 { return Err(e) } }

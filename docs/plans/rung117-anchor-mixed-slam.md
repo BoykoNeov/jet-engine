@@ -82,3 +82,15 @@ No air is stored, in the duct least of all: here the duct couples the fan to the
 Loss ratios held. The seconds are the rotors' share only. No limiter on *Fly it*'s slam. Charts are representative shapes.
 
 ## 5. Build record
+
+**2026-12-30.** Built as derived: the search over the meeting pressure, one root in all 216 scans. What the build taught:
+
+* **False refusals at real idle points in cruise.** A trial pressure can ask the fan for more air than its chart holds, and that failed the whole instant. Such a trial now stands the fan at its chart's end and is
+  told apart by its flow, which does not fill the bypass opening: a side of the search, never an answer.
+* **The same check misread rounding.** With the bypass air almost at rest (Mach 5e−5) the opening's area carries a 1 % error, and the search was turned round. Met on the scored grid, on a run going down. The tolerance now grows as 1/M².
+  Everything was rerun after it: no score moved.
+* **Rung 116's steady search had a hole within 4 K of idle** (spec, "A repair in rung 116"), found by Q11.
+* **The cooled slam's openings** had to come from the cooled design's own components, which carry the bypass duct's loss: 2.5 % off otherwise.
+* **Bypass 8 in cruise, Q11:** the steady scan's second crossing (Mach 0.08 to 0.09) is no instant the shafts reach. Reported, not counted.
+* **Scores:** the spec. Q1 and Q2 missed: the free room in the pipe outweighs the hot gas. Q7 missed; half of Q9 missed.
+* **Linux:** `rung104`'s `r1b`, `two_spool_oracle` and `two_spool_transient_oracle` compare bits against Windows records and fail here on the parent commit too. The Windows gate judges them.
