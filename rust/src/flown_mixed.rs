@@ -21,17 +21,18 @@
 //! through a convergent opening against a known pressure. So that solver is used, charts and all, with two of its numbers
 //! read differently ([`SteadyLp::Lip`]), and `M6` is one search outside it, closed by the nozzle ([`close`]). A faster entry
 //! takes more work from the turbine, drives a stronger fan, brings more air and loses more pressure, so "what the nozzle
-//! passes over what arrives" falls as `M6` rises: one root.
+//! passes over what arrives" falls as `M6` rises, and crosses zero once. Near idle it also has a top at a slow entry ([`Pipe::top`]), so there is a second,
+//! choked-down balance below the running one; where the two meet the engine stops running.
 //!
 //! # Reduce
 //!
 //! At its design the flown engine is rung 115's run. With two nozzles this module is never entered.
 
-use crate::afterburner::{try_score_total_or_static, AbMode, Afterburner};
-use crate::cooled_afterburner::{way_out, Behind, Burnt, Fitted, Out};
+use crate::afterburner::{try_score_total_or_static, AbMode, Afterburner, Throat};
+use crate::cooled_afterburner::{too_small, way_out, Behind, Burnt, Fitted, Out};
 use crate::components::Component;
 use crate::engine::FlightCondition;
-use crate::flown_turbofan::{split_stations, FlownPoint, FlownStall, FlownTurbofan};
+use crate::flown_turbofan::{split_stations, FlownPoint, FlownStall, FlownTurbofan, EDGE_STEPS, EDGE_TAG};
 use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::map::ComponentMap;
 use crate::mixer::{try_mix, try_mixed, MixDetail, Mixed, MixedRun, Mixer, MIXER_CHOKES, NO_MIXED_PRESSURE, TOO_FAST};
@@ -42,19 +43,21 @@ use crate::two_spool::{try_joint, TwoSpoolCore, TwoSpoolMapCore, FAN_NOZZLE_DRY}
 
 /// The core's Mach numbers the search looks between.
 pub const M6_RANGE: (f64, f64) = (0.005, 0.98);
-thread_local! { pub static TRIALS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 /// How far "passes less arrives" may sit from zero at an answer, of what arrives.
 const CLOSED: f64 = 1e-8;
 /// Where the search stops: below the inner loops' own scatter there is nothing to find.
 const STILL: f64 = 1e-11;
+
+/// The outer search's own failure: never a statement about the engine.
+pub const UNSETTLED: &str = "did not settle";
 
 /// A trial's core cannot run because the pipe's entry is too slow, or too fast ([`side`] reads them).
 pub(crate) const TOO_LITTLE_LEFT: &str = "rung-116: the turbine has no expansion that lets its gas into the mixer this slowly";
 const TOO_MUCH_ASKED: &str = "rung-116: the turbine has no expansion that lets its gas into the mixer this fast";
 
 /// The refusals of the flown engine, in words about the throttle and the flight.
-pub const AIR_AT_SOUND: &str = "The bypass air would enter the mixer faster than sound: at this throttle the fan still pushes hard and the \
-    core's gas has lost most of its pressure, so the two cannot meet at one pressure. Raise the throttle.";
+pub const AIR_AT_SOUND: &str = "The bypass air would enter the mixer faster than sound: here it arrives with so much more pressure than the \
+    core's gas that the two cannot meet at one pressure. Try another throttle, or give the fan a lower pressure ratio.";
 pub const NO_WAY_OUT: &str = "The engine has no running point here: at no speed of the core's gas into the mixer does the nozzle pass what \
     arrives. This is below idle; raise the throttle.";
 pub const NOTHING_LEFT: &str = "The turbine cannot drive its fan here: what the core has left is used up before any bypass air reaches the \
@@ -87,6 +90,31 @@ pub(crate) fn try_lp_into_pipe(b: &TwoSpoolCore, gas: &Gas, tt45: f64, f45: f64,
     Ok((x, tt5 / tt45, tt5))
 }
 
+/// How an inner loop comes down from a core pressure the fan cannot push its air out against. The pressure where the streams meet rides
+/// the core's, and the loop starts from the design's, often far above where it settles: a refusal there says nothing about the answer.
+/// So the loop backs off below it, and the refusal stands only when the pressures that do run all lead back up to it.
+#[derive(Default)]
+pub(crate) struct Backing { lowest_dry: Option<f64>, ran: f64 }
+
+impl Backing {
+    /// Refused at `at`: where to look next, or the refusal itself.
+    pub(crate) fn off(&mut self, at: f64, e: Abort) -> Result<f64, Abort> {
+        if e.0 != FAN_NOZZLE_DRY { return Err(e) }
+        self.lowest_dry = Some(at);
+        if self.ran > 0.0 && self.ran < at { self.between() } else { Ok(0.9 * at) }
+    }
+    /// A pass that ran at `at` and leads to `to`: where to look instead, if that is a pressure already refused.
+    pub(crate) fn short(&mut self, at: f64, to: f64) -> Result<Option<f64>, Abort> {
+        self.ran = at;
+        match self.lowest_dry { Some(d) if to >= d && at < d => self.between().map(Some), _ => Ok(None) }
+    }
+    fn between(&self) -> Result<f64, Abort> {
+        let d = self.lowest_dry.expect("refused somewhere");
+        if d - self.ran <= 1e-6 * d { return Err(Abort(FAN_NOZZLE_DRY.into())) }
+        Ok(0.5 * (d + self.ran))
+    }
+}
+
 /// Holds a core's LP turbine on the pipe's entry for the length of one inner solve, panics included.
 pub(crate) struct Entering<'a>(&'a TwoSpoolCore);
 impl<'a> Entering<'a> {
@@ -113,12 +141,19 @@ pub struct Pipe {
 pub(crate) struct Closed<T> { pub m6: f64, pub core: T, pub mixed: Mixed, pub out: Out }
 
 impl Pipe {
-    /// Off rung 115's own design run on `gas`.
-    pub fn capture(gas: &Gas, d: &MixedRun, mx: &Mixer) -> Pipe {
+    /// Off rung 115's own design run; `gas` carries its station 5's mixture.
+    pub(crate) fn capture(gas: &Gas, d: &MixedRun, mx: &Mixer) -> Pipe {
         let (s5, x, e) = (d.result.core.station("5"), &d.detail, &d.result.core);
-        let a6 = s5.mdot * powp(s5.tt, 0.5) / (s5.pt * flow_at(&core_gas(gas, d), s5.far, s5.tt, mx.m_core));
+        let a6 = s5.mdot * powp(s5.tt, 0.5) / (s5.pt * flow_at(gas, s5.far, s5.tt, mx.m_core));
         let a8 = x.s6a.mdot / (e.p9 / (d.gas.r_t_at(x.s6a.far) * e.t9) * e.v9);
         Pipe { mixer: *mx, a6, a16: x.area_ratio * a6, pi_n: d.nozzle.pi_n, a8 }
+    }
+
+    /// The afterburner on the design's mixed gas (rung 102's rules): its dry throat opened by the flame holders' loss, and gas already
+    /// hotter than `Tt7` let by unheated, as on every two-shaft engine.
+    pub(crate) fn fit(&self, d: &MixedRun, ab: Afterburner) -> Fitted {
+        let f = Fitted::capture(&d.gas, &d.detail.s6a, self.a8, ab);
+        Fitted { a8_dry: f.a8_dry, cold_passes: true, ..f }
     }
 
     /// The Mach number at which the nozzle passes what the pipe delivers. `core` runs the engine ahead of the pipe at a held
@@ -127,7 +162,6 @@ impl Pipe {
         &self, behind: Option<&Behind>, p0: f64, from: (f64, f64), mut core: impl FnMut(f64) -> Result<(T, Arriving), Abort>,
     ) -> Result<Closed<T>, Abort> {
         let mut trial = |m6: f64| -> Result<(f64, Closed<T>), Abort> {
-            TRIALS.with(|x| x.set(x.get() + 1));
             let (core, a) = core(m6)?;
             let mixed = try_mix(&a.gas, &a.frozen_at, &a.s5, &a.s13, &Mixer { m_core: m6, ..self.mixer })?;
             let out = way_out(behind, self.pi_n, self.a8, &mixed.gas, &mixed.frozen_at, &mixed.detail.s6a, p0, false)?;
@@ -144,19 +178,37 @@ impl Pipe {
         let (lo, hi) = M6_RANGE;
         let (mut a, mut step) = (from.0.clamp(lo, hi), from.1);
         let (mut ra, mut ca) = read(a)?;
-        // OUTWARD to a change of sign. A trial the solver cannot follow (not a side) is stepped towards more slowly.
         let up = ra > 0.0;
         let (mut b, mut rb, mut cb);
         let mut short = 0;
+        // OUTWARD to a change of sign; `above` is the trial before `a` on the way down. A trial the solver cannot follow (not a side) is
+        // stepped towards more slowly.
+        let mut above: Option<f64> = None;
         loop {
             if ra.abs() <= STILL && ca.is_some() { return finish(ra, ca.expect("a trial that ran")) }
             let to = if up { (a + step).min(hi) } else { (a - step).max(lo) };
             match read(to) {
                 Ok((r, c)) => {
                     if (r > 0.0) != up || r == 0.0 { (b, rb, cb) = (to, r, c); break }
+                    // Going down the residual must climb. Where it falls again with no root passed, its top is between.
+                    if !up && r < ra {
+                        match self.top(&mut read, to, above.unwrap_or((a + 2.0 * step).min(hi)))? {
+                            Some((x, rx, cx, over)) => {
+                                (b, rb, cb) = (x, rx, cx);
+                                a = over;
+                                (ra, ca) = read(a)?;
+                                break;
+                            }
+                            None => return Err(Abort(NO_WAY_OUT.into())),
+                        }
+                    }
                     if to == lo || to == hi { return Err(met.map_or_else(|| Abort(NO_WAY_OUT.into()), words)) }
+                    // Down towards a top that may stand only just above zero: by the line through the last two, a little past its root.
+                    step = if up { 2.0 * step } else if ca.is_some() && c.is_some() {
+                        (1.3 * r / (ra - r) * (to - a)).abs().clamp(0.004, 0.05)
+                    } else { (2.0 * step).min(0.05) };
+                    above = Some(a);
                     (a, ra, ca) = (to, r, c);
-                    step *= 2.0;
                 }
                 Err(e) => { short += 1; step *= 0.25; if short > 8 { return Err(e) } }
             }
@@ -182,9 +234,48 @@ impl Pipe {
         }
         match best {
             Some(c) if best_r <= CLOSED => finish(best_r, c),
+            // Between two trials that ran there is a root: the engine ahead of the pipe was not solved closely enough to show it.
+            _ if ra.abs() != 1.0 && rb.abs() != 1.0 => Err(Abort(format!("rung-116: the mixer's entry {UNSETTLED} ({best_r:.1e})"))),
             // The sign changed across a refusal, not through zero: that edge is the reason.
             _ => Err(met.map_or_else(|| Abort(NO_WAY_OUT.into()), words)),
         }
+    }
+}
+
+/// A trial that ran, or `None` for one a refusal only put on a side.
+type Read<T> = (f64, Option<Closed<T>>);
+
+impl Pipe {
+    /// Near idle "passes less arrives" has a top: an engine at a slower entry than it holds chokes itself down, and there the nozzle passes
+    /// less again. The running point is on the top's faster side; as the throttle falls the top sinks, and below zero there is none. A trial
+    /// above zero on `[l, h]`, with one below zero at a faster entry; `None` where the top itself is below.
+    #[allow(clippy::type_complexity)]
+    fn top<T>(&self, read: &mut impl FnMut(f64) -> Result<Read<T>, Abort>, mut l: f64, mut h: f64)
+        -> Result<Option<(f64, f64, Option<Closed<T>>, f64)>, Abort> {
+        const G: f64 = 0.618_033_988_749_895;
+        let mut failed = None;
+        let mut at = |x: f64| read(x).unwrap_or_else(|e| { failed = Some(e); (-1.0, None) });
+        let (mut x, mut y) = (h - G * (h - l), l + G * (h - l));
+        let (mut rx, mut ry) = (at(x), at(y));
+        while h - l > 1e-5 {
+            // The faster one first: its neighbour above is the bracket's other end.
+            if ry.0 > 0.0 { return Ok(Some((y, ry.0, ry.1, h))) }
+            if rx.0 > 0.0 { return Ok(Some((x, rx.0, rx.1, y))) }
+            if rx.0 > ry.0 {
+                h = y;
+                (y, ry) = (x, rx);
+                x = h - G * (h - l);
+                rx = at(x);
+            } else {
+                l = x;
+                (x, rx) = (y, ry);
+                y = l + G * (h - l);
+                ry = at(y);
+            }
+        }
+        // A top among trials that ran is a top, whatever the solver could not follow further down.
+        if rx.1.is_some() || ry.1.is_some() { return Ok(None) }
+        match failed { Some(e) => Err(e), None => Ok(None) }
     }
 }
 
@@ -193,14 +284,11 @@ fn finish<T>(r: f64, c: Closed<T>) -> Result<Closed<T>, Abort> {
     Ok(c)
 }
 
-/// The gas a design run's core is on, its burner's mixture frozen where it needs one.
-fn core_gas(gas: &Gas, d: &MixedRun) -> Gas {
+/// `gas` holding the mixture frozen at `at` (only the equilibrium gas has one to hold).
+pub(crate) fn carrying(gas: &Gas, at: &FlowState) -> Result<Gas, Abort> {
     let g = gas.clone();
-    if g.is_equilibrium() {
-        let s4 = d.result.core.station("4");
-        g.try_freeze_equilibrium(s4.far, s4.tt, s4.pt).expect("the design froze it");
-    }
-    g
+    if g.is_equilibrium() { g.try_freeze_equilibrium(at.far, at.tt, at.pt)?; }
+    Ok(g)
 }
 
 /// Which side of the answer a refused trial lies on, as the sign of "passes less arrives". `None`: a failure, not a refusal.
@@ -220,8 +308,24 @@ fn words(e: Abort) -> Abort {
     e
 }
 
+/// Rung 111's edge rule (its anchor § 1 D7): where a solve stops settling, the throttle is stepped down, and the first refusal that names
+/// a physical reason is the reason. A step that runs ends the search: the solver's own words stand.
+pub(crate) fn name_the_edge(tt4: f64, e: Abort, mut try_at: impl FnMut(f64) -> Result<(), Abort>) -> Abort {
+    let unsettled = |e: &Abort| ["did not settle", "did not converge"].iter().any(|w| e.0.contains(w));
+    if !unsettled(&e) { return e }
+    for k in [1.0, 3.0, 8.0, 20.0, EDGE_STEPS as f64] {
+        match try_at(tt4 - k) {
+            Ok(()) => return e,
+            Err(x) if unsettled(&x) => continue,
+            Err(x) => return Abort(format!("{} [{EDGE_TAG} the engine stops for this reason {k} K below this throttle; at {tt4:.0} K itself \
+                                            the solve stopped settling, at the edge of running]", x.0)),
+        }
+    }
+    e
+}
+
 /// Is this one of the rung's own refusals?
-pub fn is_refusal(e: &Abort) -> bool { [AIR_AT_SOUND, NO_WAY_OUT, NOTHING_LEFT].contains(&e.0.as_str()) }
+pub fn is_refusal(e: &Abort) -> bool { [AIR_AT_SOUND, NO_WAY_OUT, NOTHING_LEFT].iter().any(|w| e.0.starts_with(w)) }
 
 /// A flown point: rung 111's, with one jet, and what happened in the pipe.
 #[derive(Clone, Debug)]
@@ -240,17 +344,31 @@ pub struct MixedPoint {
 impl MixedPoint {
     /// `pt16/pt5`.
     pub fn pressure_ratio(&self) -> f64 { self.detail.s16.pt / self.point.station("5").pt }
+
+    /// This dry point with its afterburner lit, through the throat that lets the hot gas out with nothing ahead of it moved.
+    fn relit(&self, pipe: &Pipe, fit: &Fitted, fl: &FlightCondition) -> Result<MixedPoint, Abort> {
+        let (b, o) = fit.matched(pipe.pi_n, &self.gas, self.burnt.as_ref().expect("fitted"), fl.p0)?;
+        let (e, d) = (o.exit, &self.point);
+        let mut stations: Vec<_> = d.stations.iter().filter(|(l, _)| *l != "9").copied().collect();
+        stations.push(("7", o.burnt.expect("lit").s7));
+        stations.push(("9", e.state));
+        let performance = try_score_total_or_static(&self.gas, &stations, e.state.far, d.v0, e.t9, e.v9, e.p9, fl.p0, self.gas.hpr())?;
+        let thrust = d.mdot_total() * performance.specific_thrust;
+        let point = FlownPoint { stations, performance, thrust, core_thrust: thrust / d.mdot_core, core_exit: e, ..d.clone() };
+        Ok(MixedPoint { point, burnt: o.burnt, throat: b.a8 / fit.a8_dry, ..self.clone() })
+    }
 }
 
-/// The two openings a mixed engine's core captured from its own run must be the pipe's; then it takes the pipe's `A6`, and no
-/// shortcut that reads a sonic throat. The perfect gas's published constants are rounded (`cp ≠ γR/(γ−1)`), so its two ways to
-/// a velocity differ by one fixed factor, as in every perfect-gas nozzle here: the bypass keeps the opening it was sized with.
+/// The two openings a mixed engine's core captured from its own run must be the pipe's; then it takes the pipe's own two, and no
+/// shortcut that reads a sonic throat. (The perfect gas's published constants are rounded, `cp ≠ γR/(γ−1)`, so there a nozzle's velocity
+/// and a mixer's differ by one fixed factor.)
 pub(crate) fn fit_core(ft: &mut FlownTurbofan, pipe: &Pipe) {
     let tol = if ft.gas.cold_is_cpg() { 1e-3 } else { 1e-7 };
     let b = &mut ft.map_core_mut().expect("two shafts").base;
     let (x, y) = (b.a8 / pipe.a6 - 1.0, b.fan.expect("a fan").a18 / pipe.a16 - 1.0);
     assert!(x.abs() < tol && y.abs() < tol, "rung-116: the split engine's openings are not the mixer's ({x:.1e}, {y:.1e})");
     b.a8 = pipe.a6;
+    b.fan.as_mut().expect("a fan").a18 = pipe.a16;
     b.law_shortcut.set(false);
     b.fast_joint.set(true);
 }
@@ -272,16 +390,15 @@ impl FlownMixed {
         let design = try_mixed(tf, &core, tf.fan, mx)?;
         let at = |l: &str| *design.result.core.station(l);
         let c = split_stations(tf, [at("2"), at("3"), at("4"), at("5")], Some(design.s13));
-        let pipe = Pipe::capture(&tf.engine.gas, &design, mx);
+        let pipe = Pipe::capture(&carrying(&tf.engine.gas, &at("4"))?, &design, mx);
         let mut ft = FlownTurbofan::with_lip(&tf.engine.gas, c, fl, mdot, fan, hp, design.detail.p_meet, mx.pi_bd);
         fit_core(&mut ft, &pipe);
         Ok(FlownMixed { ft, pipe, design, fit: None })
     }
 
-    /// The same engine with an afterburner behind the mixer; its dry throat opened by the flame holders' loss (rung 102).
+    /// The same engine with an afterburner behind the mixer.
     pub fn with_afterburner(mut self, ab: Afterburner) -> Self {
-        let f = Fitted::capture(&self.design.gas, &self.design.detail.s6a, self.pipe.a8, ab);
-        self.fit = Some(f);
+        self.fit = Some(self.pipe.fit(&self.design, ab));
         self
     }
 
@@ -318,7 +435,16 @@ impl FlownMixed {
     /// The steady point. With an afterburner fitted: unlit, its dry throat.
     pub fn try_point(&self, fl: &FlightCondition, tt4: f64) -> Result<MixedPoint, Abort> {
         let dry = self.fit.map(|f| f.dry());
-        self.solve(fl, tt4, dry.as_ref(), (self.pipe.mixer.m_core, 0.02))
+        let at = |t: f64| self.solve(fl, t, dry.as_ref(), (self.pipe.mixer.m_core, 0.02));
+        at(tt4).map_err(|e| name_the_edge(tt4, e, |t| at(t).map(|_| ())))
+    }
+
+    /// The point with the afterburner lit, its throat as `throat` says, and the DRY engine beside it.
+    pub fn try_lit(&self, fl: &FlightCondition, tt4: f64, throat: Throat) -> Result<(MixedPoint, MixedPoint), Abort> {
+        let fit = self.fit.as_ref().expect("an afterburner is fitted");
+        let dry = self.try_point(fl, tt4)?;
+        let lit = light(&self.pipe, fit, &dry, fl, throat, |b, from| self.solve(fl, tt4, Some(b), from))?;
+        Ok((lit, dry))
     }
 
     /// Both stall margins at a point (rung 111's reading, on the same charts).
@@ -337,6 +463,35 @@ impl FlownMixed {
     pub fn scan(&self, fl: &FlightCondition, tt4: f64, m6: &[f64]) -> Vec<Result<f64, f64>> {
         m6.iter().map(|&m| self.trial(fl, tt4, m).map_err(|e| side(&e).unwrap_or(f64::NAN))).collect()
     }
+}
+
+/// The lit engine from its dry point (D6). *Match*: the dry pipe's own gas, lit, through the throat that needs: nothing ahead of the
+/// duct can move. *Held*: `solve` with the throat at `s`; where that is too far to find in one go, the throat walks there from the
+/// matched one, each point starting the next.
+pub(crate) fn light(
+    pipe: &Pipe, fit: &Fitted, dry: &MixedPoint, fl: &FlightCondition, throat: Throat,
+    mut solve: impl FnMut(&Behind, (f64, f64)) -> Result<MixedPoint, Abort>,
+) -> Result<MixedPoint, Abort> {
+    let at_dry = dry.burnt.as_ref().expect("fitted");
+    let named = |e: Abort| fit.name(e, &dry.gas, at_dry);
+    let s = match throat {
+        Throat::Match => return dry.relit(pipe, fit, fl).map_err(named),
+        Throat::Held(s) => s,
+    };
+    let mut why = match solve(&fit.at(AbMode::Lit, s), (dry.detail.m_core, 0.02)) { Ok(p) => return Ok(p), Err(e) => e };
+    let Ok(lit) = dry.relit(pipe, fit, fl) else { return Err(named(why)) };
+    let (mut at, mut m6) = (lit.throat, lit.detail.m_core);
+    let mut step = 0.5 * (s - at);
+    let least = step.abs() / 32.0;
+    while step.abs() >= least && least > 0.0 {
+        let to = if (s - at).abs() <= step.abs() { s } else { at + step };
+        match solve(&fit.at(AbMode::Lit, to), (m6, 0.005)) {
+            Ok(p) if to == s => return Ok(p),
+            Ok(p) => (at, m6) = (to, p.detail.m_core),
+            Err(e) => (why, step) = (e, 0.5 * step),
+        }
+    }
+    Err(if s < lit.throat && is_refusal(&why) { too_small(&fit.at(AbMode::Lit, s)) } else { named(why) })
 }
 
 /// What the engine ahead of the pipe was doing. Pairs are `[HP, LP]`.

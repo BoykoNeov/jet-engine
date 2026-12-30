@@ -98,7 +98,7 @@ fn one_shaft(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
 fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
     let mut e = two_solver(&s.fly)?;
     let rho = two::slam_rho(s)?;
-    e.plant.inner.rho = rho;
+    e.plant.as_mut().expect("two nozzles").inner.rho = rho;
     let fl = s.fly.flight();
     let end_at = |which: &str, tt4: f64| e.try_point(&fl, tt4).map_err(|x| end_words(which, tt4, two_words(x)));
     let (a, b) = (end_at("starting", s.from)?, end_at("final", s.to)?);
@@ -113,7 +113,7 @@ fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
     two::fuel_reach(s.mode, start, end)?;
     // Rung 43's lean wall follows the run's leaner end, as on the uncooled slam (plan § 40): on the burner's mixture.
     let wall = 0.5 * start.far.min(end.far);
-    let base = &e.plant.inner.inner.base;
+    let base = &e.plant().inner.inner.base;
     if s.mode == ThrottleMode::Fuel && wall < FuelTransientCore::F_FLOOR {
         base.lean_wall.set(Some(wall));
     }

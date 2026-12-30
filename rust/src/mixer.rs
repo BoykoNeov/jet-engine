@@ -135,6 +135,19 @@ fn try_bypass_entry(gas: &Gas, s16: &FlowState, p: f64) -> Result<(f64, f64, f64
     if m >= 1.0 { Err(no(TOO_FAST)) } else { Ok((t, v, m)) }
 }
 
+/// RUNG 116: the bypass air's flow per area into a pipe at static pressure `p`, by [`try_bypass_entry`]'s own law, held at its sonic value
+/// below the sonic pressure: a search passes through there smoothly, and only its answer is asked whether the air is too fast.
+pub(crate) fn bypass_flux(gas: &Gas, s16: &FlowState, p: f64) -> f64 {
+    if !(s16.pt > p) { return 0.0 }
+    // The sonic pressure is near 0.53 of the total on air: above 0.6 it need not be asked for.
+    let p = if p > 0.6 * s16.pt { p } else {
+        match crate::turbofan::try_cold_sonic_throat(gas, s16.tt, s16.pt) { Ok((_, sonic, _)) => p.max(sonic), Err(_) => return 0.0 }
+    };
+    let t = gas.t_from_pr_c(gas.pr_c(s16.tt) * (p / s16.pt));
+    // At a pressure a rounding below the total the inverse can land a rounding above `Tt16`: no flow, not the root of a negative.
+    p * powp(2.0 * (gas.h_c(s16.tt) - gas.h_c(t)).max(0.0), 0.5) / (gas.r_c() * t)
+}
+
 /// Station 5's gas and station 13's air to station 6A. `frozen_at` is the condition station 5's mixture was frozen at (the
 /// burner's exit, or a cooled engine's last mixer).
 pub fn try_mix(gas: &Gas, frozen_at: &FlowState, s5: &FlowState, s13: &FlowState, mx: &Mixer) -> Result<Mixed, Abort> {

@@ -27,6 +27,8 @@
 //!
 //! Where no row takes air, [`FlownTurbofan::try_match`] itself on these throats; a design that needs none keeps today's.
 
+mod mixed;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
@@ -38,6 +40,7 @@ use crate::charged_two_shaft::{try_two_shaft_design, try_two_shaft_design_on, Tw
 use crate::components::{choked_mfp, ram_recovery, try_choked_mfp, Nozzle, NozzleExit, Turbine};
 use crate::engine::FlightCondition;
 use crate::flown_cooling::{Hardware, Shares, SlamStop, Throttle, VALVE_CLOSE};
+use crate::flown_mixed::{flow_at, Backing, MixedPoint, Pipe};
 use crate::flown_turbofan::{FlownPoint, FlownTurbofan};
 use crate::fuel_transient::FuelTransientCore;
 use crate::gas::{powp, Abort, FlowState, Gas};
@@ -45,10 +48,10 @@ use crate::hp_vane::{HpCapacity, HpVane};
 use crate::map::ComponentMap;
 use crate::matcher::Branch;
 use crate::sandbox_two_slam::{ab_point, RHO};
-use crate::steady_unchoked::below_idle;
+use crate::steady_unchoked::{below_idle, SteadyLp};
 use crate::turbine_law::{illinois_from, LpCapacity};
 use crate::turbofan::{score_two_jets, Fan};
-use crate::two_spool::{Bypass, FanChart, FanOut, IdleRule, TwoSpoolCore, TwoSpoolMapCore};
+use crate::two_spool::{Bypass, FanChart, FanOut, IdleRule, TwoSpoolCore, TwoSpoolMapCore, FAN_NOZZLE_DRY};
 
 /// The joint loop's stop, relative, on every quantity but the shares.
 const TOL: f64 = 1e-10;
@@ -118,6 +121,12 @@ fn moved_on(s: &State, mv: &[f64; 10], by: f64) -> State {
     State { f: x[0], pt4: x[1], s25: (x[2], x[3]), s3: (x[4], x[5]), nu: [x[6], x[7]], eta_t: [x[8], x[9]], ..*s }
 }
 
+/// The state with its compressors' pressures carried to a burner exit pressure `pt4`.
+fn at_pressure(s: &State, pt4: f64) -> State {
+    let k = pt4 / s.pt4;
+    State { pt4, s25: (s.s25.0, s.s25.1 * k), s3: (s.s3.0, s.s3.1 * k), ..*s }
+}
+
 /// Where a neighbouring point settled: its state and its shares.
 type Near = (State, Vec<f64>);
 
@@ -144,6 +153,8 @@ pub struct TwoCooledPoint {
     /// Part 10: what the afterburner did, where one is lit (or, unlit, was passed through), and its throat over the dry one.
     pub burnt: Option<Burnt>,
     pub throat: f64,
+    /// RUNG 116: the point as the mixed engine's, with what happened in the pipe.
+    pub mixed: Option<MixedPoint>,
 }
 
 impl TwoCooledPoint {
@@ -157,8 +168,9 @@ impl TwoCooledPoint {
 pub struct FlownTwoCooling {
     /// Rung 111's engine on the COOLED design's throats (D38).
     pub ft: FlownTurbofan,
-    /// The slam's plant: rungs 40 and 43 on the same hardware, with a bypass stream rung 114's fan on its LP shaft.
-    pub plant: FuelTransientCore,
+    /// The slam's plant: rungs 40 and 43 on the same hardware, with a bypass stream rung 114's fan on its LP shaft. `None` on a mixed
+    /// exhaust, which no rung slams.
+    pub plant: Option<FuelTransientCore>,
     /// The design on the gas it is flown on.
     pub design: TwoShaftDesign,
     pub charge: Charge,
@@ -170,6 +182,17 @@ pub struct FlownTwoCooling {
     pub nested: Cell<bool>,
     /// Part 10: the afterburner fitted behind the LP turbine, and rung 102's own uncooled plant with it, on these throats.
     pub fit: Option<(Fitted, FuelTransientCore)>,
+    /// RUNG 116: the one exhaust, and an afterburner behind it.
+    pub exhaust: Option<(Pipe, Option<Fitted>)>,
+}
+
+/// Each tap's share of the HP compressor's pressure rise on the design.
+fn tap_shares(design: &TwoShaftDesign, taps: Option<&crate::charged_cooling::Taps>) -> Vec<Option<f64>> {
+    let (p25, p3) = (design.s25.pt, design.station("3").pt);
+    match (taps, &design.compressor) {
+        (Some(t), Some(c)) => t.at.iter().map(|k| k.map(|k| (c.pt[k] - p25) / (p3 - p25))).collect(),
+        _ => vec![None; design.rows.len()],
+    }
 }
 
 /// The gas must hold more than the work asked of it: `air` joins `s`, then an ideal expansion.
@@ -235,14 +258,13 @@ impl FlownTwoCooling {
             resize(m, &design, flight.p0, law);
             p
         };
-        let (p25, p3) = (design.s25.pt, design.station("3").pt);
-        let tap = match (&taps, &design.compressor) {
-            (Some(t), Some(c)) => t.at.iter().map(|k| k.map(|k| (c.pt[k] - p25) / (p3 - p25))).collect(),
-            _ => vec![None; design.rows.len()],
-        };
+        let tap = tap_shares(&design, taps.as_ref());
         let eps_d = design.rows.iter().map(|r| r.share).collect();
-        Ok(FlownTwoCooling { ft, plant, design, charge, shares, tap, eps_d, nested: Cell::new(false), fit: None })
+        Ok(FlownTwoCooling { ft, plant: Some(plant), design, charge, shares, tap, eps_d, nested: Cell::new(false), fit: None, exhaust: None })
     }
+
+    /// The slam's plant: every caller has two nozzles (the page refuses the mixed exhaust's slam in words).
+    pub fn plant(&self) -> &FuelTransientCore { self.plant.as_ref().expect("rung-116: a mixed exhaust is not slammed") }
 
     /// The same engine with an afterburner fitted, its duct and dry throat sized on the cooled design (anchor § 19.1).
     pub fn with_afterburner(mut self, flight: &FlightCondition, fit: TwoShaftFit) -> Self {
@@ -305,6 +327,14 @@ impl FlownTwoCooling {
             try_deep(gas, &hp.x.end.s, eps[2], cool[2].0, (n - 1) as f64 * dh, st.eta_t[1])?;
             let (stages, end, _, p_in) =
                 try_expand_from(gas, hp.x.end.clone(), 1.0, &turbines[1], n - 1, &eps[2..], &cool[2..], dh, q[1])?;
+            if let SteadyLp::Lip { m6 } = b.steady_lp.get() {
+                // RUNG 116: the way out is the pipe's entry, `A6` at Mach `m6`; where it goes from there is the outer search's.
+                let s5 = &end.s;
+                let (t, p, v) = crate::afterburner::static_at_mach(gas, s5.far, s5.tt, s5.pt, m6);
+                let flux = b.a8 * flow_at(gas, s5.far, s5.tt, m6) * s5.pt / powp(s5.tt, 0.5);
+                let e = NozzleExit { state: *s5, m9: m6, t9: t, v9: v, p9: p };
+                return Ok((Part { stages, end, p_in }, e, None, flux / (hp.mdot * gas_out) - 1.0, own));
+            }
             if behind.is_some() {
                 // The duct and the burner read real flows; the exit goes back to a kg of face air.
                 let s5 = FlowState { mdot: end.s.mdot * hp.mdot, ..end.s };
@@ -450,7 +480,9 @@ impl FlownTwoCooling {
         let (tt25, fan) = match &b.fan {
             None => (gas.try_t_from_h_c(h2 + w_l)?, None),
             Some(hw) => {
-                let sp = core.try_fan_chart_on(hw, gas, tt2, pt2, tt4, t.hp.mdot, w_l, p0)?;
+                // RUNG 116: into a mixer the fan's air leaves against the pressure the core's gas arrives at.
+                let p_out = if matches!(b.steady_lp.get(), SteadyLp::Lip { .. }) { t.exit.p9 } else { p0 };
+                let sp = core.try_fan_chart_on(hw, gas, tt2, pt2, tt4, t.hp.mdot, w_l, p_out)?;
                 (gas.try_t_from_h_c(h2 + (gas.h_c(gas.t_from_pr_c(pr2 * sp.pi_f)) - h2) / sp.eta_root)?, Some(sp))
             }
         };
@@ -490,10 +522,19 @@ impl FlownTwoCooling {
         let mut held = fixed;
         let mut step = 0.05;
         let mut before = [0.0; 10];
+        let mut dry = matches!(self.core().base.steady_lp.get(), SteadyLp::Lip { .. }).then(Backing::default);
         for passes in 1..=PASSES {
-            let p = self.pass(p0, tt4, face, &st, &eps, open, step, behind).map_err(|e| {
-                check_shares(&eps, tt4).err().unwrap_or(if e.0.starts_with(NO_WAY_OUT) { cannot_run(tt4) } else { e })
-            })?;
+            let p = match (self.pass(p0, tt4, face, &st, &eps, open, step, behind), dry.as_mut()) {
+                (Ok(p), None) => p,
+                // RUNG 116: the fan's refusal at a pressure on the way, as in the uncooled loop.
+                (Ok(p), Some(back)) => match back.short(st.pt4, p.next.pt4)? {
+                    None => p,
+                    Some(to) => { st = at_pressure(&p.next, to); continue }
+                },
+                (Err(e), Some(back)) if e.0 == FAN_NOZZLE_DRY => { st = at_pressure(&st, back.off(st.pt4, e)?); continue }
+                (Err(e), _) => return Err(
+                    check_shares(&eps, tt4).err().unwrap_or(if e.0.starts_with(NO_WAY_OUT) { cannot_run(tt4) } else { e })),
+            };
             let moved = |a: f64, b: f64| (a / b - 1.0).abs();
             let x = &p.next;
             let off = [moved(x.f, st.f), moved(x.pt4, st.pt4), moved(x.s25.0, st.s25.0), moved(x.s25.1, st.s25.1),
@@ -644,14 +685,25 @@ impl FlownTwoCooling {
             };
             let stages = stages(&at.p.t, point.mdot_core);
             return Ok((TwoCooledPoint { point, rows, open, margin, stages, dh_stage: at.p.t.dh, passes: at.passes, gas: None,
-                                        burnt, throat }, (at.st, at.eps)));
+                                        burnt, throat, mixed: None }, (at.st, at.eps)));
         }
-        loop {
+        while let Some(r) = self.next_valve(fl.p0, tt4, face, &at, &open, behind)? {
+            open[r] = true;
+            at = self.settle(fl.p0, tt4, face, &open, at.st, None, behind)?;
+        }
+        check_shares(&at.eps, tt4)?;
+        let on = (at.st, at.eps.clone());
+        Ok((self.out(fl, tt4, face, (s0, v0), at, open, behind)?, on))
+    }
+
+    /// The exit-air valve that must open at this settled state (D35), if any; an open one that would shut again has no steady state.
+    fn next_valve(&self, p0: f64, tt4: f64, face: (f64, f64), at: &Settled, open: &[bool], behind: Option<&Behind>)
+        -> Result<Option<usize>, Abort> {
             for r in (0..open.len()).filter(|r| open[*r]) {
                 // Were the tap feeding, at the speeds and the air the engine settled at, would it still be short?
-                let mut shut = open.clone();
+                let mut shut = open.to_vec();
                 shut[r] = false;
-                let read = self.pass(fl.p0, tt4, face, &at.st, &at.eps, &shut, 1e-3, behind)?;
+                let read = self.pass(p0, tt4, face, &at.st, &at.eps, &shut, 1e-3, behind)?;
                 if !(self.margin(&read.t, &at.st, r).expect("a valve has a tap") < TAP_MARGIN) {
                     return Err(Abort(format!(
                         "rung-112: at {tt4:.2} K the exit-air valve of stage {}'s vanes sits at its switch point: with the tap \
@@ -661,16 +713,10 @@ impl FlownTwoCooling {
             }
             let short = |r: &usize| !open[*r] && at.eps[*r] > 0.0
                 && self.margin(&at.p.t, &at.st, *r).is_some_and(|m| m < TAP_MARGIN);
-            let Some(r) = (0..open.len()).filter(short).min_by(|a, b| {
+            Ok((0..open.len()).filter(short).min_by(|a, b| {
                 let m = |r: &usize| self.margin(&at.p.t, &at.st, *r).expect("a tap");
                 m(a).total_cmp(&m(b))
-            }) else { break };
-            open[r] = true;
-            at = self.settle(fl.p0, tt4, face, &open, at.st, None, behind)?;
-        }
-        check_shares(&at.eps, tt4)?;
-        let on = (at.st, at.eps.clone());
-        Ok((self.out(fl, tt4, face, (s0, v0), at, open, behind)?, on))
+            }))
     }
 
     fn read(&self, at: &Settled, open: &[bool]) -> (Vec<RowReading>, Vec<Option<f64>>) {
@@ -718,6 +764,34 @@ impl FlownTwoCooling {
         [self.design.hp.dh_stage, self.design.lp.dh_stage].map(|x| x * tt4 / self.design.station("4").tt)
     }
 
+    /// Stations 0 to 5 of a settled state, kg/s (the turbines were marched per kg of air), and station 5.
+    fn to_station_5(&self, p: &Pass, st: &State, eps: &[f64], rows: &[RowReading], (tt2, pt2): (f64, f64), s0: FlowState)
+        -> (Vec<(&'static str, FlowState)>, FlowState) {
+        let mdot = p.t.hp.mdot;
+        let far = (1.0 - eps.iter().sum::<f64>()) * st.f;
+        let real = |s: &FlowState| FlowState { mdot: s.mdot * mdot, ..*s };
+        let air = |(tt, pt): (f64, f64), m: f64| FlowState { tt, pt, mdot: m, far: 0.0 };
+        let s5 = real(&p.t.lp.end.s);
+        assert!((s5.mdot - mdot * (1.0 + far)).abs() <= 1e-10 * s5.mdot && (s5.far - far).abs() <= 1e-12,
+                "rung-112: air or fuel lost on the way to the nozzle");
+        let tapped: f64 = rows.iter().filter(|r| r.coolant_tt != st.s3.0).map(|r| r.share).sum();
+        (vec![("0", FlowState { mdot, ..s0 }), ("2", air((tt2, pt2), mdot)), ("25", air(st.s25, mdot)),
+              ("3", air(st.s3, mdot * (1.0 - tapped))), ("4", real(&p.t.hp.x.stages[0].inlet)), ("45", real(&p.t.hp.x.end.s)), ("5", s5)], s5)
+    }
+
+    /// The whole engine's energy to station 5, `bypass` the fan's work on the bypass air per kg of core air.
+    #[allow(clippy::too_many_arguments)]
+    fn books(&self, gas: &Gas, st: &State, rows: &[RowReading], tt2: f64, far: f64, s5: &FlowState, bypass: f64) {
+        let b = &self.core().base;
+        let lp = gas.h_c(st.s25.0) - gas.h_c(tt2) + bypass;
+        let h3 = gas.h_c(st.s3.0);
+        let hp = h3 - gas.h_c(st.s25.0) - rows.iter().map(|r| r.share * (h3 - gas.h_c(r.coolant_tt))).sum::<f64>();
+        let bearings = hp * (1.0 / b.eta_m - 1.0) + lp * (1.0 / b.fan.map_or(b.eta_m, |x| x.bypass.eta_m_lp) - 1.0);
+        let heat = far * b.eta_b * gas.hpr();
+        let off = (gas.h_c(tt2) + heat - (1.0 + far) * gas.h_t(s5.tt, s5.far) - bypass - bearings) / heat;
+        assert!(off.abs() < 1e-6, "rung-112: the flown engine's energy does not close: {off:.1e} of the fuel's heat");
+    }
+
     /// The settled state as a flown point, its books checked.
     #[allow(clippy::too_many_arguments)]
     fn out(&self, fl: &FlightCondition, tt4: f64, (tt2, pt2): (f64, f64), (s0, v0): (FlowState, f64), at: Settled, open: Vec<bool>,
@@ -728,21 +802,16 @@ impl FlownTwoCooling {
         let Settled { p, st, eps, passes } = at;
         let mdot = p.t.hp.mdot;
         let far = (1.0 - eps.iter().sum::<f64>()) * st.f;
+        let (stations, s5) = self.to_station_5(&p, &st, &eps, &rows, (tt2, pt2), s0);
         let real = |s: &FlowState| FlowState { mdot: s.mdot * mdot, ..*s };       // the turbines were marched per kg of air
-        let air = |(tt, pt): (f64, f64), m: f64| FlowState { tt, pt, mdot: m, far: 0.0 };
-        let e = p.t.exit;
-        let (s2, s4, s5) = (air((tt2, pt2), mdot), real(&p.t.hp.x.stages[0].inlet), real(&p.t.lp.end.s));
-        assert!((s5.mdot - mdot * (1.0 + far)).abs() <= 1e-10 * s5.mdot && (s5.far - far).abs() <= 1e-12,
-                "rung-112: air or fuel lost on the way to the nozzle");
+        let mut stations = stations;
+        let (e, s2, s4) = (p.t.exit, stations[1].1, stations[4].1);
         let stages = stages(&p.t, mdot);
         let own = p.t.own;
         let gas = own.as_ref().unwrap_or(b.gas());
         if gas.is_equilibrium() {
             gas.try_freeze_equilibrium(s4.far, s4.tt, s4.pt)?;                  // for the readers of station 4
         }
-        let tapped: f64 = rows.iter().filter(|r| r.coolant_tt != st.s3.0).map(|r| r.share).sum();
-        let mut stations = vec![("0", FlowState { mdot, ..s0 }), ("2", s2), ("25", air(st.s25, mdot)),
-                                ("3", air(st.s3, mdot * (1.0 - tapped))), ("4", s4), ("45", real(&p.t.hp.x.end.s)), ("5", s5)];
         // THE JET: station 5's gas, or station 7's with both fuels.
         let burnt = p.t.burnt;
         let jet_far = burnt.map_or(far, |b| b.s7.far);
@@ -770,13 +839,7 @@ impl FlownTwoCooling {
         if !gas.is_equilibrium() {
             // The whole engine's energy: neither the stages, the spin-up nor the taps appear in it.
             let bypass = fan.as_ref().map_or(0.0, |f| alpha * (gas.h_c(f.s13.tt) - gas.h_c(tt2)));
-            let lp = gas.h_c(st.s25.0) - gas.h_c(tt2) + bypass;
-            let h3 = gas.h_c(st.s3.0);
-            let hp = h3 - gas.h_c(st.s25.0) - rows.iter().map(|r| r.share * (h3 - gas.h_c(r.coolant_tt))).sum::<f64>();
-            let bearings = hp * (1.0 / b.eta_m - 1.0) + lp * (1.0 / b.fan.map_or(b.eta_m, |x| x.bypass.eta_m_lp) - 1.0);
-            let heat = far * b.eta_b * gas.hpr();
-            let off = (gas.h_c(tt2) + heat - (1.0 + far) * gas.h_t(s5.tt, s5.far) - bypass - bearings) / heat;
-            assert!(off.abs() < 1e-6, "rung-112: the flown engine's energy does not close: {off:.1e} of the fuel's heat");
+            self.books(gas, &st, &rows, tt2, far, &s5, bypass);
         }
         let (n_fan, n_hp) = self.ft.d8_speeds(tt2, st.s25.0, p.pi[1], p.pi[0]);
         let point = FlownPoint {
@@ -790,7 +853,7 @@ impl FlownTwoCooling {
         let dh_stage = p.t.dh;
         let gas = Some(Rc::new(own.unwrap_or_else(|| b.gas().clone())));
         Ok(TwoCooledPoint { point, rows, open, margin, stages, dh_stage, passes, gas, burnt,
-                            throat: behind.map_or(1.0, |b| b.a8 / b.fit.a8_dry) })
+                            throat: behind.map_or(1.0, |b| b.a8 / b.fit.a8_dry), mixed: None })
     }
 }
 
@@ -879,7 +942,7 @@ impl FlownTwoCooling {
     /// the burner sends, and the shares wrapped around both. No shaft is balanced here: what is left over drives it.
     fn instant(&self, fl: &FlightCondition, nu: [f64; 2], thr: Throttle, open: &[bool], guess: &[f64], from: &mut Option<Warm>)
         -> Result<TwoCooledInstant, Abort> {
-        let plant = &self.plant;
+        let plant = self.plant();
         let (tr, core) = (&plant.inner, &plant.inner.inner);
         let b = &core.base;
         if b.gas().is_equilibrium() { return Err(Abort(NO_EQUILIBRIUM_SLAM.to_string())) }

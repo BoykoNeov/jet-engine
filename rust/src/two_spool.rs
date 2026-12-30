@@ -1114,9 +1114,12 @@ impl TwoSpoolCore {
         let b = fan.bypass;
         let (h2, pr2) = (wgas.h_c(tt2), wgas.pr_c(tt2));
         let dhs = |pf: f64| wgas.h_c(wgas.t_from_pr_c(pr2 * pf)) - h2;
+        let into_mixer = matches!(self.steady_lp.get(), crate::steady_unchoked::SteadyLp::Lip { .. });
         let alpha = |pf: f64, dh: f64| -> f64 {
             let s13 = FlowState { tt: wgas.t_from_h_c(h2 + dh / eta_f), pt: pf * pt2, mdot: 1.0, far: 0.0 };
-            fan.a18 * b.flux(&s13, p0, wgas) / mdot_core
+            // RUNG 116: into a mixer, by the mixer's own entry law.
+            let flux = if into_mixer { crate::mixer::bypass_flux(wgas, &FlowState { pt: b.pi_fn * s13.pt, ..s13 }, p0) } else { b.flux(&s13, p0, wgas) };
+            fan.a18 * flux / mdot_core
         };
         let g = |pf: f64| -> f64 {
             let dh = dhs(pf);
@@ -1134,7 +1137,7 @@ impl TwoSpoolCore {
             }
         }
         // RUNG 116: into a mixer the split is one of three nested searches, so it is found by false position.
-        if matches!(self.steady_lp.get(), crate::steady_unchoked::SteadyLp::Lip { .. }) {
+        if into_mixer {
             let pi_f = crate::turbine_law::illinois_from(|x| Ok(-g(x)), self.pi_lpc_design.clamp(lo0, hi), 0.05 * (hi - lo0), lo0, hi, 0.0)?;
             return Ok(FanSplit { pi_f, alpha: alpha(pi_f, dhs(pi_f)), mdot_core, eta_root, eta_f, w });
         }
@@ -2365,7 +2368,7 @@ impl TwoSpoolMapCore {
             eta_hpt = t_hpt;
             eta_lpt = t_lpt;
         }
-        panic!("rung-39 turbine-efficiency loop did not converge at Tt4={tt4}; moderate a_t");
+        Err(Abort(format!("rung-39 turbine-efficiency loop did not converge at Tt4={tt4}; moderate a_t")))
     }
 
     /// RUNG 111 — THE FAN'S CHART (`docs/plans/rung111-anchor-fan-charts.md` § 1 D1–D3). The fan is read at its face for
@@ -2634,6 +2637,7 @@ pub(crate) fn try_joint(core: &TwoSpoolMapCore, flight: &FlightCondition, tt4: f
     let mut steps: Vec<f64> = Vec::new();
     let mut fallback: Option<(f64, f64)> = None;
     let mut jumps_off = false;
+    let mut dry = matches!(b.steady_lp.get(), crate::steady_unchoked::SteadyLp::Lip { .. }).then(crate::flown_mixed::Backing::default);
     for _ in 0..cap {
         crate::steady_unchoked::track_pt4(b, pt4);
         let pass = (|| -> Result<_, Abort> {
@@ -2654,8 +2658,21 @@ pub(crate) fn try_joint(core: &TwoSpoolMapCore, flight: &FlightCondition, tt4: f
                 steps.clear();
                 continue;
             }
-            (Err(e), None) => return Err(e),
+            // RUNG 116: refused at a pressure on the way, not at the answer: come down and look again.
+            (Err(e), None) => {
+                let Some(back) = dry.as_mut() else { return Err(e) };
+                pt4 = back.off(pt4, e)?;
+                steps.clear();
+                continue;
+            }
         };
+        if let Some(back) = dry.as_mut() {
+            if let Some(to) = back.short(pt4, pt4_new)? {
+                (f, pt4) = (f_new, to);
+                steps.clear();
+                continue;
+            }
+        }
         split = sp;
         let tol = if fan_bar { TwoSpoolCore::FAN_TOL } else { TwoSpoolCore::TOL };
         let done = (f_new - f).abs() <= tol * (f_new + 1e-30)

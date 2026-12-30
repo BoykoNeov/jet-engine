@@ -199,6 +199,14 @@ pub fn try_two_shaft_design_on(
     design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, Some(taps), None)
 }
 
+/// RUNG 116: [`try_two_shaft_mixed`] on taps already placed, for a flown engine's own gas.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn try_two_shaft_mixed_on(
+    gas: &Gas, pi_c: f64, tt4: f64, losses: Losses, fan: Fan, ch: &Charge, fl: &FlightCondition, mdot: f64, taps: Option<&Taps>, mx: &Mixer,
+) -> Result<TwoShaftDesign, Abort> {
+    design(gas, pi_c, tt4, losses, fan, ch, fl, mdot, None, Some(taps), Some(mx))
+}
+
 /// The engine at GIVEN shares of core face air (vane 1, blade 1, vane 2, …), every row on compressor-exit air: the gates'
 /// door to a state the metal did not choose.
 #[allow(clippy::too_many_arguments)]
