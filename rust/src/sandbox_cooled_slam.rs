@@ -95,25 +95,35 @@ fn one_shaft(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
                                       mdot_corr_d: m.mdot_corr_d }, cool))
 }
 
+/// A mixed engine's steady point, refused where its drag beats its thrust (as *Fly it* does).
+fn running(p: TwoCooledPoint) -> Result<TwoCooledPoint, DoesNotRun> {
+    if p.point.thrust > 0.0 { Ok(p) } else { Err(crate::sandbox::fly_below_idle(p.point.thrust)) }
+}
+
 fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
-    let mut e = two_solver(&s.fly)?;
+    let mixed = crate::sandbox_mixed_fly::mixed(&s.fly);
+    let mut e = if mixed { crate::sandbox_mixed_fly::cooled_engine(&s.fly)? } else { two_solver(&s.fly)? };
     let rho = two::slam_rho(s)?;
-    e.plant.as_mut().expect("two nozzles").inner.rho = rho;
+    e.plant.inner.rho = rho;
     let fl = s.fly.flight();
-    let end_at = |which: &str, tt4: f64| e.try_point(&fl, tt4).map_err(|x| end_words(which, tt4, two_words(x)));
+    let end_at = |which: &str, tt4: f64| {
+        let p = if mixed { e.try_mixed_point(&fl, tt4).map_err(crate::sandbox_mixed_fly::words).and_then(running) } else { e.try_point(&fl, tt4).map_err(two_words) };
+        p.map_err(|x| end_words(which, tt4, x))
+    };
     let (a, b) = (end_at("starting", s.from)?, end_at("final", s.to)?);
     let steady = |p: &TwoCooledPoint| {
         let (x, far) = (&p.point, p.point.station("4").far);
         two::TwoAt { tt4: x.tt4, nu_lp: x.n_fan_map, nu_hp: x.n_hp_map, pi_lpc: x.pi_f, pi_hpc: x.pi_hpc, phi_lp: x.phi_fan,
                      phi_hp: x.phi_hp, m_lp: x.n_fan_corr * x.phi_fan, m_hp: x.n_hp_corr * x.phi_hp, thrust: x.thrust,
                      mdot_air: x.mdot_core, alpha: x.alpha, fuel: (1.0 - p.total_share()) * far * x.mdot_core, far,
-                     choked: x.core_exit.p9 > fl.p0 + 1e-6 }
+                     choked: x.core_exit.p9 > fl.p0 + 1e-6,
+                     met: p.mixed.as_ref().map(|m| two::Met { pressure_ratio: m.pressure_ratio(), m6: m.detail.m_core, m16: m.detail.m_bypass }) }
     };
     let (start, end) = (steady(&a), steady(&b));
     two::fuel_reach(s.mode, start, end)?;
     // Rung 43's lean wall follows the run's leaner end, as on the uncooled slam (plan § 40): on the burner's mixture.
     let wall = 0.5 * start.far.min(end.far);
-    let base = &e.plant().inner.inner.base;
+    let base = &e.plant.inner.inner.base;
     if s.mode == ThrottleMode::Fuel && wall < FuelTransientCore::F_FLOOR {
         base.lean_wall.set(Some(wall));
     }
@@ -122,7 +132,7 @@ fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
     let at = |i: &TwoCooledInstant| two::TwoAt {
         tt4: i.tt4, nu_lp: i.nu[1], nu_hp: i.nu[0], pi_lpc: i.pi[1], pi_hpc: i.pi[0], phi_lp: i.phi[1], phi_hp: i.phi[0],
         m_lp: i.n[1] * i.phi[1], m_hp: i.n[0] * i.phi[0], thrust: i.sp_thrust * i.mdot, mdot_air: i.mdot, alpha: i.alpha, fuel: i.fuel, far: i.f,
-        choked: i.choked,
+        choked: i.choked, met: i.pipe.as_ref().map(two::Met::of),
     };
     let stop = run.stop.map(|SlamStop { s: when, nu, why }| {
         let burner_air = run.points.last().map_or((1.0 - a.total_share()) * start.mdot_air, |(_, i)| (1.0 - i.total_share()) * i.mdot);

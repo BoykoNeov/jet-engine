@@ -147,7 +147,7 @@ pub(crate) fn flux(gas: &Gas, f: f64, p: f64, t: f64, pb: f64) -> Result<f64, Ab
 /// The LP turbine's two refusals that mean "its inlet pressure is too low for the gas to leave": rung 97's unchoked
 /// nozzle and rung 102's lit afterburner (its lean wall). Every other failure is a real one and is passed on.
 pub(crate) fn passes_nothing(e: &Abort) -> bool {
-    e.0.starts_with("rung-97: the nozzle cannot pass") || e.0.contains("the hot gas cannot get out")
+    e.0.starts_with("rung-97: the nozzle cannot pass") || e.0.contains("the hot gas cannot get out") || e.0 == crate::mixed_slam::ROOM_FULL
 }
 
 pub(crate) const NO_BRACKET: &str = "rung-104: the turbine flow law does not bracket";

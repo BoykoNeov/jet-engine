@@ -4,8 +4,8 @@
 use turbojet::afterburner::AbMode;
 use turbojet::flown_cooling::Shares;
 use turbojet::sandbox::{call, run, DoesNotRun, FlySettings, GasModel, NozzleMode, Settings};
-use turbojet::sandbox_mixed_fly::{check_requests, engine, fly_json, NO_SLAM};
-use turbojet::sandbox_transient::SlamSettings;
+use turbojet::sandbox_mixed_fly::{check_requests, engine, fly_json};
+use turbojet::sandbox_transient::{SlamSettings, ThrottleMode};
 use turbojet::visuals::Json;
 
 fn design() -> Settings { Settings { alpha: 2.0, pi_f: 2.25, mixed: true, ..Settings::defaults() } }
@@ -72,16 +72,36 @@ fn an_afterburner_lights_on_every_gas() {
     }
 }
 
+/// RUNG 117: the slam runs, both throttles, cooled and not; it starts and ends at *Fly it*'s own points; how the streams meet comes with it.
 #[test]
-fn the_slam_says_it_is_not_built() {
-    for cooling in [None, Some(Shares::ReSet)] {
-        let s = SlamSettings { fly: FlySettings { cooling, ..on() }, ..SlamSettings::defaults() };
-        for op in ["slam", "rotors"] {
-            let body = if op == "slam" { format!("\"slam\":{}", s.to_json().dump_compact()) } else { format!("\"fly\":{}", s.fly.to_json().dump_compact()) };
-            let a = Json::parse(&call(&format!("{{\"op\":\"{op}\",{body}}}")));
-            assert_eq!(a.get("reason"), Some(&Json::Str(NO_SLAM.into())), "{op}");
+fn the_slam_runs_from_and_to_fly_its_points() {
+    let work = |cooling: Option<Shares>, mode: ThrottleMode| {
+        let s = SlamSettings { fly: FlySettings { cooling, ..on() }, mode, ramp: 0.5, settle: 4.0, ..SlamSettings::defaults() };
+        let a = Json::parse(&call(&format!("{{\"op\":\"slam\",\"slam\":{}}}", s.to_json().dump_compact())));
+        assert_eq!(a.get("stopped"), Some(&Json::Int(0)), "{:?}", a.get("reason"));
+        for (end, tt4) in [("start", s.from), ("end", s.to)] {
+            let f = reply(&FlySettings { tt4, ..s.fly });
+            let w = [rel(num(&a, &[end, "thrust"]), num(&f, &["thrust"])), rel(num(&a, &[end, "alpha"]), num(&f, &["mixer", "alpha"])),
+                     rel(num(&a, &[end, "mixer", "M6"]), num(&f, &["mixer", "M6"])),
+                     rel(num(&a, &[end, "mixer", "pressure_ratio"]), num(&f, &["mixer", "pressure_ratio"]))].into_iter().fold(0.0, f64::max);
+            assert!(w < 1e-6, "{cooling:?} {mode:?} {end}: {w:e}");
         }
+        let last = |k: &[&str]| match k.iter().try_fold(&a, |j, k| j.get(k)).unwrap() { Json::List(v) => match v.last().unwrap() { Json::Float(x) => *x, _ => f64::NAN }, _ => f64::NAN };
+        assert!(rel(last(&["thrust"]), num(&a, &["end", "thrust"])) < 0.02 && rel(last(&["mixer", "M16"]), num(&a, &["end", "mixer", "M16"])) < 0.02);
+    };
+    std::thread::scope(|sc| for cooling in [None, Some(Shares::ReSet)] { for mode in ThrottleMode::ALL { sc.spawn(move || work(cooling, mode)); } });
+}
+
+/// The rotors stand ahead of the pipe: weighed with it, cooled or not. The afterburner stays refused in a slam.
+#[test]
+fn the_rotors_are_weighed_and_a_lit_slam_is_refused() {
+    let ask = |op: &str, k: &str, j: Json| Json::parse(&call(&format!("{{\"op\":\"{op}\",\"{k}\":{}}}", j.dump_compact())));
+    for cooling in [None, Some(Shares::ReSet)] {
+        let a = ask("rotors", "fly", FlySettings { cooling, ..on() }.to_json());
+        assert!(num(&a, &["rho"]) > 1.0);
     }
+    let lit = SlamSettings { fly: FlySettings { ab: Some(AbMode::Lit), ..on() }, ..SlamSettings::defaults() };
+    match ask("slam", "slam", lit.to_json()).get("reason") { Some(Json::Str(m)) => assert!(m.contains("without an afterburner"), "{m}"), x => panic!("{x:?}") }
 }
 
 #[test]
@@ -97,5 +117,5 @@ fn every_check_request_answers() {
         }
     });
     for m in &why { println!("{m}") }
-    assert_eq!(why.len(), 5);
+    assert_eq!(why.len(), 4);
 }

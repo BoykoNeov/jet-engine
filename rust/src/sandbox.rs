@@ -1996,6 +1996,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_two_slam::check_fan_requests());
     out.extend(crate::sandbox_mixed::check_requests());
     out.extend(crate::sandbox_mixed_fly::check_requests());
+    out.extend(crate::sandbox_mixed_fly::check_slam_requests());
     out
 }
 

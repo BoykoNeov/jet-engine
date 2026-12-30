@@ -41,6 +41,8 @@ pub enum SteadyLp {
     Held(f64),
     /// RUNG 116: the gas enters a mixer at Mach `m6` through the opening `A8` holds ([`crate::flown_mixed`]).
     Lip { m6: f64 },
+    /// RUNG 117: a slammed mixed engine: both streams leave into a pipe at static pressure `p` ([`crate::mixed_slam`]).
+    Room { p: f64 },
 }
 
 /// Clears the re-solve state on every exit, panics included (anchor R8).
@@ -65,6 +67,7 @@ pub fn try_lp_steady(
         SteadyLp::Pin => core.try_lp_choked(gas, tt45, f45, eta_lpt),
         SteadyLp::Free { pt4, p0 } => crate::unchoked_lp::try_lp_turbine(core, gas, tt45, f45, eta_lpt, pi_hpt * pt4, p0),
         SteadyLp::Lip { m6 } => crate::flown_mixed::try_lp_into_pipe(core, gas, tt45, f45, eta_lpt, m6),
+        SteadyLp::Room { .. } => unreachable!("rung-117: a held meeting pressure belongs to the slam, not to a steady cascade"),
         SteadyLp::Held(pi) => {
             let (tau, tt5) = core.try_tau_of(gas, tt45, f45, pi, eta_lpt)?;
             Ok((pi, tau, tt5))

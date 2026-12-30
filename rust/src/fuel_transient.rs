@@ -1984,6 +1984,17 @@ impl FuelTransientCore {
     pub fn try_instant_fuel(
         &self, flight: &FlightCondition, nu_lp: f64, nu_hp: f64, mdot_fuel: f64,
     ) -> Result<FuelInstant, Abort> {
+        // RUNG 117: as [`TwoSpoolTransientCore::try_instant`].
+        if self.inner.inner.base.exhaust.is_some() {
+            return crate::mixed_slam::try_met(&self.inner, flight, |i: &mut FuelInstant| &mut i.base,
+                                              || self.try_instant_fuel_open(flight, nu_lp, nu_hp, mdot_fuel));
+        }
+        self.try_instant_fuel_open(flight, nu_lp, nu_hp, mdot_fuel)
+    }
+
+    pub(crate) fn try_instant_fuel_open(
+        &self, flight: &FlightCondition, nu_lp: f64, nu_hp: f64, mdot_fuel: f64,
+    ) -> Result<FuelInstant, Abort> {
         bump(&INSTANT_CALLS);
         let (tt2, pt2, v0) = self.inner.inlet(flight);
         let c = self.try_close_fuel(nu_lp, nu_hp, mdot_fuel, tt2, pt2)?;

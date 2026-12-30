@@ -51,6 +51,7 @@ pub fn plant(s: &FlySettings) -> Result<FuelTransientCore, DoesNotRun> { plant_w
 /// [`plant`] with the afterburner fitted (rung 102 Part C's `TwoShaftFit`: *Fly it*'s afterburner knobs and throat; never
 /// lit by a march — a steady point sets how far lit itself, [`ab_point`]).
 pub fn plant_with(s: &FlySettings, fit: Option<TwoShaftFit>) -> Result<FuelTransientCore, DoesNotRun> {
+    if crate::sandbox_mixed_fly::mixed(s) { return crate::sandbox_mixed_fly::plain_engine(s).map(|e| e.plant(RHO)) }      // rung 117
     let d = s.capture();
     let tf = build_turbofan(d.gas.gas(), d.pi_c, d.tt4, d.p0, d.losses(), d.fan());
     let fl_d = d.flight();
@@ -92,6 +93,16 @@ pub struct TwoAt {
     pub fuel: f64,
     pub far: f64,
     pub choked: bool,
+    /// RUNG 117: how the two streams met, with one exhaust.
+    pub met: Option<Met>,
+}
+
+/// The mixer at one instant: `pt16/pt5`, and the Mach numbers the core's gas and the bypass air enter at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Met { pub pressure_ratio: f64, pub m6: f64, pub m16: f64 }
+
+impl Met {
+    pub(crate) fn of(x: &crate::mixed_slam::PipeAt) -> Self { Met { pressure_ratio: x.pressure_ratio, m6: x.m6, m16: x.m16 } }
 }
 
 impl TwoAt {
@@ -99,7 +110,8 @@ impl TwoAt {
         let c = &i.close;
         TwoAt { tt4: i.tt4, nu_lp: i.nu_lp, nu_hp: i.nu_hp, pi_lpc: c.pi_lpc, pi_hpc: c.pi_hpc, phi_lp: c.phi_lp,
                 phi_hp: c.phi_hp, m_lp: c.n_lp * c.phi_lp, m_hp: c.n_hp * c.phi_hp, thrust: i.sp_thrust * c.mdot_air,
-                mdot_air: c.mdot_air, alpha: c.fan.map_or(0.0, |x| x.alpha), fuel: c.f * c.mdot_air, far: c.f, choked: i.branch == Branch::Choked }
+                mdot_air: c.mdot_air, alpha: c.fan.map_or(0.0, |x| x.alpha), fuel: c.f * c.mdot_air, far: c.f, choked: i.branch == Branch::Choked,
+                met: c.fan.as_ref().and_then(|x| x.pipe.as_ref()).map(Met::of) }
     }
 
     fn to_json(self) -> Json {
@@ -110,6 +122,9 @@ impl TwoAt {
                                  "m_lp" => self.m_lp, "m_hp" => self.m_hp } };
         // A key only a turbofan's reply has.
         if let (Json::Obj(kv), true) = (&mut j, self.alpha > 0.0) { kv.push(("alpha".into(), Json::Float(self.alpha))) }
+        if let (Json::Obj(kv), Some(x)) = (&mut j, self.met) {
+            kv.push(("mixer".into(), jobj! { "pressure_ratio" => x.pressure_ratio, "M6" => x.m6, "M16" => x.m16 }));
+        }
         j
     }
 }
@@ -151,6 +166,8 @@ pub enum StopKind {
     FlameOut,
     /// RUNG 112: one of the cooled engine's own refusals, each a sentence (`sandbox_cooled_slam`).
     Cooling,
+    /// RUNG 117: the two streams can no longer meet in the mixer.
+    Mixer,
     /// Any other check of the model.
     Other,
 }
@@ -159,7 +176,7 @@ impl StopKind {
     pub fn key(self) -> &'static str {
         match self {
             StopKind::Lean => "lean", StopKind::Rich => "rich", StopKind::LowSpeed => "low_speed",
-            StopKind::FlameOut => "flame_out", StopKind::Cooling => "cooling", StopKind::Other => "other",
+            StopKind::FlameOut => "flame_out", StopKind::Cooling => "cooling", StopKind::Mixer => "mixer", StopKind::Other => "other",
         }
     }
 
@@ -186,6 +203,10 @@ impl StopKind {
                  at all. A real engine would flame out here. Cut the throttle more slowly or not so far, or meter the \
                  fuel instead (what a real engine does).",
             StopKind::Cooling => crate::sandbox_transient::COOLING_STOP,
+            StopKind::Mixer =>
+                "The fan's air and the core's gas could no longer meet in the mixer: at these shaft speeds there is no pressure at \
+                 which both get in and the one nozzle passes them. Make the move slower or smaller, or give the design a fan \
+                 pressure ratio nearer the one that brings both streams in at the same pressure.",
             StopKind::Other => "The model stopped on one of its internal checks at this point of the run.",
         }
     }
@@ -234,6 +255,13 @@ fn holds(core: &FuelTransientCore, fl: &FlightCondition, i: &Instant2, tt4: f64)
     }
 }
 
+/// *Fly it*'s own point, two nozzles or one.
+fn flown(s: &FlySettings) -> Result<crate::flown_turbofan::FlownStall, DoesNotRun> {
+    if !crate::sandbox_mixed_fly::mixed(s) { return crate::sandbox_two_shaft::fly(s).map(|x| x.1) }
+    let e = crate::sandbox_mixed_fly::engine(s)?;
+    e.fly(s).map(|f| e.ft().stall_of(f.point.point))
+}
+
 /// One steady end: rung 40's equilibrium — *Fly it*'s point — or its refusal in words that name the end.
 fn steady_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64) -> Result<Instant2, DoesNotRun> {
     let fl = s.fly.flight();
@@ -250,8 +278,8 @@ fn steady_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64)
     }
     let lead = format!("At the {which} throttle ({tt4:.0} K): ");
     // *Fly it*'s steady solver does not search over the flow, so it can say what stopped this one.
-    match (crate::sandbox_two_shaft::fly(&s.at(tt4)), refused) {
-        (Ok((_, st)), _) if st.point.n_fan_corr * st.point.phi_fan > FLOW_SEARCHED => Err(DoesNotRun(format!(
+    match (flown(&s.at(tt4)), refused) {
+        (Ok(st), _) if st.point.n_fan_corr * st.point.phi_fan > FLOW_SEARCHED => Err(DoesNotRun(format!(
             "{lead}The engine runs here (see Fly it), drawing {:.2} times its design airflow (corrected for the air at its \
              inlet), but the solver that follows the shafts through a slam searches only up to {FLOW_SEARCHED} times. This throttle is far \
              hotter than the engine was designed for: pick a cooler one, or raise the design's turbine-inlet temperature.",
@@ -363,6 +391,9 @@ pub fn classify(sv: &TwoSlamSolver, f: &Failure, last: Option<&TwoAt>) -> StopKi
 
 /// [`classify`] on the mixture `x` the burner was asked for (read on metered fuel only) and the run's lean wall.
 pub(crate) fn classify_mixture(mode: ThrottleMode, m: &str, x: f64, lean_wall: Option<f64>) -> StopKind {
+    if m.starts_with(crate::mixed_slam::STOPS) || m == crate::mixed_slam::WINDMILLS {
+        return StopKind::Mixer;
+    }
     if m.starts_with("rung-112: ") {
         return StopKind::Cooling;
     }
@@ -463,6 +494,10 @@ pub fn slam_json(o: &TwoSlamOutcome) -> Json {
         },
     };
     if let (Json::Obj(kv), true) = (&mut j, fly.design.alpha > 0.0) { kv.push(("alpha".into(), col(&|x| x.alpha))) }
+    if let (Json::Obj(kv), Some(_)) = (&mut j, o.start.met) {
+        let met = |f: fn(Met) -> f64| col(&move |x: &TwoAt| f(x.met.expect("every instant of a mixed exhaust meets")));
+        kv.push(("mixer".into(), jobj! { "pressure_ratio" => met(|m| m.pressure_ratio), "M6" => met(|m| m.m6), "M16" => met(|m| m.m16) }));
+    }
     j
 }
 

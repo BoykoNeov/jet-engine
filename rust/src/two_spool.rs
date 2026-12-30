@@ -964,6 +964,8 @@ pub struct TwoSpoolCore {
     /// RUNG 112: vane 1's effective area over the share of the face air that reaches the burner, handed to the transient
     /// closures by `crate::flown_two_cooling` (which has already read the vane's law). `None` everywhere else: `A4`.
     pub(crate) a4_held: std::cell::Cell<Option<f64>>,
+    /// RUNG 117: the one exhaust of a slammed mixed engine; `None` on every other core.
+    pub exhaust: Option<crate::mixed_slam::Exhaust>,
 }
 
 /// RUNG 105: a closure trial's warm start, set for the length of the trial and cleared on every exit, panics included.
@@ -1345,6 +1347,7 @@ impl TwoSpoolCore {
             fan,
             fast_joint: std::cell::Cell::new(false),
             a4_held: std::cell::Cell::new(None),
+            exhaust: None,
         }
     }
 
@@ -1383,6 +1386,8 @@ impl TwoSpoolCore {
         if self.fan.is_none() {
             return Ok(f64::NAN);
         }
+        // RUNG 117: into a mixer the fan blows against the pressure held there.
+        if let crate::steady_unchoked::SteadyLp::Room { p } = self.steady_lp.get() { return Ok(p) }
         let [p0, t, p] = self.hp_flight.get();
         if p0.is_nan() || t.to_bits() != tt2.to_bits() || p.to_bits() != pt2.to_bits() {
             return Err(Abort("rung-114: the fan's closure was reached without its flight's outside pressure: call it through \

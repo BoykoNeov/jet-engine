@@ -41,6 +41,10 @@ pub fn try_lp_turbine(
             return x.try_lp_turbine(base, gas, tt45, f45, eta_lpt, pt45, p0, s);
         }
     }
+    // RUNG 117: into a mixer the gas pushes against the pressure held there.
+    if let crate::steady_unchoked::SteadyLp::Room { p } = base.steady_lp.get() {
+        return crate::mixed_slam::try_lp_into_room(base, gas, tt45, f45, eta_lpt, pt45, p);
+    }
     // RUNG 104: the choked-nozzle root under the core's law (the pin: rung 38's (★-LP), literally).
     let pin = base.try_lp_choked(gas, tt45, f45, eta_lpt)?;
     if base.lp_pinned.get() {

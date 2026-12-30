@@ -3,7 +3,7 @@
 //!
 //! The reply is rung 111's two-shaft one (`sandbox_two_shaft::point_json_on`: one jet, thrust and fuel over ALL the air) and adds
 //! `mixer`: how the two streams meet here, how they met at the design, and the same engine with two nozzles at this throttle.
-//! The slam of this engine is not built and says so ([`NO_SLAM`]).
+//! Its throttle slam is rung 117's, asked and answered as the two-nozzle engine's (`sandbox_two_slam`, `sandbox_cooled_slam`).
 
 use crate::afterburner::AbMode;
 use crate::flown_mixed::{is_refusal, FlownMixed, MixedPoint};
@@ -18,10 +18,6 @@ use crate::sandbox_two_slam::{push_ab, ts_gas, AbReply};
 use crate::turbofan::build_turbofan;
 use crate::visuals::Json;
 
-/// What the slam says to a mixed exhaust.
-pub const NO_SLAM: &str = "The throttle slam is not built for a mixed exhaust: this engine is flown at steady throttles only. Set the \
-    exhaust back to two nozzles on the Design view to slam it.";
-
 /// The mixed engine as designed, frozen.
 pub enum Engine { Plain(FlownMixed), Cooled(FlownTwoCooling) }
 
@@ -32,7 +28,7 @@ pub struct Flown { pub point: MixedPoint, pub dry: Option<MixedPoint>, pub coole
 pub fn mixed(s: &FlySettings) -> bool { s.design.mixer().is_some() }
 
 /// A refusal off the design in words: the rung's own (with where the edge of running was found), else the two-shaft engine's.
-fn words(e: Abort) -> DoesNotRun {
+pub(crate) fn words(e: Abort) -> DoesNotRun {
     if !is_refusal(&e) { return two_words(e) }
     match e.0.split_once(&format!(" [{EDGE_TAG}")) {
         None => DoesNotRun(e.0),
@@ -63,6 +59,16 @@ pub fn engine(s: &FlySettings) -> Result<Engine, DoesNotRun> {
     let tf = build_turbofan(d.gas.gas(), d.pi_c, d.tt4, d.p0, d.losses(), d.fan());
     let e = FlownMixed::try_new(&tf, &mx, &d.flight(), d.mdot, fan_map, hp_map).map_err(|e| no_run(&d, e))?;
     Ok(Engine::Plain(if s.ab.is_some() { e.with_afterburner(s.afterburner()) } else { e }))
+}
+
+/// RUNG 117: the engine a slam marches, its turbine's air not charged.
+pub(crate) fn plain_engine(s: &FlySettings) -> Result<FlownMixed, DoesNotRun> {
+    match engine(&FlySettings { cooling: None, ab: None, ..*s })? { Engine::Plain(e) => Ok(e), Engine::Cooled(_) => unreachable!("not charged") }
+}
+
+/// RUNG 117: the engine a slam marches, its turbine's air charged.
+pub(crate) fn cooled_engine(s: &FlySettings) -> Result<FlownTwoCooling, DoesNotRun> {
+    match engine(&FlySettings { ab: None, ..*s })? { Engine::Cooled(e) => Ok(e), Engine::Plain(_) => unreachable!("charged") }
 }
 
 impl Engine {
@@ -174,7 +180,7 @@ pub fn running_point_json(s: &FlySettings) -> Json {
 }
 
 /// The browser check's requests, appended LAST: each gas, cooled and not; throttled back; standing; other charts; lit three ways;
-/// running-line points; the charts; each refusal in words, and the slam's.
+/// running-line points; the charts; each refusal in words; and a slam.
 pub fn check_requests() -> Vec<String> {
     use crate::flown_cooling::Shares;
     let d = Settings { alpha: 2.0, pi_f: 2.25, mixed: true, ..Settings::defaults() };
@@ -198,5 +204,24 @@ pub fn check_requests() -> Vec<String> {
                 ask("map_lines", on)]);
     let slam = crate::sandbox_transient::SlamSettings { fly: on, ..crate::sandbox_transient::SlamSettings::defaults() };
     out.push(jobj! { "op" => "slam", "slam" => slam.to_json() }.dump_compact());
+    out
+}
+
+/// RUNG 117's requests, appended after every other: the mixed engine slammed both ways, cut, on the reacting gas standing still, cooled
+/// at its rotors' own ratio; its rotors; and a slam with the afterburner lit, refused.
+pub fn check_slam_requests() -> Vec<String> {
+    use crate::flown_cooling::Shares;
+    use crate::sandbox_transient::{SlamSettings, ThrottleMode};
+    let fly = FlySettings::at_design(Settings { alpha: 2.0, pi_f: 2.25, mixed: true, ..Settings::defaults() });
+    let base = SlamSettings { fly, settle: 1.0, ..SlamSettings::defaults() };
+    let ask = |s: SlamSettings| jobj! { "op" => "slam", "slam" => s.to_json() }.dump_compact();
+    let still = FlySettings { gas: GasModel::Reacting, t0: 288.15, p0: 101_325.0, m0: 0.0, ..fly };
+    let cool = FlySettings { cooling: Some(Shares::ReSet), ..fly };
+    let mut out: Vec<String> = ThrottleMode::ALL.iter().map(|&mode| ask(SlamSettings { mode, ..base })).collect();
+    out.push(ask(SlamSettings { from: 1500.0, to: 1200.0, mode: ThrottleMode::Fuel, ..base }));
+    out.push(ask(SlamSettings { fly: still, ..base }));
+    out.push(ask(SlamSettings { fly: cool, weights: true, mode: ThrottleMode::Fuel, settle: 0.5, ..base }));
+    out.extend([fly, cool].map(|s| jobj! { "op" => "rotors", "fly" => s.to_json() }.dump_compact()));
+    out.push(ask(SlamSettings { fly: FlySettings { ab: Some(AbMode::Lit), ..fly }, ..base }));
     out
 }

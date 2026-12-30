@@ -18,6 +18,7 @@ use crate::engine::FlightCondition;
 use crate::fuel_transient::FuelTransientCore;
 use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::map::ComponentMap;
+use crate::steady_unchoked::SteadyLp;
 use crate::spool::{try_illinois, ILLINOIS_MAXIT};
 use crate::two_spool::{FanHw, TwoSpoolEngine, TwoSpoolMapCore};
 use crate::two_spool_transient::{CloseState, TwoSpoolTransientHooks, R40};
@@ -57,6 +58,8 @@ pub struct FanClose {
     /// Station 2's total state, which the bypass stream starts from.
     pub tt2: f64,
     pub pt2: f64,
+    /// RUNG 117: what happened where the two streams met; `None` with two nozzles.
+    pub pipe: Option<crate::mixed_slam::PipeAt>,
 }
 
 impl FanClose {
@@ -98,7 +101,7 @@ pub fn try_fan_at(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: f6
     let dhs = dh * (1.0 + alpha) / (1.0 / eta_root + alpha / eta_tip);
     let pi_f = gas.pr_c(gas.try_t_from_h_c(h2 + dhs)?) / gas.pr_c(tt2);
     let (tt25, tt13) = (gas.try_t_from_h_c(h2 + dhs / eta_root)?, gas.try_t_from_h_c(h2 + dhs / eta_tip)?);
-    Ok(FanClose { alpha, pi_f, m_fan, phi, tt25, tt13, eta_root, eta_tip, tt2, pt2 })
+    Ok(FanClose { alpha, pi_f, m_fan, phi, tt25, tt13, eta_root, eta_tip, tt2, pt2, pipe: None })
 }
 
 /// A closed instant whose fan blows nothing is refused in words: air drawn back in through the fan nozzle is not modelled.
@@ -128,8 +131,13 @@ pub fn flux(fan: &FanHw, s13: &FlowState, p0: f64, gas: &Gas) -> f64 {
 pub fn split_residual(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: f64, p0: f64, n: f64, m_core: f64, alpha: f64)
     -> Result<f64, Abort> {
     // Past the end of the speed line the fan makes no pressure, so its nozzle passes nothing.
+    let blow = |s13: &FlowState| match c.base.steady_lp.get() {
+        // RUNG 117: into a mixer, the mixer's own law (rung 116's build record 4).
+        SteadyLp::Room { .. } => crate::mixer::bypass_flux(gas, &FlowState { pt: fan.bypass.pi_fn * s13.pt, ..*s13 }, p0),
+        _ => flux(fan, s13, p0, gas),
+    };
     let passed = match try_fan_at(c, gas, fan, tt2, pt2, n, m_core, alpha) {
-        Ok(f) => fan.a18 * flux(fan, &f.s13(), p0, gas) * powp(tt2, 0.5) / pt2 / c.mcorr_lp_d,
+        Ok(f) => fan.a18 * blow(&f.s13()) * powp(tt2, 0.5) / pt2 / c.mcorr_lp_d,
         Err(_) => 0.0,
     };
     Ok(alpha * m_core - passed)
@@ -140,6 +148,14 @@ pub fn split_residual(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2
 pub fn try_fan_face(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: f64, p0: f64, n: f64, m_core: f64)
     -> Result<FanClose, Abort> {
     let g = |a: f64| split_residual(c, gas, fan, tt2, pt2, p0, n, m_core, a);
+    // RUNG 117: against a mixer's pressure a trial can ask for more air than the fan's chart reaches; the "root" is then the chart's end,
+    // where its work stops and the residual jumps. The fan stands there, on the side it still works, and the mixer's search names it.
+    let room = matches!(c.base.steady_lp.get(), SteadyLp::Room { .. });
+    let close = |a: f64| -> Result<FanClose, Abort> {
+        let r = try_fan_at(c, gas, fan, tt2, pt2, n, m_core, a);
+        if !room || r.is_ok() { return r }
+        (0..9).map(|k| a * (1.0 - 1e-14 * f64::powi(10.0, k))).find_map(|a| try_fan_at(c, gas, fan, tt2, pt2, n, m_core, a).ok()).map_or(r, Ok)
+    };
     // The design's bypass flow at this speed.
     let guess = fan.bypass.alpha * n / m_core;
     // One root (below), so a secant from there that stops moving has found it; anything else is searched for.
@@ -156,7 +172,7 @@ pub fn try_fan_face(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: 
         }
         None
     };
-    if let Some(a) = quick() { return try_fan_at(c, gas, fan, tt2, pt2, n, m_core, a) }
+    if let Some(a) = quick() { return close(a) }
     let (mut lo, mut glo) = (0.0, g(0.0)?);
     // Out until asked > passed.
     let mut hi = guess * f64::max(1.0, 1.0 / n);
@@ -181,5 +197,5 @@ pub fn try_fan_face(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: 
         return Err(Abort("rung-114: no split of the air fills the fan nozzle.".to_string()));
     }
     let a = try_illinois(g, lo, hi, glo, ghi, 1e-13 * f64::max(1.0, hi), ILLINOIS_MAXIT)?;
-    try_fan_at(c, gas, fan, tt2, pt2, n, m_core, a)
+    close(a)
 }

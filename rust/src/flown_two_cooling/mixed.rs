@@ -7,11 +7,11 @@
 use super::*;
 use crate::afterburner::Afterburner;
 use crate::charged_two_shaft::{try_two_shaft_mixed, try_two_shaft_mixed_on};
-use crate::flown_mixed::{carrying, fit_core, light, name_the_edge, try_point, Ahead, Arriving, Entering};
+use crate::flown_mixed::{carrying, fit_core, light, name_the_edge, try_point, Ahead, Entering};
 use crate::mixer::Mixer;
 
 impl FlownTwoCooling {
-    /// [`try_new`](Self::try_new) with one exhaust. It is flown steadily: there is no slam plant.
+    /// [`try_new`](Self::try_new) with one exhaust; the slam's plant (rung 117) on the same throats.
     #[allow(clippy::too_many_arguments)]
     pub fn try_new_mixed(
         design_gas: &Gas, gas: &Gas, hw: Hardware, fan: Fan, fan_map: ComponentMap, hp_map: ComponentMap, charge: Charge,
@@ -29,10 +29,19 @@ impl FlownTwoCooling {
         let core = ft.map_core_mut().expect("two shafts");
         resize(core, &design, f64::INFINITY, HpVane::default());
         core.base.a8 = pipe.a6;
-        fit_core(&mut ft, &pipe);
+        fit_core(&mut core.base, &pipe);
+        let plant = {
+            let lip = run.detail.p_meet;
+            let mut p = crate::fan_transient::plant(ft.components.engine(gas, lip).with_lip(lip), flight, mdot, fan_map, hp_map, RHO);
+            let m = &mut p.inner.inner;
+            resize(m, &design, f64::INFINITY, HpVane::default());
+            m.base.a8 = pipe.a6;
+            crate::mixed_slam::fit_plant(&mut p, &pipe);
+            p
+        };
         let tap = tap_shares(&design, taps.as_ref());
         let eps_d = design.rows.iter().map(|r| r.share).collect();
-        Ok(FlownTwoCooling { ft, plant: None, design, charge, shares, tap, eps_d, nested: Cell::new(false), fit: None,
+        Ok(FlownTwoCooling { ft, plant, design, charge, shares, tap, eps_d, nested: Cell::new(false), fit: None,
                              exhaust: Some((pipe, None)) })
     }
 

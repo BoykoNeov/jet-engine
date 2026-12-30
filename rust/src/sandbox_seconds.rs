@@ -84,7 +84,6 @@ pub fn design_rotors(s: &Settings) -> Result<Weighed, DoesNotRun> {
 /// The engine *Fly it* marches.
 pub fn fly_rotors(s: &FlySettings) -> Result<Weighed, DoesNotRun> {
     fly_precheck(s)?;
-    if crate::sandbox_mixed_fly::mixed(s) { return Err(DoesNotRun(crate::sandbox_mixed_fly::NO_SLAM.into())) }     // rung 116
     let kn = knobs(&s.design);
     if s.cooling.is_none() {
         let ch = s.design.charge()?;
@@ -93,7 +92,8 @@ pub fn fly_rotors(s: &FlySettings) -> Result<Weighed, DoesNotRun> {
     }
     // The plant's own cooled design: its gas, its taps, its shares.
     if s.design.two_shafts() {
-        let e = crate::sandbox_cooled_fly::two_solver(s)?;
+        let e = if crate::sandbox_mixed_fly::mixed(s) { crate::sandbox_mixed_fly::cooled_engine(s)? }          // rung 117
+                else { crate::sandbox_cooled_fly::two_solver(s)? };
         try_two_shaft(&e.design, &e.charge.limit, &kn).map(|(lp, hp)| Weighed::Two { lp, hp }).map_err(words)
     } else {
         let e = crate::sandbox_cooled_fly::solver(s)?;

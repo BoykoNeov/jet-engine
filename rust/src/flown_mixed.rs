@@ -136,6 +136,8 @@ pub struct Pipe {
     /// The one nozzle: its loss and its throat, m².
     pub pi_n: f64,
     pub a8: f64,
+    /// The static pressure the streams meet at on the design, Pa.
+    pub p_meet_d: f64,
 }
 
 /// What the search closed on: the mixed gas, and the way out (through the afterburner, where one is fitted).
@@ -147,7 +149,7 @@ impl Pipe {
         let (s5, x, e) = (d.result.core.station("5"), &d.detail, &d.result.core);
         let a6 = s5.mdot * powp(s5.tt, 0.5) / (s5.pt * flow_at(gas, s5.far, s5.tt, mx.m_core));
         let a8 = x.s6a.mdot / (e.p9 / (d.gas.r_t_at(x.s6a.far) * e.t9) * e.v9);
-        Pipe { mixer: *mx, a6, a16: x.area_ratio * a6, pi_n: d.nozzle.pi_n, a8 }
+        Pipe { mixer: *mx, a6, a16: x.area_ratio * a6, pi_n: d.nozzle.pi_n, a8, p_meet_d: x.p_meet }
     }
 
     /// The afterburner on the design's mixed gas (rung 102's rules): its dry throat opened by the flame holders' loss, and gas already
@@ -363,9 +365,8 @@ impl MixedPoint {
 /// The two openings a mixed engine's core captured from its own run must be the pipe's; then it takes the pipe's own two, and no
 /// shortcut that reads a sonic throat. (The perfect gas's published constants are rounded, `cp ≠ γR/(γ−1)`, so there a nozzle's velocity
 /// and a mixer's differ by one fixed factor.)
-pub(crate) fn fit_core(ft: &mut FlownTurbofan, pipe: &Pipe) {
-    let tol = if ft.gas.cold_is_cpg() { 1e-3 } else { 1e-7 };
-    let b = &mut ft.map_core_mut().expect("two shafts").base;
+pub(crate) fn fit_core(b: &mut TwoSpoolCore, pipe: &Pipe) {
+    let tol = if b.gas().cold_is_cpg() { 1e-3 } else { 1e-7 };
     let (x, y) = (b.a8 / pipe.a6 - 1.0, b.fan.expect("a fan").a18 / pipe.a16 - 1.0);
     assert!(x.abs() < tol && y.abs() < tol, "rung-116: the split engine's openings are not the mixer's ({x:.1e}, {y:.1e})");
     b.a8 = pipe.a6;
@@ -393,7 +394,7 @@ impl FlownMixed {
         let c = split_stations(tf, [at("2"), at("3"), at("4"), at("5")], Some(design.s13));
         let pipe = Pipe::capture(&carrying(&tf.engine.gas, &at("4"))?, &design, mx);
         let mut ft = FlownTurbofan::with_lip(&tf.engine.gas, c, fl, mdot, fan, hp, design.detail.p_meet, mx.pi_bd);
-        fit_core(&mut ft, &pipe);
+        fit_core(&mut ft.map_core_mut().expect("two shafts").base, &pipe);
         Ok(FlownMixed { ft, pipe, design, fit: None })
     }
 

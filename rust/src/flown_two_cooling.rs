@@ -40,13 +40,14 @@ use crate::charged_two_shaft::{try_two_shaft_design, try_two_shaft_design_on, Tw
 use crate::components::{choked_mfp, ram_recovery, try_choked_mfp, Nozzle, NozzleExit, Turbine};
 use crate::engine::FlightCondition;
 use crate::flown_cooling::{Hardware, Shares, SlamStop, Throttle, VALVE_CLOSE};
-use crate::flown_mixed::{flow_at, Backing, MixedPoint, Pipe};
+use crate::flown_mixed::{flow_at, Arriving, Backing, MixedPoint, Pipe};
 use crate::flown_turbofan::{FlownPoint, FlownTurbofan};
 use crate::fuel_transient::FuelTransientCore;
 use crate::gas::{powp, Abort, FlowState, Gas};
 use crate::hp_vane::{HpCapacity, HpVane};
 use crate::map::ComponentMap;
 use crate::matcher::Branch;
+use crate::mixed_slam::{Against, PipeAt};
 use crate::sandbox_two_slam::{ab_point, RHO};
 use crate::steady_unchoked::{below_idle, SteadyLp};
 use crate::turbine_law::{illinois_from, LpCapacity};
@@ -74,7 +75,7 @@ const CIRCLING: usize = 100;
 /// The coldest gas a trial's ideal turbine exit may reach, K: below it there is no engine, only a search gone too far.
 const T_COLDEST: f64 = 200.0;
 const TOO_DEEP: &str = "rung-112: the turbine cannot take that much work from its gas";
-const NO_WAY_OUT: &str = "rung-112: the nozzle cannot pass the cooled turbines' gas";
+pub(crate) const NO_WAY_OUT: &str = "rung-112: the nozzle cannot pass the cooled turbines' gas";
 
 /// What one pass hands the next. Pairs are `[HP, LP]`.
 #[derive(Clone, Copy, Debug)]
@@ -168,9 +169,9 @@ impl TwoCooledPoint {
 pub struct FlownTwoCooling {
     /// Rung 111's engine on the COOLED design's throats (D38).
     pub ft: FlownTurbofan,
-    /// The slam's plant: rungs 40 and 43 on the same hardware, with a bypass stream rung 114's fan on its LP shaft. `None` on a mixed
-    /// exhaust, which no rung slams.
-    pub plant: Option<FuelTransientCore>,
+    /// The slam's plant: rungs 40 and 43 on the same hardware, with a bypass stream rung 114's fan on its LP shaft, with one exhaust
+    /// rung 117's pipe behind it.
+    pub plant: FuelTransientCore,
     /// The design on the gas it is flown on.
     pub design: TwoShaftDesign,
     pub charge: Charge,
@@ -260,11 +261,8 @@ impl FlownTwoCooling {
         };
         let tap = tap_shares(&design, taps.as_ref());
         let eps_d = design.rows.iter().map(|r| r.share).collect();
-        Ok(FlownTwoCooling { ft, plant: Some(plant), design, charge, shares, tap, eps_d, nested: Cell::new(false), fit: None, exhaust: None })
+        Ok(FlownTwoCooling { ft, plant, design, charge, shares, tap, eps_d, nested: Cell::new(false), fit: None, exhaust: None })
     }
-
-    /// The slam's plant: every caller has two nozzles (the page refuses the mixed exhaust's slam in words).
-    pub fn plant(&self) -> &FuelTransientCore { self.plant.as_ref().expect("rung-116: a mixed exhaust is not slammed") }
 
     /// The same engine with an afterburner fitted, its duct and dry throat sized on the cooled design (anchor § 19.1).
     pub fn with_afterburner(mut self, flight: &FlightCondition, fit: TwoShaftFit) -> Self {
@@ -333,6 +331,13 @@ impl FlownTwoCooling {
                 let (t, p, v) = crate::afterburner::static_at_mach(gas, s5.far, s5.tt, s5.pt, m6);
                 let flux = b.a8 * flow_at(gas, s5.far, s5.tt, m6) * s5.pt / powp(s5.tt, 0.5);
                 let e = NozzleExit { state: *s5, m9: m6, t9: t, v9: v, p9: p };
+                return Ok((Part { stages, end, p_in }, e, None, flux / (hp.mdot * gas_out) - 1.0, own));
+            }
+            if let SteadyLp::Room { p } = b.steady_lp.get() {
+                // RUNG 117: into a mixer whose pressure the outer search holds.
+                let s5 = &end.s;
+                let flux = b.a8 * crate::mixed_slam::core_flux(gas, s5.far, s5.tt, s5.pt, p)?;
+                let e = NozzleExit { state: *s5, m9: f64::NAN, t9: f64::NAN, v9: f64::NAN, p9: p };
                 return Ok((Part { stages, end, p_in }, e, None, flux / (hp.mdot * gas_out) - 1.0, own));
             }
             if behind.is_some() {
@@ -907,6 +912,8 @@ pub struct TwoCooledInstant {
     pub open: Vec<bool>,
     pub margin: Vec<Option<f64>>,
     pub passes: usize,
+    /// RUNG 117: what happened where the two streams met; `None` with two nozzles.
+    pub pipe: Option<PipeAt>,
 }
 
 impl TwoCooledInstant {
@@ -922,7 +929,7 @@ pub const NO_EQUILIBRIUM_SLAM: &str = "rung-112: the throttle slam does not run 
 /// Where a neighbour's turbine search ended: both works, the residuals' slopes, the LP turbine's inlet temperature. Only a
 /// start: what is found does not depend on it (a gate).
 #[derive(Clone, Copy, Debug)]
-struct Warm { dh: [f64; 2], slope: Option<[[f64; 2]; 2]>, tt45: f64 }
+struct Warm { dh: [f64; 2], slope: Option<[[f64; 2]; 2]>, tt45: f64, a4: f64 }
 
 /// The held vane area, cleared on every exit.
 struct Held<'a>(&'a TwoSpoolCore);
@@ -938,20 +945,42 @@ impl FlownTwoCooling {
         self.instant(fl, nu, thr, open, guess, &mut None)
     }
 
-    /// Rung 40's closure (43's on metered fuel) with vane 1 passing the burner's share of the face air, the turbines on what
-    /// the burner sends, and the shares wrapped around both. No shaft is balanced here: what is left over drives it.
     fn instant(&self, fl: &FlightCondition, nu: [f64; 2], thr: Throttle, open: &[bool], guess: &[f64], from: &mut Option<Warm>)
         -> Result<TwoCooledInstant, Abort> {
-        let plant = self.plant();
+        let (tr, b) = (&self.plant.inner, &self.plant.inner.inner.base);
+        let Some(ex) = &b.exhaust else { return self.instant_open(fl, nu, thr, open, guess, from).map(|x| x.0) };
+        // RUNG 117: the pressure the streams meet at, around the whole instant. Its closure reads the plant's core, its turbines the
+        // steady engine's: both are held.
+        let (_, pt2, v0) = tr.inlet(fl);
+        let mut guess = guess.to_vec();             // each trial's shares start from the last one's
+        let (mut i, at) = ex.meet(fl.p0, v0, ex.cold(b, pt2), |p| {
+            let _held = (Against::at(b, p), Against::at(&self.core().base, p));
+            let (i, a) = self.instant_open(fl, nu, thr, open, &guess, from)?;
+            guess = i.shares();
+            Ok((i, a.expect("a mixed exhaust's two streams")))
+        })?;
+        (i.sp_thrust, i.choked, i.pipe) = (at.push, at.choked, Some(at));
+        Ok(i)
+    }
+
+    /// Rung 40's closure (43's on metered fuel) with vane 1 passing the burner's share of the face air, the turbines on what
+    /// the burner sends, and the shares wrapped around both. No shaft is balanced here: what is left over drives it.
+    /// With one exhaust: the engine ahead of the pipe, against the pressure held there, and the two streams it sends.
+    fn instant_open(&self, fl: &FlightCondition, nu: [f64; 2], thr: Throttle, open: &[bool], guess: &[f64], from: &mut Option<Warm>)
+        -> Result<(TwoCooledInstant, Option<Arriving>), Abort> {
+        let plant = &self.plant;
         let (tr, core) = (&plant.inner, &plant.inner.inner);
         let b = &core.base;
         if b.gas().is_equilibrium() { return Err(Abort(NO_EQUILIBRIUM_SLAM.to_string())) }
         let (tt2, pt2, v0) = tr.inlet(fl);
+        let mixed = b.exhaust.is_some();
+        // What a pass may leave the LP turbine's efficiency off by: inside one more search it would be scatter in the residual.
+        let loose = if mixed { 1e-12 } else { 1e-9 };
         let fixed = self.shares == Shares::Fixed;
         let mut eps = if fixed { self.eps_d.clone() } else { guess.to_vec() };
         // D39: the vane's law reads the HP turbine's expansion, which hangs on the flow the vane lets in: a secant search on
         // the vane's area, restarted when the shares move (`flown_cooling::try_at`). On the pin it is met at once.
-        let mut a4 = b.a4;
+        let mut a4 = match from { Some(w) if mixed => w.a4, _ => b.a4 };
         let mut before: Option<(f64, f64)> = None;
         for passes in 1..=INSTANT_PASSES {
             let burner = 1.0 - eps.iter().sum::<f64>();
@@ -967,7 +996,7 @@ impl FlownTwoCooling {
                 }
             };
             let (gas, pt25) = (c.gas(core), c.pi_lpc * pt2);
-            let warm = from.unwrap_or(Warm { dh: self.works(tt4), slope: None, tt45: core.tt45_d * tt4 / core.tt4_d });
+            let warm = from.unwrap_or(Warm { dh: self.works(tt4), slope: None, tt45: core.tt45_d * tt4 / core.tt4_d, a4 });
             let eta_l = |tt45: f64| core.map_lp().eta_t_at(b.eta_lpt, nu[1] * powp(core.tt45_d / tt45, 0.5));
             let st = State {
                 f: c.f, pt4: c.pt4, s25: (c.tt25, pt25), s3: (c.tt3, c.pi_hpc * pt25), nu,
@@ -978,8 +1007,8 @@ impl FlownTwoCooling {
             let t = self.turn(fl.p0, tt4, &st, &eps, &cool, if from.is_some() { 0.002 } else { 0.05 }, None)
                 .map_err(|e| check_shares(&eps, tt4).err().unwrap_or(e))?;
             let tt45 = t.hp.x.end.s.tt;
-            *from = Some(Warm { dh: t.dh, slope: t.slope, tt45 });
-            let mut still = (eta_l(tt45) - st.eta_t[1]).abs() <= 1e-9;
+            *from = Some(Warm { dh: t.dh, slope: t.slope, tt45, a4: t.hp.a4 });
+            let mut still = (eta_l(tt45) - st.eta_t[1]).abs() <= loose;
             let off = t.hp.a4 - a4;
             if off.abs() > 1e-11 * a4 {
                 still = false;
@@ -1005,16 +1034,17 @@ impl FlownTwoCooling {
             if eps.iter().all(|e| *e == 0.0) {
                 // THE REDUCE: today's own instant, on these throats.
                 let i = match thr {
-                    Throttle::Tt4(x) => tr.try_instant(fl, nu[1], nu[0], x)?,
-                    Throttle::Fuel(w) => plant.try_instant_fuel(fl, nu[1], nu[0], w)?.base,
+                    Throttle::Tt4(x) => tr.try_instant_open(fl, nu[1], nu[0], x)?,
+                    Throttle::Fuel(w) => plant.try_instant_fuel_open(fl, nu[1], nu[0], w)?.base,
                 };
+                let streams = mixed.then(|| crate::mixed_slam::arriving(tr, &i));
                 let c = &i.close;
-                return Ok(TwoCooledInstant {
+                return Ok((TwoCooledInstant {
                     nu, tt4: i.tt4, mdot: c.mdot_air, f: c.f, fuel: c.f * c.mdot_air, tt3: c.tt3, sp_thrust: i.sp_thrust,
                     alpha: c.fan.map_or(0.0, |x| x.alpha),
                     rate: [i.phi_hp_dot, i.phi_lp_dot / plant.rho()], pi: [c.pi_hpc, c.pi_lpc], n: [c.n_hp, c.n_lp],
-                    phi: [c.phi_hp, c.phi_lp], choked: i.branch == Branch::Choked, rows, open, margin, passes,
-                });
+                    phi: [c.phi_hp, c.phi_lp], choked: i.branch == Branch::Choked, rows, open, margin, passes, pipe: None,
+                }, streams));
             }
             // The closure and the turbines each say what the vane passes.
             let mdot = c.mdot_air;
@@ -1027,19 +1057,25 @@ impl FlownTwoCooling {
             let early: f64 = eps.iter().zip(&cool).filter(|(_, k)| k.0 != c.tt3).map(|(e, k)| e * (h3 - gas.h_c(k.0))).sum();
             let p_h = w_h - (h3 - gas.h_c(c.tt25) - early);
             let p_l = w_l - (gas.h_c(c.tt25) - gas.h_c(tt2));
+            let turned = |p_l: f64| [mdot * p_h / (tr.p_ref_hp * nu[0]), mdot * p_l / (tr.p_ref_lp * nu[1]) / plant.rho()];
+            let done = |p_l: f64, sp_thrust: f64, choked: bool| TwoCooledInstant {
+                nu, tt4, mdot, f: c.f, fuel: far * mdot, tt3: c.tt3, sp_thrust, alpha: c.fan.map_or(0.0, |x| x.alpha), rate: turned(p_l),
+                pi: [c.pi_hpc, c.pi_lpc], n: [c.n_hp, c.n_lp], phi: [c.phi_hp, c.phi_lp], choked, rows, open, margin, passes, pipe: None,
+            };
+            if mixed {
+                // RUNG 117: no jet yet; the pipe reads the two streams.
+                let x = c.fan.as_ref().expect("a mixed exhaust has a fan");
+                let streams = Arriving { gas: gas.clone(), frozen_at: t.lp.end.frozen_at, s5: FlowState { mdot: s5.mdot * mdot, ..s5 },
+                                         s13: FlowState { mdot: x.alpha * mdot, ..x.s13() } };
+                return Ok((done(p_l - x.bypass_work(gas), f64::NAN, false), Some(streams)));
+            }
             let sp_thrust = (1.0 + far) * (e.v9 + gas.r_t_at(s5.far) * e.t9 * (1.0 - fl.p0 / e.p9) / e.v9) - v0;
             // RUNG 114: the bypass stream's work and its jet. None of the cooling air passes through it.
             let (p_l, sp_thrust) = match (&c.fan, &b.fan) {
                 (Some(x), Some(fh)) => (p_l - x.bypass_work(gas), sp_thrust + x.try_thrust(fh, fl.p0, v0, gas)?),
                 _ => (p_l, sp_thrust),
             };
-            return Ok(TwoCooledInstant {
-                nu, tt4, mdot, f: c.f, fuel: far * mdot, tt3: c.tt3,
-                sp_thrust, alpha: c.fan.map_or(0.0, |x| x.alpha),
-                rate: [mdot * p_h / (tr.p_ref_hp * nu[0]), mdot * p_l / (tr.p_ref_lp * nu[1]) / plant.rho()],
-                pi: [c.pi_hpc, c.pi_lpc], n: [c.n_hp, c.n_lp], phi: [c.phi_hp, c.phi_lp], choked: e.p9 > fl.p0 + 1e-6,
-                rows, open, margin, passes,
-            });
+            return Ok((done(p_l, sp_thrust, e.p9 > fl.p0 + 1e-6), None));
         }
         Err(Abort("rung-112: the cooling that holds the turbines' metal at these shaft speeds did not settle.".to_string()))
     }

@@ -1265,6 +1265,8 @@ impl Drop for DeclaredOrder<'_> {
 impl TwoSpoolTransientCore {
     /// Python's `_EQ_TOL` — ABSOLUTE, which is exactly what probe 4's detector turns on.
     pub const EQ_TOL: f64 = 1e-12;
+    /// RUNG 117: the same, for an engine whose exhaust is one more search inside each reading.
+    pub const MIXED_TOL: f64 = 1e-10;
     /// Python's `_EQ_MAX`.
     pub const EQ_MAX: usize = 80;
     /// The noise-floor acceptance bound. Worst accepted residual measured: 6.47e-11, against an
@@ -1477,6 +1479,17 @@ impl TwoSpoolTransientCore {
     pub fn try_instant(
         &self, flight: &FlightCondition, nu_lp: f64, nu_hp: f64, tt4: f64,
     ) -> Result<Instant2, Abort> {
+        // RUNG 117: into a mixer, the instant at which the one nozzle passes both streams.
+        if self.inner.base.exhaust.is_some() {
+            return crate::mixed_slam::try_met(self, flight, |i| i, || self.try_instant_open(flight, nu_lp, nu_hp, tt4));
+        }
+        self.try_instant_open(flight, nu_lp, nu_hp, tt4)
+    }
+
+    /// The instant itself: with a mixer, the engine ahead of it against the pressure held there.
+    pub(crate) fn try_instant_open(
+        &self, flight: &FlightCondition, nu_lp: f64, nu_hp: f64, tt4: f64,
+    ) -> Result<Instant2, Abort> {
         INSTANT_CALLS.with(|x| x.set(x.get() + 1));
         let (tt2, pt2, v0) = self.inlet(flight);
         let c = self.try_close(nu_lp, nu_hp, tt4, tt2, pt2)?;
@@ -1568,7 +1581,14 @@ impl TwoSpoolTransientCore {
         &self, flight: &FlightCondition, tt4: f64, start: (f64, f64),
     ) -> Result<(Instant2, EqExit, usize), Abort> {
         let (tt2, pt2, _) = self.inlet(flight);
+        // RUNG 117: into a mixer the shafts' powers hang on the pipe, so the whole instant is closed; its search leaves
+        // more scatter in them than `EQ_TOL` asks for.
+        let mixed = self.inner.base.exhaust.is_some();
+        let tol = if mixed { Self::MIXED_TOL } else { Self::EQ_TOL };
         let big_f = |a: f64, b: f64| -> Result<(f64, f64), Abort> {
+            if mixed {
+                return self.try_instant(flight, a, b, tt4).map(|i| (i.phi_lp_dot, i.phi_hp_dot));
+            }
             let c = self.try_close(a, b, tt4, tt2, pt2)?;
             self.powers(&c, flight, a, b, tt4)
         };
@@ -1578,7 +1598,7 @@ impl TwoSpoolTransientCore {
         for it in 0..Self::EQ_MAX {
             let (fl, fh) = big_f(nl, nh)?;
             let res = fl.abs().max(fh.abs());
-            if res < Self::EQ_TOL {
+            if res < tol {
                 EQ_PRIMARY.with(|x| x.set(x.get() + 1));
                 return Ok((self.try_instant(flight, nl, nh, tt4)?, EqExit::Primary, it));
             }
@@ -2353,6 +2373,15 @@ fn r40_try_instant_tail(
     let phi_lp_dot = (c.mdot_air * (pt_lp - pc_lp)) / (t.p_ref_lp * nu_lp);
 
     let s5 = FlowState { tt: tt5, pt: pi_lpt * pi_hpt * c.pt4, mdot: c.mdot_air, far: f };
+    // RUNG 117: into a mixer there is no jet here; the pipe's search reads station 5 and writes the thrust.
+    if matches!(core.base.steady_lp.get(), crate::steady_unchoked::SteadyLp::Room { .. }) {
+        return Ok(Instant2 {
+            close: c.clone(),
+            nu_lp, nu_hp, tt4, slip: nu_lp / nu_hp, phi_lp_dot, phi_hp_dot, pt_lp, pt_hp, pc_lp, pc_hp,
+            tt45, tt5, tau_hpt, tau_lpt, pi_hpt, pi_lpt, eta_hpt, eta_lpt, nu_hpt, nu_lpt, sp_thrust: f64::NAN,
+            sp_thrust_inlet: None, m9: f64::NAN, branch: Branch::Subsonic,
+        });
+    }
     // RUNG 102: behind a lit afterburner the exit is station 7's, on the total fuel (the shipped nozzle otherwise).
     let (exit, f9) = crate::afterburner::lp_exit(&core.base, wgas, &s5, flight.p0)?;
     let press = (1.0 + f9) * wgas.r_t_at(f9) * exit.t9 * (1.0 - flight.p0 / exit.p9) / exit.v9;
