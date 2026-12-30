@@ -206,7 +206,7 @@ and the browser check (`rust/sandbox-wasm/browser.mjs`).
 * **A margin's trend with the throttle is mostly the chart family's `n²`** (§ 3, P3): rung 32's speed line makes the
   pressure headroom scale with the speed squared, so on these charts every margin falls as the throttle comes back,
   whatever the flow does. The "which way it moves" readings are representative, not the engine's.
-* **No turbofan slam** (BUILT BY RUNG 114, 2026-12-29); no afterburner with a fan; separate exhausts only (rung 115 mixes them at the design point, not flown).
+* **No turbofan slam** (BUILT BY RUNG 114, 2026-12-29); no afterburner with a fan; separate exhausts only (mixed and flown, with an afterburner: BUILT BY RUNG 116, 2026-12-30).
 * **The two shafts share one response time** in the slam (`ρ = 1`): the model has no rotor inertias, so which shaft
   lags more is not something it can say.
 * **No afterburner on two shafts on the equilibrium gas** (refused, see above).

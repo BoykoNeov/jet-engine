@@ -116,4 +116,11 @@ Steady points only. Complete mixing at every throttle (a real mixer's share chan
 
 ## 5. Build record
 
-(none yet)
+1. **Uncooled** (`flown_mixed.rs`), then **cooled, lit, refusals and the scores**, then **the page**: three commits, 2026-12-30.
+2. **D1's "one root" was wrong.** Near idle a second, slow balance exists and the two merge at the edge of running. The search now takes the fast one and finds the top between them; gate 5 looks for both.
+3. **D2's sides needed care.** A core pressure met on the way to an answer can have no fan solution where the answer has one; the inner loops now back away from it and do not name it as the reason.
+4. **One opening, one law.** The fan's split used the nozzle's sonic law while the mixer used its own, so cooled and perfect-gas engines "did not settle" where their twins ran. Both now use `mixer::bypass_flux`.
+   On a scan of 720 points the runs went from 381 to 568, no earlier answer lost or changed.
+5. **The equilibrium gas forgets a frozen mixture when it is cloned** (roadmap A11's trap): the cooled turbine's gas is moved and the jet's is shared.
+6. **Scores:** `docs/rung116-spec.md`. P2, P5 and P8 missed; none re-read. P1, P3, P4, P6, P7, P9, P10 held on every cell that ran.
+7. **Not as planned:** rung 111's refusal of the afterburner on the equilibrium gas does not apply here; it runs.

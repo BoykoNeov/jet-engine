@@ -17,7 +17,7 @@ mass, the push and the energy going in must all come out.
 - **It opens the way to an afterburner.** The bypass air still has all its oxygen. Lighting a second burner behind the mixer multiplies the thrust by 2.45 at bypass ratio 2.
 
 **What is left out.** The model mixes the two streams completely; real mixers get 60 to 85 % of that gain. A mixer also needs a longer, heavier casing, which is not
-counted. And the engine cannot be flown yet away from its design point.
+counted. Rung 116 flies this engine away from its design point.
 
 **On the page.** Give the design some bypass air on *Design*, then tick *Mix the bypass air into the core's jet*. The button below it finds the fan at which the two
 streams match. *Engine* shows the two streams joining.

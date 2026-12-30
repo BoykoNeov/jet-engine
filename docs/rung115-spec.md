@@ -77,7 +77,7 @@ Standing, 3 km at Mach 0.5, 11 km at Mach 0.8; `π_c` 15 and 40; 1400 and 1700 K
   where this gives about 2.4 and the test 2.5.
 * **The mixer's length, weight and drag are free.** They are why many engines keep two nozzles.
 * **A fixed-property gas keeps the mixed stream's heat capacity** after an afterburner has heated it.
-* **The design point only.** Flown, the pipe's two areas are fixed and the bypass ratio must settle on them: a rung of its own, and the slam another.
+* **The design point only.** Flown, the pipe's two areas are fixed and the bypass ratio settles on them: BUILT BY RUNG 116, 2026-12-30. The slam is still open.
 
 ## The page
 
