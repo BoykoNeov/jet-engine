@@ -8,9 +8,9 @@
 Rung 116 flies the mixed engine at steady throttles; rung 114 slams a turbofan with two nozzles. This rung puts the shared pipe inside the march.
 
 > **THE HEADLINE — slammed, the bypass air takes the room the lagging core has not filled, so the fan is spared and the core's compressor pays.** Opening the throttle in cruise at bypass 2, the bypass ratio runs 0.75 above its
-> steady value, against 0.39 with two nozzles. The fan strays half as far toward stall (flow coefficient −0.028 against −0.057), and the HP compressor a third to a half further (−0.120 against −0.087).
+> steady value, against 0.39 with two nozzles. The fan strays half as far toward stall (flow coefficient −0.028 against −0.057), and the HP compressor 27 to 39 % further (−0.120 against −0.087).
 > The HP half held in all 12 cruise cells; the fan's relief is a cruise result, from bypass 2 up.
-> **DISCHARGES 116's "steady throttles only". EXTENDS 116's headline to the slam; CONFIRMS 104 (its flow law is what charges the HP compressor), 45, and 114's turned direction.**
+> **DISCHARGES 116's "steady throttles only". EXTENDS 116's headline to the slam; CONFIRMS 104 (its flow law is what charges the HP compressor) and 114's turned direction. BOUNDS 45: the lowest fan flow coefficient does feel the shafts' weights at bypass 1 and 2.**
 
 **The surprise.** *The mixed engine overshoots hotter, by 12 to 154 K.* I had predicted the same peak within 30 K. As in rung 114, the same two temperatures are a bigger move on it.
 
@@ -27,7 +27,7 @@ Rung 116 flies the mixed engine at steady throttles; rung 114 slams a turbofan w
 
 | | gate | measured |
 |---|---|---|
-| 1 | at a steady point's speeds the instant is rung 116's point, five gases and bypass 1 to 8, temperature given or fuel metered, to 1e−8 | 144 points, 1.5e−9; metered 1.5e−10 |
+| 1 | at a steady point's speeds the instant is rung 116's point, four gases and bypass 1 to 8, temperature given or fuel metered, to 1e−8 | 144 points, 1.5e−9; metered 1.5e−10 |
 | 2 | no mixer: rungs 40 to 116 unchanged | their suites pass |
 | 3 | **the equations written out again by hand**, perfect gas, shafts out of balance | 63 instants, 1.1e−10; the nozzle unchoked in 27 |
 | 4 | one root, by a scan of the pressure | 216 scans, one crossing each |
@@ -52,7 +52,7 @@ Rung 116 flies the mixed engine at steady throttles; rung 114 slams a turbofan w
 | Q8 | and the time to 90 % of the thrust change within 15 % | 24 / 0 (from 0.9 % sooner to 7.2 % later) |
 | Q9 | fuel metered, cruise: `ρ` from 0.5 to 2 moves the lowest fan flow coefficient by under 2 % | 6 / **6** |
 | Q10 | no run is stopped by the mixer | 72 / 0 |
-| Q11 | the second, slow balance near idle is one the shafts run away from | @Q11 found, all so |
+| Q11 | the second, slow balance near idle is one the shafts run away from | 24 found, all so |
 
 * **Q1, Q2 had the wrong term winning.** The derivation let the hot gas crowd the fan's air out of the shared nozzle. It does; the room the lagging core leaves in the pipe is worth more. At bypass 1 the two about cancel (−0.0941 against −0.0969).
 * **Q7:** matched on how far the *fuel* has to rise, 62 to 64 % of the extra heat is still there; matched on how far the *core air* has to rise, the two-nozzle engine is the hotter one. The bigger move
