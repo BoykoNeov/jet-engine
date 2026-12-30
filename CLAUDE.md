@@ -251,7 +251,7 @@ From the repo root; every `cargo` command takes `--manifest-path rust/Cargo.toml
 - Run the model: `cargo run --release` (writes `ts_diagram.json` HERE) · chart: `python plot_ts_diagram.py`.
   Chart data alone: `-- ts-diagram`; the pages: `-- visuals` / `-- splice`; one panel:
   `-- panel NAME` (`--write` captures a Rust-owned panel's golden, `rust/oracle/rust_owned/`).
-- **The gate: `powershell -File rust\test-all.ps1`** — **EVERYTHING** (~3 870 tests, 281 programs incl. the sandbox
+- **The gate: `powershell -File rust\test-all.ps1`** — **EVERYTHING** (~3 870 tests, 284 programs incl. the sandbox
   browser check), 8 at a time, below-normal; `-Only 'rung8* lib'` builds and runs only those. GitHub runs it on every push
   (10 Windows shards, ~11 min). Built with `--profile gate` (`docs/plans/todo-test-runtime.md` § 8).
 - **Iterate: `cargo test --profile gate --test rungN`** — one binary. Run what a change can reach.

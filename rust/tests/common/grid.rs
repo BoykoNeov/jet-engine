@@ -1,9 +1,8 @@
 //! RUNG 117 — the anchor's frozen predictions (§ 3), scored: one test per bypass ratio and flight, so they run side by side.
+//! One test program per bypass ratio (`rung117_grid_{1,2,4,8}.rs`), so that the gate can deal them to different machines.
+#![allow(dead_code)]
 
-#[path = "common/mixed_slam.rs"]
-mod common;
-
-use common::*;
+use crate::common::*;
 use turbojet::engine::FlightCondition;
 use turbojet::fan_transient::plant;
 use turbojet::flown_turbofan::split_rung109;
@@ -53,8 +52,9 @@ fn metered(run: &[At]) -> [f64; 3] {
      run.iter().map(|q| q.phi[0]).fold(f64::INFINITY, f64::min)]
 }
 
-/// Hits and cells of Q1 to Q10 at one bypass ratio and flight, held at what was measured.
-fn score(alpha: f64, fl: FlightCondition, held: [[usize; 2]; 11]) {
+/// Hits and cells of Q1 to Q10 at one bypass ratio and flight, held at what was measured
+/// (in the order Q9, Q1 to Q5, Q6, Q6's second half, Q7, Q8, Q10).
+pub fn score(alpha: f64, fl: FlightCondition, held: [[usize; 2]; 11]) {
     let mut hit = [[0usize; 2]; 11];
     let fan = best_fan(alpha);
     let still = fl.m0 == 0.0;
@@ -110,19 +110,10 @@ fn score(alpha: f64, fl: FlightCondition, held: [[usize; 2]; 11]) {
     println!("held: {hit:?}");
     assert_eq!(hit, held);
 }
-// Hits and cells, in the order Q9, Q1 to Q5, Q6, Q6's second half, Q7, Q8, Q10.
-#[test] fn grid_1_cruise() { score(1.0, cruise(), [[0, 3], [1, 3], [0, 3], [3, 3], [6, 6], [3, 3], [6, 6], [6, 6], [0, 3], [3, 3], [9, 9]]) }
-#[test] fn grid_1_standing() { score(1.0, sls(), [[0, 0], [0, 0], [0, 0], [0, 0], [6, 6], [0, 0], [6, 6], [0, 0], [0, 3], [3, 3], [9, 9]]) }
-#[test] fn grid_2_cruise() { score(2.0, cruise(), [[0, 3], [0, 3], [0, 3], [3, 3], [6, 6], [3, 3], [6, 6], [6, 6], [0, 3], [3, 3], [9, 9]]) }
-#[test] fn grid_2_standing() { score(2.0, sls(), [[0, 0], [0, 0], [0, 0], [0, 0], [6, 6], [0, 0], [6, 6], [0, 0], [0, 3], [3, 3], [9, 9]]) }
-#[test] fn grid_4_cruise() { score(4.0, cruise(), [[3, 3], [0, 3], [0, 3], [0, 0], [6, 6], [3, 3], [6, 6], [6, 6], [0, 3], [3, 3], [9, 9]]) }
-#[test] fn grid_4_standing() { score(4.0, sls(), [[0, 0], [0, 0], [0, 0], [0, 0], [6, 6], [0, 0], [6, 6], [0, 0], [0, 3], [3, 3], [9, 9]]) }
-#[test] fn grid_8_cruise() { score(8.0, cruise(), [[3, 3], [0, 3], [0, 3], [3, 3], [6, 6], [3, 3], [6, 6], [6, 6], [0, 3], [3, 3], [9, 9]]) }
-#[test] fn grid_8_standing() { score(8.0, sls(), [[0, 0], [0, 0], [0, 0], [0, 0], [6, 6], [0, 0], [6, 6], [0, 0], [3, 3], [3, 3], [9, 9]]) }
 
 /// Q7's miss, explained: the overshoot is fuel burnt in core air that has not arrived yet, and between the same two temperatures the mixed
 /// engine's core air has further to go. Start the two-nozzle engine lower, where its core air must rise by the same factor: what is left?
-fn hotter(alpha: f64) {
+pub fn hotter(alpha: f64) {
     let (fan, m, fl) = (best_fan(alpha), shapes()[0].1, cruise());
     let (mix, sep) = (mixed(&Gas::thermally_perfect(), alpha, fan, m).plant(1.0), separate(alpha, fan, m));
     let at = |p: &FuelTransientCore, t: f64| { let c = p.inner.try_equilibrium(&fl, t, None).unwrap().0.close; [c.mdot_air, c.f * c.mdot_air] };
@@ -142,24 +133,20 @@ fn hotter(alpha: f64) {
     // The two measures of "the same move" stand on either side of the mixed engine: by core air it is all explained and more, by fuel a third.
     assert!(left[0] < 0.0 && left[0] > -0.5 && left[1] > 0.5 && left[1] < 0.75, "{left:?}");
 }
-#[test] fn the_bigger_move_explains_the_hotter_run() { for a in [1.0, 2.0, 8.0] { hotter(a) } }
 
 /// Why the HP compressor pays: with rung 104's flow law swapped for the old pin (the LP turbine's throat always choked), does its excess go?
-#[test]
-fn the_flow_law_charges_the_hp_compressor() {
+pub fn flow_law(alpha: f64) {
     use turbojet::turbine_law::TurbineLaw;
-    for alpha in [1.0, 2.0] {
-        let (fan, m, fl) = (best_fan(alpha), shapes()[0].1, cruise());
-        let (mix, sep) = (mixed(&Gas::thermally_perfect(), alpha, fan, m).plant(1.0), separate(alpha, fan, m));
-        let excess = [None, Some(TurbineLaw::Pin)].map(|law| {
-            let e = [&mix, &sep].map(|p| {
-                if let Some(l) = law { p.inner.inner.base.turbine_law.set(l) }
-                excursions(&march(p, &fl, (1100.0, 1500.0), false, DS).unwrap(), &line(p, &fl).unwrap())
-            });
-            println!("bypass {alpha} {law:?}: fan, HP, bypass  M {:+.4?}  S {:+.4?}", e[0], e[1]);
-            assert!(e[0][0] > e[1][0], "the fan's relief is not the flow law's");
-            e[1][1] - e[0][1]
+    let (fan, m, fl) = (best_fan(alpha), shapes()[0].1, cruise());
+    let (mix, sep) = (mixed(&Gas::thermally_perfect(), alpha, fan, m).plant(1.0), separate(alpha, fan, m));
+    let excess = [None, Some(TurbineLaw::Pin)].map(|law| {
+        let e = [&mix, &sep].map(|p| {
+            if let Some(l) = law { p.inner.inner.base.turbine_law.set(l) }
+            excursions(&march(p, &fl, (1100.0, 1500.0), false, DS).unwrap(), &line(p, &fl).unwrap())
         });
-        assert!(excess[0] > 0.02 && excess[1] < 0.2 * excess[0], "{excess:?}");
-    }
+        println!("bypass {alpha} {law:?}: fan, HP, bypass  M {:+.4?}  S {:+.4?}", e[0], e[1]);
+        assert!(e[0][0] > e[1][0], "the fan's relief is not the flow law's");
+        e[1][1] - e[0][1]
+    });
+    assert!(excess[0] > 0.02 && excess[1] < 0.2 * excess[0], "{excess:?}");
 }
