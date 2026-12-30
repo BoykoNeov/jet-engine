@@ -610,7 +610,7 @@ pub fn fly_ab_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
     let mut j = crate::sandbox_two_shaft::point_json(s, &t, &st)?;
     let gas = ts_gas(s, &st.point)?;
     let di = &dry.inst;
-    push_ab(s, &mut j, &gas, &AbReply {
+    push_ab(s, &mut j, &gas, &gas, &AbReply {
         st: &st, dry: &dst, f_main: p.inst.close.f, detail: p.at.map(|a| a.detail), a8_ratio: p.a8_ratio,
         dry_tsfc: di.close.f / di.sp_thrust, dry_fuel: di.close.f * di.close.mdot_air,
     })?;
@@ -629,14 +629,15 @@ pub(crate) struct AbReply<'a> {
     pub dry_fuel: f64,
 }
 
-/// The afterburner's T–s leg and its block, on a two-shaft reply (rung 112's cooled engine writes them too).
-pub(crate) fn push_ab(s: &FlySettings, j: &mut Json, gas: &Gas, p: &AbReply) -> Result<(), DoesNotRun> {
+/// The afterburner's T–s leg and its block, on a two-shaft reply (rung 112's cooled engine writes them too, and rung 116's mixed
+/// one, whose `jet` is the mixed gas; elsewhere it is `gas`).
+pub(crate) fn push_ab(s: &FlySettings, j: &mut Json, gas: &Gas, jet: &Gas, p: &AbReply) -> Result<(), DoesNotRun> {
     let (st, dst, lit, fl) = (p.st, p.dry, s.ab == Some(AbMode::Lit), s.flight());
     let e = &st.point.core_exit;
     let result = crate::engine::EngineResult { stations: st.point.stations.clone(), performance: st.point.performance,
                                                v0: st.point.v0, v9: e.v9, m9: e.m9, t9: e.t9, p9: e.p9 };
-    let ts = crate::sandbox::ts_points(gas, &result, &fl);
-    let curve = if lit { crate::sandbox::ts_afterburner_leg(gas, &result, &ts) } else { Vec::new() };
+    let ts = crate::sandbox::ts_points_on(gas, jet, &result, &fl);
+    let curve = if lit { crate::sandbox::ts_afterburner_leg(jet, &result, &ts) } else { Vec::new() };
     let fin = |x: f64, what: &str| crate::sandbox::finite(x, what);
     let mut leg = Vec::new();
     for &(sv, tt) in &curve {

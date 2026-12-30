@@ -93,6 +93,11 @@ const GAIN = /\.dv9(_frac)?$/;
 // and two trials almost level about a flat minimum are told apart by their last digits, so the builds may keep different
 // halves (seen 2026-12-29: up to 2.6e-5 apart, on 6 requests). The place is held to that width; the fuel and the thrust AT it keep 1e-9.
 const BEST_MIXED = /(\.mixed\.pi_f|\.mixer\.best\.pi_f|^#\d+\.best)$/, BEST_MIXED_ABS = 1e-4;
+// RUNG 116: how the two streams share the pipe is the flown mixed engine's worst-conditioned reading. A slow stream's Mach number
+// comes from a pressure ratio near 1, dM/M = (dp/p)/(γM²): at Mach 0.1 the solves' 1e-10 becomes 7e-9 (seen 2026-12-30: 7.4e-9, lit
+// behind the dry throat; the bypass ratio 1.05e-9 on the equilibrium gas). These readings alone take 1e-7; thrust and fuel keep 1e-9.
+const SHARED_PIPE = /\.(settings\.alpha|two\.alpha|alpha|mixer\.(alpha|M6|M16|M6A|area_ratio))$/, SHARED_PIPE_REL = 1e-7;
+let mixedFlown = false;
 const gainBar = path => (path.endsWith('_frac') ? 1e-12 : 1e-9);
 // RUNG 112's slam: `cooling.over` is the hottest row's metal MINUS its limit, two temperatures of ~1000 K, and re-set air
 // holds it at 0 to a few mK, so its relative gap is meaningless. It takes its kind's relative bar at the metal's own scale:
@@ -137,10 +142,11 @@ function compare(a, b, path, fails, kind) {
     const isS = isGap || ENTROPY.test(path);
     const d = isS ? Math.abs(a - b) : Math.abs(a - b) / Math.max(Math.abs(a), Math.abs(b));
     const bar = isGap ? GAP_ABS : isS ? BARS[kind].s_abs : BARS[kind].rel;
-    const key = BEST_MIXED.test(path) ? kind + ' best mixed fan (rel)' : kind + (isGap ? ' thrust-gap parts (abs)' : isS ? (kind === 'march' ? ' settled gap (abs)' : ' entropy (abs)') : ' relative');
+    const key = mixedFlown && SHARED_PIPE.test(path) ? kind + ' shared pipe (rel)' : BEST_MIXED.test(path) ? kind + ' best mixed fan (rel)' : kind + (isGap ? ' thrust-gap parts (abs)' : isS ? (kind === 'march' ? ' settled gap (abs)' : ' entropy (abs)') : ' relative');
     if (!worst[key] || d > worst[key].d) worst[key] = { d, where: path };
     const gapRel = isGap && d <= GAP_REL * Math.max(Math.abs(a), Math.abs(b));
     const shareAbs = (BEST_MIXED.test(path) && Math.abs(a - b) <= BEST_MIXED_ABS) || (SHARE.test(path) && Math.abs(a - b) <= SHARE_ABS) || (MARGIN.test(path) && Math.abs(a - b) <= bar)
+      || (mixedFlown && SHARED_PIPE.test(path) && d <= SHARED_PIPE_REL)
       || (GAIN.test(path) && Math.abs(a - b) <= gainBar(path));
     if (!(d <= bar) && !gapRel && !shareAbs) fails.push(`${path}: browser ${a} vs native ${b} (${isS ? 'abs' : 'rel'} ${d.toExponential(2)} > ${bar})`);
     return;
@@ -173,6 +179,7 @@ for (const [i, line] of lines.entries()) {
   // matcher to 1e-12 a share, a bisection to 1e-9 K), so they take the Controls bar.
   const kind = r.op && (r.op.startsWith('controls') || r.op.startsWith('cooling')) ? 'march'
     : gas === 'perfect' ? 'perfect' : 'table';
+  mixedFlown = !!(r.fly && r.fly.design && r.fly.design.mixed === 1) && kind !== 'perfect';
   if (browser !== undefined) compare(browser, JSON.parse(native), `#${i}`, fails, kind);
   if (fails.length) { failed++; console.log(`test grid #${i} ... FAILED\n  ${fails.slice(0, 5).join('\n  ')}`); }
   else passed++;

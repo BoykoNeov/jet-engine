@@ -84,6 +84,7 @@ pub fn design_rotors(s: &Settings) -> Result<Weighed, DoesNotRun> {
 /// The engine *Fly it* marches.
 pub fn fly_rotors(s: &FlySettings) -> Result<Weighed, DoesNotRun> {
     fly_precheck(s)?;
+    if crate::sandbox_mixed_fly::mixed(s) { return Err(DoesNotRun(crate::sandbox_mixed_fly::NO_SLAM.into())) }     // rung 116
     let kn = knobs(&s.design);
     if s.cooling.is_none() {
         let ch = s.design.charge()?;

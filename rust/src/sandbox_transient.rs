@@ -143,6 +143,7 @@ pub const MAX_RUN: f64 = 20.0;
 /// The checks made before the slam: slice 3's fly pre-checks at BOTH throttles, then the slam's own.
 pub fn slam_precheck(s: &SlamSettings) -> Result<(), DoesNotRun> {
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
+    if crate::sandbox_mixed_fly::mixed(&s.fly) { return no(crate::sandbox_mixed_fly::NO_SLAM) }                  // rung 116
     if s.fly.gas == GasModel::Equilibrium {
         return no("The throttle slam does not run on the equilibrium gas. Metering fuel needs the burner \
                    worked forwards (fuel in, temperature out), which the model does not have for that gas, so \

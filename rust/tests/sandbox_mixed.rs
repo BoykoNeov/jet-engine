@@ -1,9 +1,9 @@
 //! RUNG 115 on the page (`sandbox_mixed`): the Design and Engine views with one exhaust.
 
 use turbojet::mixer::{try_mixed, Mixer};
-use turbojet::sandbox::{call, fly_precheck, run, DoesNotRun, FlySettings, GasModel, Settings};
+use turbojet::sandbox::{call, run, DoesNotRun, GasModel, Settings};
 use turbojet::sandbox_cutaway::cutaway;
-use turbojet::sandbox_mixed::{check_requests, DESIGN_ONLY};
+use turbojet::sandbox_mixed::check_requests;
 use turbojet::turbofan::build_turbofan;
 use turbojet::visuals::Json;
 
@@ -98,15 +98,6 @@ fn a_fan_outside_the_window_is_told_the_window() {
 }
 
 #[test]
-fn the_off_design_views_say_it_is_not_built() {
-    for ab in [false, true] {
-        let e = fly_precheck(&FlySettings { design: Settings { afterburner: ab, ..mixed() }, ..FlySettings::defaults() });
-        assert_eq!(e.unwrap_err().0, DESIGN_ONLY);
-    }
-    fly_precheck(&FlySettings { design: Settings { mixed: true, ..Settings::defaults() }, ..FlySettings::defaults() }).unwrap();
-}
-
-#[test]
 fn the_engine_view_draws_no_fan_nozzle() {
     let c = cutaway(&mixed()).unwrap_or_else(|DoesNotRun(m)| panic!("{m}"));
     let f = c.fan.unwrap();
@@ -126,5 +117,5 @@ fn every_check_request_answers() {
         println!("{:6.0} ms {ok} {} -> {}", t.elapsed().as_secs_f64() * 1e3, &q[..q.len().min(150)], if ok { "" } else { &a });
         refused += !ok as usize;
     }
-    assert_eq!(refused, 7);          // two fans outside the window, two knobs, no fan at all, the ideal twin's window, Fly it
+    assert_eq!(refused, 6);          // two fans outside the window, two knobs, no fan at all, the ideal twin's window, Fly it
 }

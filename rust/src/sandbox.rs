@@ -516,7 +516,7 @@ pub struct Outcome {
 
 impl Outcome {
     /// The air `result` is per kilogram of, kg/s: the core's, or with one exhaust all of it.
-    pub fn air(&self) -> f64 { self.settings.mdot * if self.mixed.is_some() { 1.0 + self.settings.alpha } else { 1.0 } }
+    pub fn air(&self) -> f64 { self.settings.mdot * if self.settings.mixer().is_some() { 1.0 + self.settings.alpha } else { 1.0 } }
 }
 
 /// What the Design view shows beside a turbofan (rung 109).
@@ -1180,6 +1180,11 @@ pub fn call(request: &str) -> String {
                 Ok(s) => match fly_precheck(&s) {
                     Err(DoesNotRun(m)) => refusal(&m),
                     Ok(()) => match op {
+                        // RUNG 116: a mixed exhaust.
+                        "fly" if crate::sandbox_mixed_fly::mixed(&s) => crate::sandbox_mixed_fly::fly_json(&s).unwrap_or_else(|DoesNotRun(m)| refusal(&m)),
+                        "running_point" if crate::sandbox_mixed_fly::mixed(&s) => crate::sandbox_mixed_fly::running_point_json(&s),
+                        "map_lines" if crate::sandbox_mixed_fly::mixed(&s) => crate::sandbox_mixed_fly::engine(&s)
+                            .map_or_else(|DoesNotRun(m)| refusal(&m), |e| crate::sandbox_two_shaft::map_lines_of(e.ft())),
                         // RUNG 111: a fan ratio above 1 or a bypass stream flies two shafts on two charts.
                         "fly" if crate::sandbox_two_shaft::two_shafts(&s) => match if s.cooling.is_some() {
                             sandbox_cooled_fly::fly_two_json(&s)
@@ -1449,9 +1454,6 @@ impl FlySettings {
 /// the captured design), and the off-design solver's own limits are named in plain words.
 pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
-    if s.design.mixer().is_some() {
-        return no(crate::sandbox_mixed::DESIGN_ONLY);
-    }
     // RUNG 111: a turbofan flies (two shafts, `sandbox_two_shaft`); that engine's own refusals are there.
     crate::sandbox_two_shaft::precheck(s)?;
     if s.design.compressor_polytropic || s.design.turbine_polytropic {
@@ -1993,6 +1995,7 @@ pub fn check_requests() -> Vec<String> {
     out.extend(crate::sandbox_seconds::check_controls_requests());
     out.extend(crate::sandbox_two_slam::check_fan_requests());
     out.extend(crate::sandbox_mixed::check_requests());
+    out.extend(crate::sandbox_mixed_fly::check_requests());
     out
 }
 

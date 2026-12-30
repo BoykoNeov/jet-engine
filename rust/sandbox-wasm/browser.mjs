@@ -1230,7 +1230,7 @@ try {
         JSON.stringify([fanAb, fanAbWords]));
   // RUNG 115: the same bypass air mixed into the core's gas. The run is the native one; its own tiles, stations, chart line
   // and T–s path show in place of the two nozzles'; a fan too weak to enter the mixer is refused in words, and the button
-  // finds the fan at which the streams match; the afterburner now runs, behind the mixer; Fly it says it does not fly it.
+  // finds the fan at which the streams match; the afterburner now runs, behind the mixer; Fly it flies it (rung 116), its slam refused in words.
   const mixState = await ev(`window.sandbox.set({afterburner: 0, alpha: 2, pi_f: 2.25, mixed: 1})`, 60000);
   const mixRun = await ev('window.sandbox.last');
   const natMix = ab => JSON.parse(readFileSync(nativeTxt, 'utf8').split(/\r?\n/).filter(l => l.startsWith('{"op":"run"'))
@@ -1261,19 +1261,39 @@ try {
   const noteAt3 = await ev(`document.getElementById('mix-note').textContent`);
   check('the_matching_buttons_words_leave_with_the_design_they_were_about', /^runs from/.test(noteAt2) && noteAt3 === '', JSON.stringify([noteAt2, noteAt3]));
   await ev(`window.sandbox.set({alpha: 2})`, 30000);
-  // Into Fly it from a mixed design, dry and lit: refused in words, no result beside them, and Design comes back.
-  for (const ab of [0, 1]) {
-    await ev(`window.sandbox.set({pi_f: 2.25, afterburner: ${ab}})`, 60000);
-    const before = await ev('JSON.stringify(window.sandbox.last)');
-    await ev(`document.getElementById('mode-fly').click()`);
-    await waitFor(`window.sandbox.view() === 'fly' && window.sandbox.state === 'does-not-run'`, 60000);
-    const flew = await ev(`[window.sandbox.state, document.getElementById('bad').classList.contains('show'), document.getElementById('bad-plain').textContent,
-      document.getElementById('out').classList.contains('stale')]`);
-    await ev(`document.getElementById('mode-design').click()`);
-    const backOn = await waitFor(`window.sandbox.view() === 'design' && window.sandbox.state === 'ran'`, 60000);
-    check(`fly_it_refuses_a_mixed_exhaust_${ab ? 'lit' : 'dry'}_in_words`, flew[0] === 'does-not-run' && flew[1] && /mixed/i.test(flew[2]) && flew[3]
-          && backOn && before === await ev('JSON.stringify(window.sandbox.last)'), JSON.stringify([flew, backOn]));
-  }
+  // RUNG 116: into Fly it from a mixed design: it flies, at its own design point first; throttled back its tiles stand beside the
+  // two-nozzle engine's; lit it runs; the slam says it is not built; and the Design view comes back as it was left.
+  await ev(`window.sandbox.set({pi_f: 2.25})`, 60000);
+  const mixBefore = await ev('JSON.stringify(window.sandbox.last)');
+  await ev(`document.getElementById('mode-fly').click()`);
+  await waitFor(`window.sandbox.view() === 'fly' && (window.sandbox.state === 'ran' || window.sandbox.state === 'does-not-run')`, 60000);
+  const mixFlew = await ev(`[window.sandbox.state, window.sandbox.last]`), atHome = mixFlew[1]?.mixer;
+  check('fly_it_flies_a_mixed_exhaust_at_its_design_point', mixFlew[0] === 'ran' && atHome && Math.abs(atHome.alpha / 2 - 1) < 1e-6
+        && Math.abs(atHome.pressure_ratio / atHome.design.pressure_ratio - 1) < 1e-6, JSON.stringify([mixFlew[0], atHome && [atHome.alpha, atHome.pressure_ratio, atHome.design]]));
+  await ev(`(() => { const n = document.getElementById('fly-Tt4'); n.value = 1250; n.dispatchEvent(new Event('input')); n.dispatchEvent(new Event('change')); })()`);
+  await waitFor(`window.sandbox.state === 'ran' && window.sandbox.last.fly.Tt4 === 1250`, 60000);
+  const mixBack = await ev(`(() => { const r = window.sandbox.last, q = id => document.getElementById(id); return [r.mixer.alpha, r.mixer.two_nozzles.alpha, r.tsfc / r.mixer.two_nozzles.tsfc,
+    q('mixf-tiles').hidden, q('mix-tiles').hidden, q('v-mixf-a').textContent, q('v-mixf-f').textContent, q('d-mixf-sm').textContent,
+    [...q('stations').tBodies[0].rows].map(r => r.cells[0].textContent).join('|'), q('ts-mix-legend').hidden, /NaN|undefined/.test(q('out').textContent + q('perf').textContent)]; })()`);
+  check('a_throttled_mixed_exhaust_stands_beside_two_nozzles', mixBack[0] > mixBack[1] && mixBack[1] > 2 && mixBack[3] === false && mixBack[4] === true
+        && Math.abs(parseFloat(mixBack[5]) - mixBack[0]) < 0.001 && Math.abs(parseFloat(mixBack[6].replace('−', '-')) - (mixBack[2] - 1) * 100) < 0.01
+        && /its fan pressure ratio is/.test(mixBack[7]) && /6A · mixed gas/.test(mixBack[8]) && mixBack[9] === false && mixBack[10] === false, JSON.stringify(mixBack));
+  await waitFor(`window.sandbox.slamState === 'done'`, 60000);
+  const mixSlam = await ev(`[window.sandbox.slamRuns(), document.getElementById('slam-card').textContent]`);
+  check('the_slam_of_a_mixed_exhaust_is_refused_in_words', Object.values(mixSlam[0]).filter(Boolean).every(r => r.ok === 0 && /not built for a mixed exhaust/.test(r.reason))
+        && /not built for a mixed exhaust/.test(mixSlam[1]), JSON.stringify(mixSlam).slice(0, 400));
+  const lineRan = await waitFor(`window.sandbox.line > 10`, 90000);
+  check('the_running_line_of_a_mixed_exhaust_is_drawn', lineRan, String(await ev('window.sandbox.line')));
+  await shot('fly-mixed'); if (process.env.SANDBOX_SHOTS) await shot('fly-mixed-phone', 390);
+  await ev(`(() => { const n = document.getElementById('fly-ab'); n.value = 'lit'; n.dispatchEvent(new Event('change'));
+    const m = document.getElementById('fly-a8-match'); m.checked = true; m.dispatchEvent(new Event('change')); })()`);
+  await waitFor(`window.sandbox.state === 'ran' && window.sandbox.last.afterburner && window.sandbox.last.afterburner.match === 1`, 60000);
+  const mixFlyLit = await ev(`(() => { const r = window.sandbox.last; return [r.thrust / r.afterburner.dry.thrust, r.mixer.alpha, document.getElementById('d-mixf-f').textContent]; })()`);
+  check('a_flown_mixed_exhaust_lights_its_afterburner', mixFlyLit[0] > 1.8 && Math.abs(mixFlyLit[1] / mixBack[0] - 1) < 1e-9 && /both unlit/.test(mixFlyLit[2]),
+        JSON.stringify(mixFlyLit));
+  await ev(`document.getElementById('mode-design').click()`);
+  const mixHome = await waitFor(`window.sandbox.view() === 'design' && window.sandbox.state === 'ran' && window.sandbox.last && !window.sandbox.last.fly`, 60000);
+  check('the_design_view_comes_back_from_a_flown_mixed_exhaust', mixHome && mixBefore === await ev('JSON.stringify(window.sandbox.last)'), 'differs');
   const mixLit = await ev(`window.sandbox.set({pi_f: 2.25, afterburner: 1})`, 60000), litRun = await ev('window.sandbox.last');
   const eMixLit = litRun ? close(litRun, natMix(1)) : 'no result';
   check('an_afterburner_behind_the_mixer_matches_native', mixLit === 'ran' && litRun.afterburner && litRun.mixer && !eMixLit

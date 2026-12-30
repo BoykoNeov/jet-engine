@@ -14,7 +14,7 @@ use crate::flown_turbofan::{split_rung109, FlownStall, FlownTurbofan, StallMargi
 use crate::gas::{Abort, Gas};
 use crate::hp_vane::HpVane;
 use crate::jobj;
-use crate::sandbox::{finite, or_null, outcome_json, ts_curves, ts_fan_points, ts_points, DoesNotRun, FanOutcome,
+use crate::sandbox::{finite, or_null, outcome_json, ts_curves_on, ts_fan_points, ts_points_on, DoesNotRun, FanOutcome,
                      FlySettings, NozzleMode, Outcome, Settings};
 use crate::turbofan::{build_turbofan, FanStream, Turbofan, TurbofanResult};
 use crate::two_spool::TwoSpoolMapCore;
@@ -41,15 +41,16 @@ pub fn precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
              high-pressure compressor behind it does the rest, and here nothing is left for it. Lower the fan pressure \
              ratio or raise the compressor's on the Design view.", s.design.pi_f, s.design.pi_c)));
     }
-    if s.ab.is_some() && s.design.alpha > 0.0 {
-        return no("The afterburner is not modelled on a turbofan (it would need the two streams mixed first). Set the \
-                   bypass ratio to 0, or remove the afterburner.");
+    if s.ab.is_some() && s.design.alpha > 0.0 && s.design.mixer().is_none() {
+        return no("The afterburner is not modelled on a turbofan with two nozzles (it would need the two streams mixed first). \
+                   Mix the exhaust on the Design view, set the bypass ratio to 0, or remove the afterburner.");
     }
     // Rung 111 step 4 (anchor D8): the afterburner on two shafts is rung 102 Part C's, whose nozzle throat opens WITH
     // the light-off; fitted and unlit it keeps its dry size.
     // The two-shaft afterburner (built for the Controls view, which has no gas knob) burns on the gas the core's burner
     // froze; the equilibrium gas holds one burn condition per gas, so its second burn is refused rather than reached.
-    if s.ab.is_some() && s.gas == crate::sandbox::GasModel::Equilibrium {
+    // (Rung 116's mixed engine burns on the mixed gas, a gas of its own, and flies on every model.)
+    if s.ab.is_some() && s.gas == crate::sandbox::GasModel::Equilibrium && s.design.mixer().is_none() {
         return no("The afterburner on two shafts is not modelled on the equilibrium gas (its second burn needs a gas the \
                    model builds only for the one-shaft engine). Pick another gas (the reacting gas is the closest), or \
                    set the fan pressure ratio to 1 on the Design view to fly the one-shaft engine with it.");
@@ -76,6 +77,7 @@ pub struct TwoShaftFly {
 
 /// Capture the design's hardware on two shafts and freeze it on the two charts (each with its stall line).
 pub fn build(s: &FlySettings) -> Result<TwoShaftFly, DoesNotRun> {
+    assert!(s.design.mixer().is_none(), "rung-116: a mixed exhaust is flown by sandbox_mixed_fly");
     let d = s.capture();
     let tf = build_turbofan(d.gas.gas(), d.pi_c, d.tt4, d.p0, d.losses(), d.fan());
     let fl_d = d.flight();
@@ -174,17 +176,18 @@ pub fn point_json(s: &FlySettings, t: &TwoShaftFly, st: &FlownStall) -> Result<J
     // route): a clone of the equilibrium gas is a fresh one with no mixture frozen (roadmap A11's lesson), and the solve's
     // own gas is not reachable from here.
     let gas = crate::sandbox_two_slam::ts_gas(s, &st.point)?;
-    point_json_on(s, &t.ft, &t.design, st, &gas)
+    point_json_on(s, &t.ft, &t.design, st, &gas, &gas)
 }
 
-/// [`point_json`] on any engine frozen as rung 111's, its point's gas already known (rung 112's cooled one).
-pub(crate) fn point_json_on(s: &FlySettings, ft: &FlownTurbofan, d: &TurbofanResult, st: &FlownStall, gas: &Gas)
+/// [`point_json`] on any engine frozen as rung 111's, its point's gas already known (rung 112's cooled one), and the gas behind its
+/// turbine (`jet`: rung 116's mixed stream, else `gas`).
+pub(crate) fn point_json_on(s: &FlySettings, ft: &FlownTurbofan, d: &TurbofanResult, st: &FlownStall, gas: &Gas, jet: &Gas)
     -> Result<Json, DoesNotRun> {
     let p = &st.point;
     let fl = s.flight();
     let tr = as_turbofan(p);
-    let ts = ts_points(gas, &tr.core, &fl);
-    let curves = ts_curves(gas, &tr.core, &ts);
+    let ts = ts_points_on(gas, jet, &tr.core, &fl);
+    let curves = ts_curves_on(gas, jet, &tr.core, &ts);
     let fan = if tr.fan.is_some() {
         let ts_fan = ts_fan_points(gas, &tr, &fl);
         Some(FanOutcome { result: tr.clone(), best: None, chart: Vec::new(), ts_fan })
@@ -278,9 +281,13 @@ fn chart_pi(m: &TwoSpoolMapCore, fan: bool, n: f64, phi: f64, alpha: f64) -> Opt
 /// chart arithmetic the operating point and its margins use, at the design inlet of each compressor (the fan's at the
 /// design bypass ratio).
 pub fn map_lines(s: &FlySettings) -> Json {
-    let t = build(s).unwrap_or_else(|DoesNotRun(m)| panic!("{m}"));
-    let m = t.ft.map_core().expect("two shafts");
-    let alpha_d = t.ft.components.alpha;
+    map_lines_of(&build(s).unwrap_or_else(|DoesNotRun(m)| panic!("{m}")).ft)
+}
+
+/// [`map_lines`] of an engine already frozen.
+pub(crate) fn map_lines_of(ft: &FlownTurbofan) -> Json {
+    let m = ft.map_core().expect("two shafts");
+    let alpha_d = ft.components.alpha;
     let chart = |fan: bool| {
         let phi_s = if fan { m.map_lp().phi_surge } else { m.map_hp().phi_surge };
         let (mut speed, mut stall) = (Vec::new(), Vec::new());

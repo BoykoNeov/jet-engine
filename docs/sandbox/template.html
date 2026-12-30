@@ -1210,8 +1210,8 @@ footer h2.sec { margin: 8px 0 4px; }
           <p class="note">The two streams meet behind the turbine at one static pressure, mix completely and leave through one
             nozzle. Only a narrow range of fan pressure ratios lets them meet: too weak a fan and the core's gas would push the
             bypass air back, too strong and that air arrives faster than sound. An afterburner can burn behind the mixer, on all
-            the air. The comparison's two nozzles keep their own bypass nozzle pressure ratio (set with the mixing off). Design and
-            Engine only: Fly it does not fly a mixed exhaust.</p>
+            the air. The comparison's two nozzles keep their own bypass nozzle pressure ratio (set with the mixing off). Fly it
+            flies this engine too, at steady throttles; only its slam is not built.</p>
         </div>
         <div class="knob" id="pi_fn-row"><label for="pi_fn">Bypass duct and fan nozzle pressure ratio</label><input type="number" id="pi_fn" step="0.005">
           <input type="range" id="pi_fn-r" min="0.85" max="1" step="0.005" aria-label="Bypass duct pressure ratio slider"></div>
@@ -1516,6 +1516,13 @@ footer h2.sec { margin: 8px 0 4px; }
         <div class="tile"><div class="k">Air mass flow</div><div class="v"><span id="v-mdot">–</span> <span class="u">kg/s</span></div><div class="d" id="d-mdot"></div></div>
         <div class="tile"><div class="k">Stall margin <small>(trend only)</small></div><div class="v" id="v-sm-box"><span id="v-sm">–</span> <span class="u" id="u-sm">%</span></div><div class="d" id="d-sm"></div></div>
       </div>
+      <!-- Rung 116: a flown mixed exhaust, beside the same engine with two nozzles. -->
+      <div class="tiles" id="mixf-tiles" hidden style="margin-top:10px">
+        <div class="tile"><div class="k">Bypass ratio</div><div class="v"><span id="v-mixf-a">–</span></div><div class="d" id="d-mixf-a"></div></div>
+        <div class="tile"><div class="k">Bypass over core total pressure</div><div class="v"><span id="v-mixf-pr">–</span></div><div class="d" id="d-mixf-pr"></div></div>
+        <div class="tile"><div class="k">Fuel per thrust against two nozzles</div><div class="v"><span id="v-mixf-f">–</span> <span class="u">%</span></div><div class="d" id="d-mixf-f"></div></div>
+        <div class="tile"><div class="k">Fan stall margin with two nozzles <small>(trend only)</small></div><div class="v"><span id="v-mixf-sm">–</span> <span class="u">%</span></div><div class="d" id="d-mixf-sm"></div></div>
+      </div>
       <!-- Rung 111: the two-shaft engine's tiles (a fan pressure ratio above 1, or a bypass stream). -->
       <div class="tiles" id="fly2-tiles" hidden style="margin-top:10px">
         <div class="tile"><div class="k" id="k-nuf">Low-pressure shaft speed</div><div class="v"><span id="v-nuf">–</span> <span class="u">% of design</span></div><div class="d" id="d-nuf"></div></div>
@@ -1739,8 +1746,18 @@ footer h2.sec { margin: 8px 0 4px; }
   compressor (with bypass air, the fan) on its own turbine and shaft, the high-pressure compressor on the other. Each
   compressor has its own representative map and stall line, and both stall margins are read with the nozzle choked or
   not. With bypass air the fan blows its own stream through its own nozzle, and the bypass ratio becomes an output. With
-  no bypass air the afterburner can be fitted (rung 102's, whose nozzle throat opens together with the light-off). The
-  throttle can be slammed on either (below).</p>
+  no bypass air, or with the exhaust mixed, the afterburner can be fitted (rung 102's, whose nozzle throat opens together with the
+  light-off). The throttle can be slammed (below), except with the exhaust mixed.</p>
+  <p data-views="fly"><b>Flying a mixed exhaust</b> (rung 116). The pipe where the two streams meet keeps the size the design gave each of
+  them. At every throttle both streams must meet at one pressure in those two openings, and the one nozzle behind must pass all of it;
+  that decides how fast the core's gas enters the pipe, and with it the bypass ratio. Throttled back, the core sends less gas and the
+  bypass air takes the room it leaves, which two nozzles cannot do: so the fan passes more air at less pressure and stands further from
+  stall (the high-pressure compressor can stand a little nearer to its own), while the mixer's fuel saving shrinks and can turn into a cost. Lit, the hot gas needs room too: behind a throat that is too
+  small it backs up into the bypass duct and pushes the fan toward stall. The tiles compare it with the same engine and fan with two
+  nozzles at the same throttle, which is not the same thrust. Mixing is complete at every throttle here, and the duct's and mixer's
+  pressure ratios stay at their design values; real ones change with the flow. Checked against NASA's own mixed-turbofan program on its
+  sample engine (TN D-6552). NASA's measured TF30 bypass ratio (TM X-3568) rises with throttling as the model's does, but by about 0.09 less at
+  part speed, and it cannot tell the mixer's part of that rise from a two-nozzle engine's.</p>
   <p data-views="fly"><b>Slam the throttle.</b> The project's rungs 34 and 35: the shaft speed becomes something that changes in time,
   driven by the gap between the turbine's power and the compressor's, and the engine is stepped forward in small
   time steps. Time is counted in the shaft's own response time τ (its rotor inertia times the design speed squared,
@@ -1995,6 +2012,7 @@ function hpWire(p, obj, then) {
 // `sandbox_two_shaft::two_shafts`); the "fan" with no bypass stream is the low-pressure compressor.
 const twoF = () => !!F && ((F.design.alpha ?? 0) > 0 || (F.design.pi_f ?? DEFAULTS.pi_f) > 1);
 const fanF = () => !!F && (F.design.alpha ?? 0) > 0;
+const mixF = () => fanF() && F.design.mixed === 1;                       // rung 116: one exhaust
 const lpWord = () => (fanF() ? "fan" : "low-pressure compressor");
 // A turbofan point takes ~0.1–0.7 s on the table gases (measured 2026-12-03, one thread): run it when a slider is let go.
 // So does a cooled point (rung 112), where only the perfect gas is quick.
@@ -2088,7 +2106,7 @@ const EXPERIMENTS = /* JSON */ [
   {"view": "design", "title": "Add a fan: bypass ratio 6", "patch": {"alpha": 6},
    "text": "A fan on the same turbine now blows six kilograms of air around the core for every kilogram through it. Thrust rises and fuel per thrust falls a lot: more air thrown back more slowly leaves less of the fuel's energy behind in the jet. The fan tiles name the best fan pressure ratio for this bypass ratio. Type it in: the fan jet still leaves slower than the core jet, because work passed from one jet to the other loses a share in the turbine and again in the fan. The chart shows fuel per thrust falling with bypass ratio, then flattening."},
   {"view": "design", "title": "Mix the two jets into one", "patch": {"alpha": 2, "pi_f": 2.3, "mixed": 1},
-   "text": "Two kilograms of air go around the core, and now they are mixed into its hot gas before one shared nozzle. The first mixer tile compares this with two separate nozzles, each at its own best fan: mixing saves a few percent of the fuel. The best fan is also weaker: the mixer wants both streams to arrive at nearly the same pressure, because evening out a pressure difference costs pressure, and that cost grows quickly with the difference. Set the Mach number to 0 with the fan re-matched and raise the bypass ratio to 8: the saving turns into a cost."},
+   "text": "Two kilograms of air go around the core, and now they are mixed into its hot gas before one shared nozzle. The first mixer tile compares this with two separate nozzles, each at its own best fan: mixing saves a few percent of the fuel. The best fan is also weaker: the mixer wants both streams to arrive at nearly the same pressure, because evening out a pressure difference costs pressure, and that cost grows quickly with the difference. Set the Mach number to 0 with the fan re-matched and raise the bypass ratio to 8: the saving turns into a cost. Then open Fly it and throttle back: the bypass air takes the room the core leaves, the fan stands further from stall than with two nozzles, and the saving shrinks."},
   {"view": "design", "title": "An afterburning turbofan", "patch": {"alpha": 1, "pi_f": 2.8, "mixed": 1, "afterburner": 1},
    "text": "Fighter engines are built this way: a little bypass air, mixed in, then a second burner. All that bypass air still carries its oxygen, so there is much more to burn than behind a turbojet, and lighting it multiplies the thrust by more. The price is the usual one: fuel per thrust rises steeply."},
   {"view": "fly", "title": "Throttle back to 900 K", "patch": {"Tt4": 900},
@@ -2199,6 +2217,7 @@ function showSettings() {
     $("fly-two-note").hidden = !two;
     $("fly-two-note").textContent = !two ? "" : fanF()
       ? `A turbofan, flown on two shafts: the fan on the low-pressure turbine, the core compressor on the high-pressure one. ` +
+        (mixF() ? `Its bypass air is mixed into the core's gas before one nozzle, in the pipe the design sized. ` : "") +
         `On every gas but the perfect gas a point takes about 0.1–0.7 s, so it runs when you let go of a slider.`
       : `Two shafts: your fan pressure ratio ${fmt(F.design.pi_f ?? DEFAULTS.pi_f, 4)} splits the compressor, the low-pressure ` +
         `part on its own shaft and turbine. Set the fan pressure ratio to 1 on the Design view to fly one shaft.`;
@@ -2464,7 +2483,7 @@ async function runNow() {
   $("bad").classList.remove("show");
   for (const id of ["out", "ts", "stations", "perf", "map", "fly-cool-card"]) $(id).classList.remove("stale");
   $("status").textContent = fly
-    ? `Flying on the ${GAS_WORDS[F.gas]}; the ${last.two ? "core " : ""}nozzle is ` +
+    ? `Flying on the ${GAS_WORDS[F.gas]}; the ${last.two && !last.mixer ? "core " : ""}nozzle is ` +
       `${(last.two ? last.two.core_choked === 1 : last.choked) ? "choked" : "unchoked"}.`
     : "Running: " + $("gas").selectedOptions[0].textContent + ".";
   showAmbient(last.ambient);
@@ -4317,12 +4336,25 @@ const PERF_MIX = [
   ["Mixed gas Mach number", r => mv(r, "M6A"), ""],
   ["Bypass over core area at the mixer", r => mv(r, "area_ratio"), ""],
   ["Total pressure after mixing over the core's (before friction)", r => mv(r, "pi_mix"), "", true],
+  ["Core Mach number at the mixer", r => mv(r, "M6"), ""],
+];
+// The design's searches; and, flown, the same engine with two nozzles (rung 116).
+const PERF_MIX_DESIGN = [
   ["Fan pressure ratio at which the streams match", r => mv(r, "matched"), ""],
   ["Best fan pressure ratio, mixed", r => (r.mixer && r.mixer.best ? r.mixer.best.pi_f : NaN), ""],
   ["Fuel per thrust at it", r => (r.mixer && r.mixer.best ? r.mixer.best.tsfc * 1e6 : NaN), "g/(kN·s)", false],
   ["Best fan pressure ratio, two nozzles", r => (r.mixer && r.mixer.separate_best ? r.mixer.separate_best.pi_f : NaN), ""],
   ["Fuel per thrust at it, two nozzles", r => (r.mixer && r.mixer.separate_best ? r.mixer.separate_best.tsfc * 1e6 : NaN), "g/(kN·s)", false],
   ["Fuel per thrust with two nozzles at your fan pressure ratio, unlit", r => (r.mixer && r.mixer.separate ? r.mixer.separate.tsfc * 1e6 : NaN), "g/(kN·s)", false],
+];
+const o2 = (r, k) => (r.mixer && r.mixer.two_nozzles && typeof r.mixer.two_nozzles[k] === "number" ? r.mixer.two_nozzles[k] : NaN);
+const PERF_MIX_FLY = [
+  ["With two nozzles at this throttle, unlit: bypass ratio", r => o2(r, "alpha"), ""],
+  ["With two nozzles: fan pressure ratio", r => o2(r, "pi_f"), ""],
+  ["With two nozzles: thrust", r => o2(r, "thrust") / 1e3, "kN"],
+  ["With two nozzles: fuel per thrust", r => o2(r, "tsfc") * 1e6, "g/(kN·s)", false],
+  ["With two nozzles: fan stall margin at constant speed (trend only)", r => o2(r, "sm_fan") * 100, "%"],
+  ["With two nozzles: HP compressor stall margin at constant speed (trend only)", r => o2(r, "sm_hp") * 100, "%"],
 ];
 // Fly it: the operating point's own numbers (a design result lacks them, and shows "–").
 const smv = (r, k) => (r.stall && r.stall.kind === "margin" && typeof r.stall[k] === "number" ? r.stall[k] * 100 : NaN);
@@ -4440,6 +4472,21 @@ function render() {
     $("v-mix-pi").textContent = fmt(a.pi_mix, 4);
     $("d-mix-pi").textContent = `before friction; the mixed gas runs at Mach ${fmt(a.M6A, 3)}`;
   }
+  // Rung 116: the mixed exhaust flown. The two-nozzle engine is unlit, so a fitted afterburner's unlit engine stands beside it.
+  const mf = mode === "fly" && r.mixer;
+  $("mixf-tiles").hidden = !mf; if (mf) $("ts-mix-legend").hidden = false;
+  if (mf) {
+    const a = r.mixer, o = a.two_nozzles, own = r.afterburner ? r.afterburner.dry : r, unlit = r.afterburner ? ", both unlit" : "";
+    const pct = (x, y) => { const v = (x / y - 1) * 100; return (v < 0 ? "−" : "+") + fmt(Math.abs(v), 3); };
+    $("v-mixf-a").textContent = fmt(a.alpha, 4);
+    $("d-mixf-a").textContent = `designed at ${fmt(a.design.alpha, 3)}` + (o ? `; with two nozzles ${fmt(o.alpha, 4)}` : "");
+    $("v-mixf-pr").textContent = fmt(a.pressure_ratio, 4);
+    $("d-mixf-pr").textContent = `${fmt(a.design.pressure_ratio, 4)} at the design; core Mach ${fmt(a.M6, 3)}, bypass air Mach ${fmt(a.M16, 3)}`;
+    $("v-mixf-f").textContent = o ? pct(own.tsfc, o.tsfc) : "–";
+    $("d-mixf-f").textContent = o ? `and ${pct(own.thrust, o.thrust)} % thrust, at the same throttle${unlit}` : "with two nozzles it does not run here";
+    $("v-mixf-sm").textContent = o && o.sm_fan !== null ? fmt(o.sm_fan * 100, 3) : "–";
+    $("d-mixf-sm").textContent = !o ? "with two nozzles it does not run here" : o.sm_fan === null ? "past the stall line" : `its fan pressure ratio is ${fmt(o.pi_f, 4)}, yours ${fmt(r.two.pi_f, 4)}`;
+  }
   if (r.nu !== undefined) {
     tile("nu", x => x.nu * 100, true); tile("pic", x => x.settings.pi_c, true); tile("mdot", x => x.mdot_air, true);
     const sm = r.stall.kind === "margin";
@@ -4496,7 +4543,7 @@ function render() {
   const pb = $("perf").tBodies[0]; pb.innerHTML = "";
   $("perf-pin").textContent = p ? "Pinned" : ""; $("perf-delta").textContent = p ? "Change" : "";
   const rows = (r.nu !== undefined ? PERF_FLY.concat(PERF) : r.two ? PERF_TWO.concat(PERF) : PERF)
-    .concat(r.fan || (p && p.fan) ? PERF_FAN : []).concat(r.mixer || (p && p.mixer) ? PERF_MIX : []);
+    .concat(r.fan || (p && p.fan) ? PERF_FAN : []).concat(r.mixer || (p && p.mixer) ? PERF_MIX.concat(mode === "fly" ? PERF_MIX_FLY : PERF_MIX_DESIGN) : []);
   for (const [name, f, unit, up] of rows) {
     const tr = pb.insertRow();
     tr.insertCell().textContent = name + (unit ? " (" + unit + ")" : "");

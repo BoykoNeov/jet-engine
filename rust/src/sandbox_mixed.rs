@@ -55,11 +55,6 @@ pub fn precheck(s: &Settings) -> Result<(), DoesNotRun> {
     Ok(())
 }
 
-/// What the off-design views say to a mixed exhaust.
-pub const DESIGN_ONLY: &str = "A mixed exhaust is built for the design point only: off design the two streams must still meet at \
-    one pressure, which ties the fan to the turbine in a way the flying engine does not solve yet. Set the exhaust back to two \
-    nozzles on the Design view to fly it.";
-
 /// The matched fan and the best one, on the engine `s` describes (cooled or not) at bypass ratio `alpha`.
 pub fn search(s: &Settings, alpha: f64) -> Result<(Option<f64>, Option<BestMixed>), DoesNotRun> {
     let mx = s.mixer().expect("a mixed exhaust");

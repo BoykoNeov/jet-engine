@@ -62,16 +62,16 @@ pub(crate) fn two_words(e: Abort) -> DoesNotRun {
     if e.0.starts_with("rung-112: ") { words(e) } else { crate::sandbox_two_shaft::words(e, "") }
 }
 
-fn no_design(DoesNotRun(m): DoesNotRun) -> DoesNotRun { DoesNotRun(format!("The cooled design does not run: {m}")) }
+pub(crate) fn no_design(DoesNotRun(m): DoesNotRun) -> DoesNotRun { DoesNotRun(format!("The cooled design does not run: {m}")) }
 
-fn hardware(s: &FlySettings) -> (Settings, Hardware, Shares) {
+pub(crate) fn hardware(s: &FlySettings) -> (Settings, Hardware, Shares) {
     let d = s.capture();
     let hw = Hardware { pi_c: d.pi_c, tt4: d.tt4, losses: d.losses(), flight: d.flight(), mdot: d.mdot };
     (d, hw, s.cooling.expect("the cooled engine is asked for with the cooling air on"))
 }
 
 /// The turbine being cooled: the design's knobs.
-fn charge(s: &FlySettings) -> Result<crate::charged_cooling::Charge, DoesNotRun> { s.design.charge().map_err(no_design) }
+pub(crate) fn charge(s: &FlySettings) -> Result<crate::charged_cooling::Charge, DoesNotRun> { s.design.charge().map_err(no_design) }
 
 /// The cooled design as hardware: the fly gas, the taps placed by the design's own gas (D36).
 pub fn solver(s: &FlySettings) -> Result<FlownCooling, DoesNotRun> {
@@ -82,6 +82,7 @@ pub fn solver(s: &FlySettings) -> Result<FlownCooling, DoesNotRun> {
 
 /// The same on two shafts, each compressor on its chart with its stall line (as `sandbox_two_shaft::build`).
 pub fn two_solver(s: &FlySettings) -> Result<FlownTwoCooling, DoesNotRun> {
+    assert!(s.design.mixer().is_none(), "rung-116: a mixed exhaust is flown by sandbox_mixed_fly");
     let (d, hw, shares) = hardware(s);
     FlownTwoCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, d.fan(), s.fan_map.map().with_phi_surge(s.phi_surge_fan),
                              s.map.map().with_phi_surge(s.phi_surge), s.hp_vane, charge(s)?, shares)
@@ -119,10 +120,10 @@ pub fn fly_two_json(s: &FlySettings) -> Result<Json, DoesNotRun> {
         Some(g) => g.as_ref(),
         None => { own = crate::sandbox_two_slam::ts_gas(s, &p.point)?; &own }
     };
-    let mut j = crate::sandbox_two_shaft::point_json_on(s, &e.ft, &e.design.result, &st, gas)?;
+    let mut j = crate::sandbox_two_shaft::point_json_on(s, &e.ft, &e.design.result, &st, gas, gas)?;
     if let Some(d) = &dry {
         let far = |p: &TwoCooledPoint| p.point.station("5").far;
-        push_ab(s, &mut j, gas, &AbReply {
+        push_ab(s, &mut j, gas, gas, &AbReply {
             st: &st, dry: &e.ft.stall_of(d.point.clone()), f_main: far(&p), detail: p.burnt.filter(|_| s.ab == Some(AbMode::Lit)).map(|b| b.detail),
             a8_ratio: p.throat, dry_tsfc: far(d) / d.point.performance.specific_thrust, dry_fuel: far(d) * d.point.mdot_core,
         })?;
@@ -196,7 +197,7 @@ pub fn json(s: &FlySettings, c: &FlyCooled) -> Result<Json, DoesNotRun> {
     rows_json(s, &c.at.rows, &c.at.open, c.design_share, c.stages)
 }
 
-fn rows_json(s: &FlySettings, read: &[RowReading], open: &[bool], design_share: f64, stages: usize) -> Result<Json, DoesNotRun> {
+pub(crate) fn rows_json(s: &FlySettings, read: &[RowReading], open: &[bool], design_share: f64, stages: usize) -> Result<Json, DoesNotRun> {
     Ok(jobj! {
         "mode" => key(s.cooling), "total" => read.iter().map(|r| r.share).sum::<f64>(), "design_total" => design_share,
         "stages" => Json::Int(stages as i64), "rows" => row_list(read, open)?,

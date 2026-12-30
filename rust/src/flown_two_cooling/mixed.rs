@@ -75,7 +75,7 @@ impl FlownTwoCooling {
         let mut open = vec![false; self.eps_d.len()];
         let mut from = from;
         let mut near: Option<Near> = None;
-        let (at, x) = loop {
+        let (mut at, x) = loop {
             let closed = pipe.close(behind, fl.p0, from, |m6| {
                 let _held = Entering::at(b, m6);
                 let cold = || self.settle(fl.p0, tt4, face, &open, self.design_state(face, tt4), None, None);
@@ -98,7 +98,8 @@ impl FlownTwoCooling {
         let (rows, margin) = self.read(&at, &open);
         let m = try_point(&self.ft, pipe, x, fl, tt4, behind)?;
         let mdot = at.p.t.hp.mdot;
-        let gas = at.p.t.own.clone().unwrap_or_else(|| b.gas().clone());
+        // Moved, not cloned: a clone of the equilibrium gas has forgotten every mixture its turbines froze.
+        let gas = at.p.t.own.take().unwrap_or_else(|| b.gas().clone());
         if gas.is_equilibrium() {
             let s4 = m.point.station("4");
             gas.try_freeze_equilibrium(s4.far, s4.tt, s4.pt)?;                  // for the readers of station 4

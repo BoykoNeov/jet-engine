@@ -199,6 +199,7 @@ pub mod sandbox_cooled_slam;
 pub mod sandbox_cooling;
 pub mod sandbox_cutaway;
 pub mod sandbox_mixed;
+pub mod sandbox_mixed_fly;
 pub mod sandbox_seconds;
 pub mod sandbox_transient;
 pub mod sandbox_two_shaft;
