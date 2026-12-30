@@ -150,6 +150,8 @@ pub(crate) fn passes_nothing(e: &Abort) -> bool {
     e.0.starts_with("rung-97: the nozzle cannot pass") || e.0.contains("the hot gas cannot get out")
 }
 
+pub(crate) const NO_BRACKET: &str = "rung-104: the turbine flow law does not bracket";
+
 /// A bracketed Illinois search with no census counter (the crate's shared one is counted by older gates), started at `x0` (a design value, never a previous call's root, so a point does not depend on what
 /// ran before it). Every residual here is positive at its lower end and falls through its root, so `f(x0)`'s sign says
 /// which way to step; the step doubles until the sign changes or the end `[lo, hi]` is reached.
@@ -168,7 +170,7 @@ pub(crate) fn illinois_from(f: impl Fn(f64) -> Result<f64, Abort>, x0: f64, step
             return illinois_known(f, a, fa, b, fb, tol);
         }
         if b == hi || b == lo {
-            return Err(Abort(format!("rung-104: the turbine flow law does not bracket from {x0} on [{lo}, {hi}]")));
+            return Err(Abort(format!("{NO_BRACKET} from {x0} on [{lo}, {hi}]")));
         }
         a = b;
         fa = fb;
@@ -442,7 +444,12 @@ impl TwoSpoolCore {
         let (x0, step) = match self.hp_warm.get() { w if w.is_nan() => (self.lp_capacity.phd, 0.02), w => (w, 0.002) };
         let ph = match illinois_from(&resid, x0, step, 0.01, 0.99, 0.0) {
             Ok(ph) => ph,
-            Err(e) => return Err(refused.into_inner().unwrap_or(e)),
+            // RUNG 116: into a mixer the LP turbine's exit can ask so little flow that no HP ratio meets it.
+            Err(e) => return Err(refused.take().unwrap_or(match self.steady_lp.get() {
+                crate::steady_unchoked::SteadyLp::Lip { .. } if e.0.contains(NO_BRACKET) && resid(0.99).is_ok_and(|r| r > 0.0) =>
+                    Abort(crate::flown_mixed::TOO_LITTLE_LEFT.into()),
+                _ => e,
+            })),
         };
         let (tt45, lp, f45) = at(ph)?;
         let (x, eta_l) = lp?;

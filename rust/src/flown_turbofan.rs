@@ -286,7 +286,22 @@ impl FlownTurbofan {
     pub fn with_charts(gas: &Gas, c: FanComponents, flight: &FlightCondition, mdot: f64, fan: ComponentMap,
                        hp: ComponentMap) -> Self {
         assert!(c.pi_f > 1.0, "a fan with no pressure rise is the single-shaft engine: build it through fly_rung109");
-        let matcher = TwoSpoolMapMatcher::new(c.engine(gas, flight.p0), *flight, mdot, fan, hp);
+        Self::on_engine(gas, c.engine(gas, flight.p0), c, flight, mdot, fan, hp)
+    }
+
+    /// RUNG 116: [`with_charts`](Self::with_charts) for an engine whose two streams end in a mixer at static pressure `lip`: no
+    /// nozzle of its own, and a bypass duct of ratio `pi_bd`.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn with_lip(gas: &Gas, c: FanComponents, flight: &FlightCondition, mdot: f64, fan: ComponentMap, hp: ComponentMap,
+                           lip: f64, pi_bd: f64) -> Self {
+        let c = FanComponents { pi_n: 1.0, pi_fn: pi_bd, ..c };
+        Self::on_engine(gas, c.engine(gas, lip).with_lip(lip), c, flight, mdot, fan, hp)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn on_engine(gas: &Gas, engine: TwoSpoolEngine, c: FanComponents, flight: &FlightCondition, mdot: f64, fan: ComponentMap,
+                 hp: ComponentMap) -> Self {
+        let matcher = TwoSpoolMapMatcher::new(engine, *flight, mdot, fan, hp);
         let b = &matcher.core().base;
         b.below_choke.set(true);
         b.standing.set(true);

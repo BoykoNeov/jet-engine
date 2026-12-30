@@ -39,6 +39,8 @@ pub enum SteadyLp {
     /// The LP turbine held at this `π_LPT` — the independent-root gate's outer search only (anchor R3). The
     /// unchoked guard passes and nothing is refused; never set on a page or the CLI.
     Held(f64),
+    /// RUNG 116: the gas enters a mixer at Mach `m6` through the opening `A8` holds ([`crate::flown_mixed`]).
+    Lip { m6: f64 },
 }
 
 /// Clears the re-solve state on every exit, panics included (anchor R8).
@@ -62,6 +64,7 @@ pub fn try_lp_steady(
     match core.steady_lp.get() {
         SteadyLp::Pin => core.try_lp_choked(gas, tt45, f45, eta_lpt),
         SteadyLp::Free { pt4, p0 } => crate::unchoked_lp::try_lp_turbine(core, gas, tt45, f45, eta_lpt, pi_hpt * pt4, p0),
+        SteadyLp::Lip { m6 } => crate::flown_mixed::try_lp_into_pipe(core, gas, tt45, f45, eta_lpt, m6),
         SteadyLp::Held(pi) => {
             let (tau, tt5) = core.try_tau_of(gas, tt45, f45, pi, eta_lpt)?;
             Ok((pi, tau, tt5))

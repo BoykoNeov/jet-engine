@@ -164,6 +164,7 @@ pub mod demand_coordinate;
 pub mod customer_bleed;
 pub mod engine;
 pub mod fan_transient;
+pub mod flown_mixed;
 pub mod flown_turbofan;
 pub mod fuel_transient;
 pub mod full_split;

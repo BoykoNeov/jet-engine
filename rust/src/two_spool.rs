@@ -438,6 +438,10 @@ pub struct TwoSpoolEngine {
     /// RUNG 110: the bypass stream ([`Bypass`]). [`run`](Self::run) DOES read it — the turbofan is designed with its fan
     /// — and the core captures the fan nozzle from that run. Every solver but rung 39's map matcher refuses it.
     pub fan: Option<Bypass>,
+    /// RUNG 116: the static pressure, Pa, both streams blow against at the design where that is not the outside air: the
+    /// mixer's, where they meet. The nozzle and the fan nozzle are then the two openings into the pipe
+    /// ([`crate::flown_mixed`]), and the core captures their areas. The run's own score is not an engine's: never read it.
+    pub lip: Option<f64>,
 }
 
 impl TwoSpoolEngine {
@@ -446,7 +450,7 @@ impl TwoSpoolEngine {
         TwoSpoolEngine { gas, components, eta_m, fs_engine, customer: None, cooling: None,
                          offtake: None, charged: None, afterburner: None,
                          turbine_law: crate::turbine_law::TurbineLaw::default(),
-                         hp_vane: crate::hp_vane::HpVane::default(), fan: None }
+                         hp_vane: crate::hp_vane::HpVane::default(), fan: None, lip: None }
     }
 
     /// RUNG 110's refusal at construction, for every two-shaft solver but rung 39's map matcher: a turbofan handed to one
@@ -465,6 +469,13 @@ impl TwoSpoolEngine {
                 "rung-110 fan knobs out of range: {bypass:?}");
         assert!(self.afterburner.is_none(), "rung 110 flies the turbofan dry: no afterburner with a fan");
         self.fan = Some(bypass);
+        self
+    }
+
+    /// RUNG 116: the same engine with its two streams blowing into a mixer at static pressure `p` (its nozzle built against `p`).
+    pub fn with_lip(mut self, p: f64) -> Self {
+        assert!(self.fan.is_some(), "rung-116: two streams meet, so one of them is a fan's");
+        self.lip = Some(p);
         self
     }
 
@@ -576,7 +587,8 @@ impl TwoSpoolEngine {
         let performance = match (self.fan, s13) {
             // RUNG 110: two jets, per TOTAL air (rung 109's scoring).
             (Some(b), Some(s13)) => {
-                let fan_exit = b.try_exit(&s13, flight.p0, gas).unwrap_or_else(|e| panic!("rung-110 fan design: {}", e.0));
+                let fan_exit = b.try_exit(&s13, self.lip.unwrap_or(flight.p0), gas)
+                    .unwrap_or_else(|e| panic!("rung-110 fan design: {}", e.0));
                 crate::turbofan::score_turbofan(gas, &stations, b.alpha, v0, &exit, &fan_exit, flight.p0, gas.hpr())
                     .performance
             }
@@ -1121,6 +1133,11 @@ impl TwoSpoolCore {
                 return Err(Abort("rung-110: no fan pressure ratio absorbs the LP turbine's work".to_string()));
             }
         }
+        // RUNG 116: into a mixer the split is one of three nested searches, so it is found by false position.
+        if matches!(self.steady_lp.get(), crate::steady_unchoked::SteadyLp::Lip { .. }) {
+            let pi_f = crate::turbine_law::illinois_from(|x| Ok(-g(x)), self.pi_lpc_design.clamp(lo0, hi), 0.05 * (hi - lo0), lo0, hi, 0.0)?;
+            return Ok(FanSplit { pi_f, alpha: alpha(pi_f, dhs(pi_f)), mdot_core, eta_root, eta_f, w });
+        }
         let mut lo = lo0;
         for _ in 0..Self::MAX {
             let mid = 0.5 * (lo + hi);
@@ -1194,6 +1211,7 @@ impl TwoSpoolCore {
         let turbine_law = design_engine.turbine_law;
         let hp_vane = design_engine.hp_vane;
         let fan_knobs = design_engine.fan;
+        let outside = design_engine.lip.unwrap_or(flight_design.p0);
 
         let by = |label: &str| -> Component {
             design_engine.components.iter().find(|(l, _)| *l == label)
@@ -1269,12 +1287,12 @@ impl TwoSpoolCore {
         // 2026-11-20: one rule, no step on the bypass knob); a choked design keeps the line above, bit for bit.
         let fan = fan_knobs.map(|b| {
             let s13 = b.s13(reference.station("2"), pi_lpc_design, b.alpha, &gas);
-            let flux = b.flux(&s13, flight_design.p0, &gas);
+            let flux = b.flux(&s13, outside, &gas);
             assert!(flux > 0.0, "rung-110: this fan cannot push its air out at the design point — the fan nozzle's \
                                  pressure does not beat the outside air. Raise the fan pressure ratio.");
             FanHw { bypass: b, a18: b.alpha * mdot_design / flux }
         });
-        let design_choked = !(reference.p9 <= flight_design.p0 + 1e-6);
+        let design_choked = !(reference.p9 <= outside + 1e-6);
         let a8 = if !design_choked {
             m5 / (reference.p9 / (gas.r_t_at(f45) * reference.t9) * reference.v9)
         } else {
@@ -1726,11 +1744,13 @@ impl TwoSpoolCore {
     }
 
     /// RUNG 110: with a fan, `alpha` kilograms of bypass air per kilogram of core air go through the fan tip at `pi_lpc`
-    /// and out of the fan nozzle, and the LP turbine pays for them. Read only with a fan.
-    fn try_rebuild(
+    /// and out of the fan nozzle, and the LP turbine pays for them. Read only with a fan. Stations 0 to 5 and 13: RUNG 116's
+    /// streams go on into a mixer from here.
+    #[allow(clippy::too_many_arguments, clippy::type_complexity)]
+    pub(crate) fn try_rebuild_core(
         &self, flight: &FlightCondition, pi_d: f64, pi_lpc: f64, pi_hpc: f64, tt4: f64,
         mdot_air: f64, eta_lpc: f64, eta_hpc: f64, eta_hpt: f64, eta_lpt: f64, alpha: f64, eta_f: Option<f64>,
-    ) -> Result<TwoSpoolRebuilt, Abort> {
+    ) -> Result<(RebuiltCore, Option<FanHw>), Abort> {
         let rgas = if self.gas().is_equilibrium() {
             Gas::reacting_equilibrium_with(
                 self.hf_fuel_molar.expect("an equilibrium gas carries hf_fuel_molar"), 0.0)
@@ -1755,6 +1775,17 @@ impl TwoSpoolCore {
             _ => (rgas.h_c(s25.tt) - rgas.h_c(s2.tt)) / (self.eta_m * (1.0 + s4.far)),
         };
         let s5 = Turbine::new(eta_lpt, None).apply(&s45, &rgas, dh_lpt_reb);
+        Ok((RebuiltCore { state0, v0, s2, s25, s3, s4, s45, s5, s13, gas: rgas }, fan))
+    }
+
+    /// The rebuilt core and its own exits.
+    #[allow(clippy::too_many_arguments)]
+    fn try_rebuild(
+        &self, flight: &FlightCondition, pi_d: f64, pi_lpc: f64, pi_hpc: f64, tt4: f64,
+        mdot_air: f64, eta_lpc: f64, eta_hpc: f64, eta_hpt: f64, eta_lpt: f64, alpha: f64, eta_f: Option<f64>,
+    ) -> Result<TwoSpoolRebuilt, Abort> {
+        let (RebuiltCore { state0, v0, s2, s25, s3, s4, s45, s5, s13, gas: rgas }, fan) =
+            self.try_rebuild_core(flight, pi_d, pi_lpc, pi_hpc, tt4, mdot_air, eta_lpc, eta_hpc, eta_hpt, eta_lpt, alpha, eta_f)?;
         let exit = Nozzle::convergent(flight.p0, self.pi_n).try_apply(&s5, &rgas)?;
         let fan = match (fan, s13) {
             (Some(fh), Some(s13)) => Some((alpha, s13, fh.bypass.try_exit(&s13, flight.p0, &rgas)?)),
@@ -1766,6 +1797,12 @@ impl TwoSpoolCore {
             exit_p9: exit.p9, gas: rgas, fan,
         })
     }
+}
+
+/// The forward rebuild ahead of its nozzles.
+pub(crate) struct RebuiltCore {
+    pub state0: FlowState, pub v0: f64, pub s2: FlowState, pub s25: FlowState, pub s3: FlowState, pub s4: FlowState,
+    pub s45: FlowState, pub s5: FlowState, pub s13: Option<FlowState>, pub gas: Gas,
 }
 
 /// The forward rebuild's eight stations plus the nozzle exit.
@@ -2269,6 +2306,12 @@ impl TwoSpoolMapCore {
                 (Some(fan), Some(face)) => {
                     // RUNG 111: the fan's efficiency is NOT a terminal leaf (Tt25 reads the root's), so its chart loop
                     // closes here, before Tt25 and the HP loop (anchor § 1 D3). On a flat chart: rung 110's split.
+                    // RUNG 116: into a mixer the fan's air leaves against the pressure where the streams meet.
+                    let face = match self.base.steady_lp.get() {
+                        crate::steady_unchoked::SteadyLp::Lip { m6 } =>
+                            FanFace { p0: crate::flown_mixed::p_meet(wgas, f, tt5, pi_lpt * pi_hpt * face.pt4, m6), ..face },
+                        _ => face,
+                    };
                     let sp = self.try_fan_chart(&fan, wgas, tt2, pt2, tt4, f, tt45, tt5, a4, mfp4_pin, face)?;
                     let tt25 = wgas.t_from_h_c(wgas.h_c(tt2) + (wgas.h_c(wgas.t_from_pr_c(wgas.pr_c(tt2) * sp.pi_f))
                         - wgas.h_c(tt2)) / sp.eta_root);
@@ -2566,17 +2609,18 @@ fn r39_body(
     r39_uncooled(core, flight, tt4)
 }
 
-/// Rung 39's body past its refusals: RUNG 112 comes here at a point whose metal needs no air.
-fn r39_uncooled(
-    core: &TwoSpoolMapCore, flight: &FlightCondition, tt4: f64,
-) -> Result<TwoSpoolMapResult, Abort> {
+/// Rung 39's joint loop settled: the inlet's recovery, the burner's fuel-air ratio and exit pressure, the cascade and the fan.
+pub(crate) struct Joint { pub pi_d: f64, pub f: f64, pub pt4: f64, pub c: CascadeMap, pub split: Option<FanChart> }
+
+/// Rung 39's joint `(f, pt4)` loop, from the design's own values or (RUNG 116's outer search) a neighbour's.
+pub(crate) fn try_joint(core: &TwoSpoolMapCore, flight: &FlightCondition, tt4: f64, from: Option<(f64, f64)>) -> Result<Joint, Abort> {
     // RUNG 111: a turbofan flies on its fan's chart (`try_fan_chart`); on a flat one it is rung 110's textbook engine.
     let b = &core.base;
     let pi_d = b.pi_d_max * ram_recovery(flight.m0);
     let (state0, _v0) = b.try_freestream_for(flight)?;
     let (tt2, pt2) = (state0.tt, pi_d * state0.pt);
 
-    let (mut f, mut pt4) = (b.f_design, b.pi_b * b.pi_hpc_design * b.pi_lpc_design * pt2);
+    let (mut f, mut pt4) = from.unwrap_or((b.f_design, b.pi_b * b.pi_hpc_design * b.pi_lpc_design * pt2));
     let mut c: Option<CascadeMap> = None;
     let mut split: Option<FanChart> = None;
     let mut converged = false;
@@ -2664,6 +2708,15 @@ fn r39_uncooled(
     assert!(c.c.pi_lpc > 1.0 && c.c.pi_hpc > 1.0 && 0.0 < c.c.tau_hpt && c.c.tau_hpt < 1.0
                 && 0.0 < c.c.tau_lpt && c.c.tau_lpt < 1.0,
             "rung-39 two-spool map match unphysical");
+    Ok(Joint { pi_d, f, pt4, c, split })
+}
+
+/// Rung 39's body past its refusals: RUNG 112 comes here at a point whose metal needs no air.
+fn r39_uncooled(
+    core: &TwoSpoolMapCore, flight: &FlightCondition, tt4: f64,
+) -> Result<TwoSpoolMapResult, Abort> {
+    let b = &core.base;
+    let Joint { pi_d, f, pt4, c, split } = try_joint(core, flight, tt4, None)?;
 
     let owned = b.try_working_gas(f, tt4, pt4)?;
     let wgas = owned.as_ref().unwrap_or(b.gas());
