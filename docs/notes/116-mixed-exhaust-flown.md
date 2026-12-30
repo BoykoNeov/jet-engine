@@ -9,7 +9,7 @@ Numbers below are copied from it and belong to the cases it ran; the sandbox pag
 the pipe, and more bypass air flows in. An engine with two nozzles cannot do that: each stream has its own opening.
 
 - **The bypass ratio climbs further.** From 2 at full throttle in cruise it rises by 0.98 at 70 % throttle. With two nozzles it rises by 0.41.
-- **The fan is safer.** It moves more air at less pressure, which is further from stall.
+- **The stall danger moves.** Well throttled back in cruise, the fan stands further from stall than with two nozzles (9.8 % against 8.1 % in one case), and the core's own compressor nearer (17.9 % against 20.1 %). Standing still the fan gains nothing.
 - **The fuel saving fades.** Mixing saves 2 to 10 % of the fuel at full throttle in cruise. At 70 % it lies between a 5 % cost and a 3.6 % saving: the core is cooler, so there is less heat to share.
 - **Near idle there are two ways to run,** and coming down in throttle they meet. There the engine stops running.
 - **An afterburner needs its nozzle opened.** Held at its full-throttle size, the hot gas backs up into the bypass duct and pushes the fan toward stall.

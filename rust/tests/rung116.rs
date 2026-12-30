@@ -622,3 +622,22 @@ fn every_refusal_is_in_words() {
     for t in [1200.0, 1900.0] { assert!(k.try_mixed_point(&standing(), t).is_ok()) }
     assert_eq!(k.try_mixed_point(&standing(), 1500.0).unwrap_err().0, AIR_AT_SOUND);
 }
+
+/// Found after the predictions: throttled in cruise the fan gains stall margin and the HP compressor loses it, against two nozzles.
+/// The loss is rung 104's law: the weaker fan asks the LP turbine for a smaller expansion, its throat passes less, and that backs
+/// up on the HP shaft. With the old pin (a throat always choked) the HP compressor would gain instead.
+#[test]
+fn the_stall_danger_moves_to_the_hp_compressor() {
+    std::thread::scope(|sc| for alpha in [1.0, 2.0, 4.0, 8.0] { sc.spawn(move || {
+        for (law, loses) in [(None, true), (Some(TurbineLaw::Pin), false)] {
+            let e = two(15.0, 1400.0, alpha).unwrap();
+            if let Some(l) = law { e.mix.ft.set_turbine_law(l); e.sep.set_turbine_law(l) }
+            for tt4 in [1120.0, 980.0] {
+                let m = e.mix.stall(&e.mix.try_point(&cruise(), tt4).unwrap_or_else(|e| panic!("{}", e.0)));
+                let s = e.sep.try_stall(&cruise(), tt4).unwrap_or_else(|e| panic!("{}", e.0));
+                println!("bypass {alpha} {tt4} K {law:?}: HP {:.4} / {:.4}, fan {:.4} / {:.4}", m.hp.value(), s.hp.value(), m.fan.value(), s.fan.value());
+                assert!(m.fan.value() > s.fan.value() && (m.hp.value() < s.hp.value()) == loses);
+            }
+        }
+    }); });
+}

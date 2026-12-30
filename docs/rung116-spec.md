@@ -9,8 +9,8 @@ Rung 115 designed an engine whose bypass air joins the core's gas before one noz
 
 > **THE HEADLINE — throttled back, the bypass air takes the room the core leaves.** The two streams share one pipe. When the core sends less gas, it needs less of the pipe, and the
 > bypass air flows in; with two nozzles neither can use the other's opening. So the bypass ratio climbs one and a half to three times as far as with two nozzles (at 70 % throttle in cruise, bypass 2:
-> +0.98 against +0.41). The fan then moves more air at less pressure and stands **further from stall**, while the mixer's fuel saving **shrinks and can turn into a cost**.
-> **DISCHARGES 115's "design point only". BOUNDS 31's pin: the LP turbine's pressure ratio moves with the nozzle choked, because the room behind the turbine does.**
+> +0.98 against +0.41). In cruise the stall danger then **moves from the fan to the HP compressor**, and the mixer's fuel saving **shrinks and can turn into a cost**.
+> **DISCHARGES 115's "design point only". BOUNDS 31's pin: the LP turbine's pressure ratio moves with the nozzle choked, because the room behind the turbine does. CONFIRMS 104: its flow law decides the HP compressor's sign.**
 
 **The surprise.** *Near idle the engine has two ways to run.* A slow core stream can also balance, with the bypass air taking nearly the whole pipe. Coming down in throttle the two balances
 approach each other and meet, and there the engine stops running. The anchor said there was one.
@@ -31,7 +31,7 @@ approach each other and meet, and there the engine stops running. The anchor sai
 | | gate | measured |
 |---|---|---|
 | 1 | at its design the flown engine is rung 115's, to 1e−7; cooled too | 4e−10; cooled 3.2e−9 |
-| 2 | no mixer: rungs 110 to 114 unchanged | their suites pass; every older request to the page answers as before |
+| 2 | no mixer: rungs 110 to 114 unchanged | their suites pass; of the page's 724 older check requests one answers differently, the one that asked to fly a mixed exhaust (re-run on `main`, 2026-12-30) |
 | 3 | **the equations written out again by hand**, perfect gas, to 1e−6 | 2.8e−9 (40 points) |
 | 4 | the five openings and the one pressure, from the answer's own stations | 4e−10 |
 | 5 | one running point, by a scan of `M6` | 48 points: 2 below idle, 11 with the second balance, one running point in the rest |
@@ -64,7 +64,11 @@ Sixteen engines at 11 km, Mach 0.8; two of the sixteen have no fan that runs (17
 ## Readings
 
 * **The saving fades:** at the same thrust, 2 to 10 % at full throttle in cruise becomes −5 to +3.6 % at 70 %.
-* **The HP compressor can stand a little nearer its own stall line** than with two nozzles (the page's engine at 1250 K, bypass 2, cooled for free: 19.9 % against 22.7 %), while the fan gains (11.3 % against 10.7 %).
+* **The stall danger moves to the HP compressor** (found after the predictions; `the_stall_danger_moves_to_the_hp_compressor`). `π_c` 15, 1400 K, bypass 2, at 70 % in cruise: the fan's margin is 9.8 % against 8.1 %
+  with two nozzles, the HP compressor's 17.9 % against 20.1 %. The weaker fan asks the LP turbine for a smaller expansion, so by rung 104's law its throat passes less, and that backs up on the HP shaft (as rung 91's air
+  did). With the old pin the HP compressor would gain instead: 21.8 % against 20.6 %.
+* **The fan's gain is a cruise result, well throttled back.** On the page's engine (`π_c` 10, 1500 K, thermally perfect, uncooled) within 200 K of full throttle the two engines' fans are level to about half a point.
+  Standing still the fan gains nothing worth the name at bypass 1 and 2, and at 4 and 8 it is always a little nearer stall. The HP compressor is nearer in nearly every case.
 * **Lit at bypass 2 in cruise:** 2.1 times the thrust with a throat 1.86 times as big at full throttle; 2.6 and 2.1 at 1250 K. Behind a throat held at its dry size the bypass ratio falls from 2 to about 0.9.
 
 ## Concessions

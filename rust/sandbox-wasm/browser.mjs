@@ -1266,19 +1266,19 @@ try {
   await ev(`window.sandbox.set({pi_f: 2.25})`, 60000);
   const mixBefore = await ev('JSON.stringify(window.sandbox.last)');
   await ev(`document.getElementById('mode-fly').click()`);
-  await waitFor(`window.sandbox.view() === 'fly' && (window.sandbox.state === 'ran' || window.sandbox.state === 'does-not-run')`, 60000);
+  await waitFor(`window.sandbox.view() === 'fly' && (window.sandbox.state === 'does-not-run' || window.sandbox.state === 'ran' && !!window.sandbox.last?.fly)`, 60000);
   const mixFlew = await ev(`[window.sandbox.state, window.sandbox.last]`), atHome = mixFlew[1]?.mixer;
   check('fly_it_flies_a_mixed_exhaust_at_its_design_point', mixFlew[0] === 'ran' && atHome && Math.abs(atHome.alpha / 2 - 1) < 1e-6
         && Math.abs(atHome.pressure_ratio / atHome.design.pressure_ratio - 1) < 1e-6, JSON.stringify([mixFlew[0], atHome && [atHome.alpha, atHome.pressure_ratio, atHome.design]]));
   await ev(`(() => { const n = document.getElementById('fly-Tt4'); n.value = 1250; n.dispatchEvent(new Event('input')); n.dispatchEvent(new Event('change')); })()`);
-  await waitFor(`window.sandbox.state === 'ran' && window.sandbox.last.fly.Tt4 === 1250`, 60000);
+  await waitFor(`window.sandbox.state === 'ran' && window.sandbox.last?.fly?.Tt4 === 1250`, 60000);
   const mixBack = await ev(`(() => { const r = window.sandbox.last, q = id => document.getElementById(id); return [r.mixer.alpha, r.mixer.two_nozzles.alpha, r.tsfc / r.mixer.two_nozzles.tsfc,
     q('mixf-tiles').hidden, q('mix-tiles').hidden, q('v-mixf-a').textContent, q('v-mixf-f').textContent, q('d-mixf-sm').textContent,
     [...q('stations').tBodies[0].rows].map(r => r.cells[0].textContent).join('|'), q('ts-mix-legend').hidden, /NaN|undefined/.test(q('out').textContent + q('perf').textContent)]; })()`);
   check('a_throttled_mixed_exhaust_stands_beside_two_nozzles', mixBack[0] > mixBack[1] && mixBack[1] > 2 && mixBack[3] === false && mixBack[4] === true
         && Math.abs(parseFloat(mixBack[5]) - mixBack[0]) < 0.001 && Math.abs(parseFloat(mixBack[6].replace('−', '-')) - (mixBack[2] - 1) * 100) < 0.01
         && /its fan pressure ratio is/.test(mixBack[7]) && /6A · mixed gas/.test(mixBack[8]) && mixBack[9] === false && mixBack[10] === false, JSON.stringify(mixBack));
-  await waitFor(`window.sandbox.slamState === 'done'`, 60000);
+  await waitFor(`window.sandbox.slamState === 'done' && Object.values(window.sandbox.slamRuns()).some(r => r && r.ok === 0)`, 60000);
   const mixSlam = await ev(`[window.sandbox.slamRuns(), document.getElementById('slam-card').textContent]`);
   check('the_slam_of_a_mixed_exhaust_is_refused_in_words', Object.values(mixSlam[0]).filter(Boolean).every(r => r.ok === 0 && /not built for a mixed exhaust/.test(r.reason))
         && /not built for a mixed exhaust/.test(mixSlam[1]), JSON.stringify(mixSlam).slice(0, 400));

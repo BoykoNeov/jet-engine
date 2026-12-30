@@ -117,5 +117,5 @@ fn every_check_request_answers() {
         println!("{:6.0} ms {ok} {} -> {}", t.elapsed().as_secs_f64() * 1e3, &q[..q.len().min(150)], if ok { "" } else { &a });
         refused += !ok as usize;
     }
-    assert_eq!(refused, 6);          // two fans outside the window, two knobs, no fan at all, the ideal twin's window, Fly it
+    assert_eq!(refused, 6);          // two fans outside the window, two knobs, no fan at all, the ideal twin's window
 }
