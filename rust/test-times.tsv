@@ -46,7 +46,12 @@ rung108	90.0
 rung109	0.2
 rung11	0.2
 rung110	96.7
-rung111	335.2
+rung111	130.0
+rung111_predictions_0	15.0
+rung111_predictions_10	140.0
+rung111_predictions_2	160.0
+rung111_predictions_6	140.0
+rung111_predictions_6_default	140.0
 rung112	0.6
 rung112_burner	9.7
 rung112_fixed_rig	3.8

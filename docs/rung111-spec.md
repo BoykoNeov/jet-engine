@@ -6,7 +6,8 @@ efficiency loop, closed before the HP compressor's; `FanChart`; `pi_fan_at` — 
 `rust/src/flown_turbofan.rs`: `FlownTurbofan::with_charts` (one chart shape and one stall line per compressor),
 `try_stall` → `FlownStall` (two `StallMargin`s, `PastStallLine` past a line, never a panic), `name_the_edge` (D7), and
 `FlownPoint`'s chart readings (`n_fan_corr`, `phi_fan`, `n_hp_corr`, `phi_hp`). **Gates and scoring:**
-`rust/tests/rung111.rs`. **Panel:** `print_fan_charts_table` (born in Rust, held to `rust/oracle/rust_owned/`; a change
+`rust/tests/rung111.rs` (gates), `rust/tests/rung111_predictions_{0,2,6,10,6_default}.rs` (§ 3, one engine design each;
+the checks in `common/fan_predictions.rs`). **Panel:** `print_fan_charts_table` (born in Rust, held to `rust/oracle/rust_owned/`; a change
 detector only — its engine is § 3's (6, 1.6) equilibrium cell on the flow/flow pair, so the grid checks its numbers).
 **Anchor:** `docs/plans/rung111-anchor-fan-charts.md`, committed before any rung-111 code.
 
