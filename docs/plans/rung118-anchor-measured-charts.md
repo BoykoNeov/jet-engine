@@ -144,7 +144,7 @@ route not built for a measured chart stops rather than fall back on a formula: o
 
 | gate | result |
 |---|---|
-| 1 | with the charts off the three loops ask the formulas in the same order. The Windows gate is the judge |
+| 1 | with the charts off the three loops ask the formulas in the same order. On Linux 54 older programs fail their last-digit comparisons, the same tests with the same numbers as on the parent commit; the Windows gate is the judge |
 | 2 | the design point within 1e-8 on § 4's four designs; the cooled engine within 1e-5, its own loops' closure |
 | 5 | rung 34's flow shape sampled as a test flies rung 111's engine (bypass 2; thrust, fuel, ratios, speeds, margins) within 5.0e-4, 9.1e-5, 3.1e-5 as the spacing halves |
 | 6 | each edge, and each route not built, in plain words |
