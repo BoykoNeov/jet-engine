@@ -486,6 +486,10 @@ table file, read it through the existing map interface (`rust/src/map.rs`), and 
 "map shape" on *Fly it*. The stall margin then stops being "trend only". Honest limit to state: one
 compressor's map, scaled to this engine's size.
 
+- **Status: ANCHORED 2027-01-02 as rung 118** (`docs/plans/rung118-anchor-measured-charts.md`): a NASA two-stage fan for the fan's
+  chart (tabulated) and the front three stages of NASA's compressor 74A for the HP chart (digitised), data in `rust/data/`, ten
+  predictions frozen. No code yet; next is the chart alone, with its gates.
+
 ### B5. A mission
 
 Join the pieces: take-off (needs A3), climb, cruise, descent, flown by *Fly it*'s engine with a simple

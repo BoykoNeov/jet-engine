@@ -1,0 +1,105 @@
+# Rung 118 anchor — THE MEASURED CHARTS (pre-registered 2027-01-02 — § 4)
+
+**Seam:** roadmap B4, rung 32's oldest concession ("a real map + surge line", doubled on two spools by rung 39, repeated by 111, 114, 116, 117). **User (2027-01-02):** *"Merge it, then b4 - your recommendation"*.
+
+**My calls, stated:** two machines, not one (the roadmap said one): a fan for the fan's chart, a core compressor for the HP chart. Offered as a further **map shape** on each of *Fly it*'s two chart
+knobs; the three invented shapes stay and stay the default. Shipped as KNOBS: a miss below is a finding.
+
+**Staging, each green and pushed:** this anchor and the data → the chart alone, its gates → *Fly it* steady → the slam → the scores → the page (Windows build) → close-out.
+
+**Status:** no rung-118 code exists and no engine has been run on these charts. **Disclosed:** § 2's overlay was worked out before § 4 was written, so § 4 is informed by it; § 4 says what that arithmetic cannot know.
+
+## 1. GIVENS
+
+* **S1 — the fan.** Urasek, Gorrell, Cunnan, NASA TP-1493 (1979), NTRS 19790018972, tables IV–VIII (a): a two-stage fan, 21 readings at 50, 70, 80, 90 and 100 % speed, **tabulated**. → `rust/data/nasa_two_stage_fan.tsv`.
+  Checked: each row's efficiency against its own pressure and temperature ratios (constant 1.4) agrees within 0.007.
+* **S2 — the core compressor.** Steinke, NASA TP-2597 (1986), NTRS 19870008266, fig. 22: the first three stages of compressor 74A, 50 to 100 % speed in eight lines, **plotted only**; digitised here from a 400 dpi render.
+  → `rust/data/nasa_74a_three_stage.tsv`. Checked: every reading drawn back on the scan falls inside its symbol.
+* **Both print a stall line,** so the stall line stops being a number the user types.
+* **Source:** the scans were read from the Internet Archive's copy of NTRS; NASA's own server did not answer. The PDFs are not committed.
+* **The machines are not this engine's.** Fan: pressure ratio 2.4, transonic; the page's fan is 1.6. 74A: 4.36 at the reference reading against the page's 6.25, the front of a five-stage machine, and **its vanes are
+  reset at every speed**, so its chart already holds a stator schedule. No published case flies either in an engine: nothing here is an engine-level check.
+* **Passed over:** NASA stages 35 and 37 (tabulated, but one stage each, and at 70, 90 and 100 % only for most readings); fig. 18 and fig. 21 of S2 (the same compressor with fixed vanes: an option for later, a measured
+  reading of rung 53's lever).
+
+## 2. WHAT THE DATA SAYS BEFORE ANY ENGINE RUNS
+
+In the model's own coordinates, `φ = m/n` and `ψ = (τ−1)/(τ−1)_d / n²`, each referred to a reading on the 100 % line (fan: 1426, pressure ratio 2.406; 74A: 29.36 kg/s, 4.36):
+
+| speed | fan: stall `φ` | largest `φ` | best efficiency less the reference's | 74A: stall `φ` | largest `φ` | best efficiency less the reference's |
+|---|---|---|---|---|---|---|
+| 100 % | 0.981 | 1.008 | +0.005 | 0.927 | 1.035 | +0.010 |
+| 90 % | 0.908 | 1.006 | +0.020 | 0.906 | 1.076 | +0.029 |
+| 80 % | 0.827 | 0.993 | +0.030 | 0.860 | 1.025 | +0.041 |
+| 70 % | 0.814 | 1.001 | +0.021 | 0.837 | 0.970 | +0.046 |
+| 50 % | 0.769 | 0.967 | +0.034 | 0.692 | 0.941 | +0.006 |
+
+Three things rung 32's form cannot say:
+
+1. **The stall `φ` is not a constant.** It falls with speed on both machines, by about a quarter. Rung 36's one imposed number is a curve. And it is **high**: 0.93 to 0.98 at full speed where the page opens at 0.65.
+2. **There is a largest flow.** The speed lines end almost vertical (choked blades), at `φ` about 1 on the fan at every speed. The invented line runs on to `φ` 2 and beyond.
+3. **The efficiency is not best at the design point.** Both gain 2 to 5 points slowing down; the invented islands can only lose.
+
+`ψ` at stall stays near 1.0 to 1.1 from 60 % up on both. That part of rung 32's form is right.
+
+**Overlay, arithmetic only.** Rung 111's printed running line (bypass 6, fan 1.6, `π_c` 10; flow chart) has a corrected flow and a temperature rise at each throttle. Those two placed on the measured charts:
+
+| | fan `n`, `φ`, stall `φ` | | HP `n`, `φ`, stall `φ` | |
+|---|---|---|---|---|
+| | cruise | standing | cruise | standing |
+| 1500 K | 1.000, 1.000, 0.981 | 0.981, 0.979, 0.967 | 1.002, 0.999, 0.927 | 0.993, 0.993, 0.928 |
+| 1300 K | 0.922, 0.987, 0.924 | 0.857, 0.934, 0.873 | 0.919, 0.981, 0.917 | 0.897, 0.961, 0.907 |
+| 1100 K | 0.831, 0.990, 0.852 | 0.702, 0.873, 0.814 | 0.845, 0.944, 0.908 | 0.806, 0.880, 0.867 |
+| 1000 K | 0.784, 0.994, 0.825 | 0.610, 0.829, 0.794 | 0.811, 0.915, 0.872 | past the stall line |
+| 900 K | 0.741, 0.997, 0.819 | past the stall line | 0.770, 0.887, 0.853 | past the stall line |
+
+In cruise the invented fan chart let `φ` climb to 1.175 at 900 K. The measured fan cannot pass that: it must turn faster instead (`n` 0.741 against 0.629).
+
+## 3. THE DEVICE
+
+```text
+one line     (φ, ψ, δη) at each measured speed, from stall (β = 0) to the last reading (β = 1)      δη = η less the reference reading's: the engine keeps its own design efficiency
+between      straight in n at equal β                                                               a line of equal β is a smooth curve across the chart; equal φ is not (one line may have ended)
+rise         (τ−1)/(τ−1)_d = ψ n²                                                                   rung 32's own scaling: the machine's rise is stretched to the engine's
+speed        given (m, τ): the n with φ(β,n) = m/n and ψ(β,n) n² = the rise                         rung 32's inversion; the falling part of a line is met from high φ to low
+stall        φ_stall(n) = φ(0, n)                                                                   read, not typed
+```
+
+* **D1 — off is off.** An optional measured chart beside rung 32's coefficients; absent, every function returns on its first line what it returned before, bit for bit.
+* **D2 — the design point sits at the reference reading** of § 2. On the fan that is 2 % of flow from stall: a real fan's best point is that close. It is a choice, and the full-throttle margin hangs on it.
+* **D3 — nothing outside the tests.** Below 50 % speed, above the top line, or past a line's last reading the chart refuses, and the page says "outside NASA's test". No carrying on: the vertical end would make it a guess.
+  A march's trial points may be clamped to the edge as rung 117 did, never an answer.
+* **D4 — a line that rises from stall** (74A at 60 and 100 %; a real feature) gives two flows at one pressure. In `(φ, τ)` the inversion must still have one root; the census of gate 4 decides, and two roots are reported, not picked silently.
+* **D5 — 74A's efficiency** comes from a second plot. The two are paired by length along the line. Gate 7 measures what that choice is worth.
+* **D6 — the turbines keep rung 32's charts.** The stall knob greys out on a measured chart. Rungs 53 to 61's stators, 85's blade sizing and 113's rotors need a slope `ℓ`, which a table does not have: they keep the flow
+  chart's, as they already do on the page, and a moved stator on a measured chart is refused in words.
+* **D7 — the stall margin** is rung 41's at constant speed, with `φ_stall(n)`. The slam's reading is the distance `φ − φ_stall(n)` at the instant's own speed, since the wall now moves.
+
+**Gates.** (1) Measured off: rungs 32 to 117's suites, same verdicts as the parent commit. (2) At design the engine is its design point, ≤ 1e-8. (3) Every table row read back at its own speed and flow: pressure ratio within the
+report's last digit (fan), within the digitising error (74A). (4) One `(β, n)` per `(m, τ)`: a scan. (5) A chart sampled from rung 34's flow shape and flown through this device returns rung 111's points, and closes on them as the
+sampling is refined: the table reader is tested on an answer known in advance. (6) Refusals in words. (7) D5's pairing swapped for pairing by flow: every score in § 4 that changes is named.
+
+## 4. Predictions — frozen now
+
+**Grid.** Thermally perfect gas, the page's losses, `π_c` 10, 1500 K, designed in cruise (250 K, 50 kPa, Mach 0.85). Designs: bypass 0, 2, 6 with fan ratio 1.6, and bypass 2 with 2.4. Flights: cruise, and standing at sea level
+(288.15 K, 101 325 Pa). Throttles 1500 down to 900 K by 100. **R** = both charts measured, **V** = both on the flow shape with stall `φ` 0.65. A point only one side runs is listed and scores neither way.
+
+| | claim | why |
+|---|---|---|
+| T1 | at full throttle in cruise each compressor's stall margin is smaller on R than on V, and the fan's is under 5 % | the stall readings; D2 |
+| T2 | **standing, bypass 6, the HP margin shrinks as the throttle comes back and is gone at or above 900 K** | § 2's overlay; rungs 36 and 41's direction survives on measured charts |
+| T3 | in cruise, bypass 6, **the fan's margin GROWS coming back from 1500 to 1100 K**, where V's falls | the stall `φ` falls faster than the running line moves. Rung 111 said its own fall was the chart's form |
+| T4 | in cruise, bypass 6, the fan's `φ` never passes 1.01, and at 1000 K its speed is at least 0.05 higher than V's | the largest flow |
+| T5 | at 1300 to 1200 K standing, fuel per thrust is LOWER on R than on V, bypass 6 | the fan gains 1.5 points slowing down; the HP compressor loses about 2. The smaller certainty |
+| T6 | in cruise at 1000 K and under, bypass 6, it is HIGHER | the fan runs at its choked end, 5 to 7 points down |
+| T7 | bypass 0: the fan's (LP) margin falls with the throttle in cruise and standing | no bypass nozzle to hold the flow up |
+| T8 | rung 111's headline keeps its sign at every point that runs: a 0.01 weaker fan lowers the HP compressor's pressure ratio | it is the shared turbine's doing, not a chart's |
+| T9 | slammed 1100 → 1500 K in 0.5 `τ`, cruise, bypass 2, two nozzles: on R at least one compressor crosses its stall line; on V none does | excursions of −0.057 (fan) and −0.087 (HP) in rung 117 against § 2's gaps of 0.02 to 0.14 |
+| T10 | rung 117's headline keeps its sign on R at bypass 2 in cruise: mixed, the fan strays less toward stall than with two nozzles and the HP compressor more | the room in the pipe and rung 104's law, not the charts |
+
+**What the overlay cannot know:** it holds the flow and the work at V's values. On R the efficiencies, hence the pressures, the bypass ratio and both shafts' balance, all re-settle. T1 to T4 lean on it; T5 to T10 do not follow from it.
+**The one I most expect to miss is T5.**
+
+## 5. Build record
+
+Empty.
