@@ -84,8 +84,8 @@ pub fn solver(s: &FlySettings) -> Result<FlownCooling, DoesNotRun> {
 pub fn two_solver(s: &FlySettings) -> Result<FlownTwoCooling, DoesNotRun> {
     assert!(s.design.mixer().is_none(), "rung-116: a mixed exhaust is flown by sandbox_mixed_fly");
     let (d, hw, shares) = hardware(s);
-    FlownTwoCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, d.fan(), s.fan_map.map().with_phi_surge(s.phi_surge_fan),
-                             s.map.map().with_phi_surge(s.phi_surge), s.hp_vane, charge(s)?, shares)
+    let (fan, hp) = s.charts();
+    FlownTwoCooling::try_new(&s.design.gas.gas(), &d.gas.gas(), hw, d.fan(), fan, hp, s.hp_vane, charge(s)?, shares)
         .map_err(|e| no_design(two_words(e)))
 }
 

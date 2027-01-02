@@ -1,6 +1,7 @@
 //! RUNG 118, the chart alone — A COMPRESSOR CHART MADE OF READINGS, in place of rung 32's formula.
 //!
-//! Anchor: `docs/plans/rung118-anchor-measured-charts.md`. Nothing flies on it yet: no engine calls this module.
+//! Anchor: `docs/plans/rung118-anchor-measured-charts.md`. An engine reads it through
+//! `ComponentMap::try_read` (the two-shaft steady engines; the slam is the next step).
 //!
 //! # The equations
 //!
@@ -28,13 +29,19 @@
 //!
 //! Slower than the slowest line, faster than the fastest, left of stall or past a line's last reading there is no answer, only
 //! the name of the edge that was crossed.
+//!
+//! An engine's search passes through points that are not its answer, and some lie outside. For those alone
+//! [`MeasuredChart::trial`] has a stand-in that joins the chart's edge without a step; the finished point is asked of
+//! [`MeasuredChart::find`] again, so a stand-in is never an answer.
 
 use std::sync::OnceLock;
 
 use crate::gas::Abort;
 
-/// Room at the chart's edges for an engine's own rounding: its design point sits ON the fastest line.
+/// Room at the chart's edges for rounding.
 const EDGE: f64 = 1e-7;
+/// Room beyond the fastest line, where every engine's design point sits: the cooled engine's own loops close it only to 2e-6.
+const TOP: f64 = 1e-5;
 /// Steps per cell in [`zeros`].
 const CUTS: usize = 8;
 
@@ -305,7 +312,7 @@ impl MeasuredChart {
     pub fn at(&self, beta: f64, n: f64) -> Result<Place, Abort> {
         let (lo, hi) = self.speeds();
         if !(n >= lo - EDGE) { return Err(self.outside(format!("slower than the slowest speed tested (n {n:.3}, tested from {lo:.3})"))); }
-        if !(n <= hi + EDGE) { return Err(self.outside(format!("faster than the fastest speed tested (n {n:.3}, tested to {hi:.3})"))); }
+        if !(n <= hi + TOP) { return Err(self.outside(format!("faster than the fastest speed tested (n {n:.3}, tested to {hi:.3})"))); }
         if !(0.0..=1.0).contains(&beta) { return Err(self.outside(format!("off the line's ends (beta {beta:.3})"))); }
         let k = self.lines.partition_point(|l| l.n < n).clamp(1, self.lines.len() - 1);
         let (a, b) = (&self.lines[k - 1], &self.lines[k]);
@@ -328,6 +335,20 @@ impl MeasuredChart {
     /// EVERY point of the chart with this flow and this rise, slowest first. More than one means the chart does not say which.
     pub fn places(&self, m: f64, rise: f64) -> Vec<Place> {
         let mut out: Vec<Place> = Vec::new();
+        for (p, _) in self.hits(m, rise, true) {
+            // Two cells share an edge: one answer, not two.
+            if !out.iter().any(|o| (o.n - p.n).abs() < 1e-6 && (o.phi - p.phi).abs() < 1e-6 && (o.psi - p.psi).abs() < 1e-6) {
+                out.push(p);
+            }
+        }
+        out.sort_by(|a, b| a.n.total_cmp(&b.n));
+        out
+    }
+
+    /// Each cell's answers, and how far outside its cell each one is (within [`EDGE`]), as a share of the cell. `held`: put back on
+    /// the cell's own edge, as an answer is; else left where the cell's straight pieces carry on to, so that nothing steps.
+    fn hits(&self, m: f64, rise: f64, held: bool) -> Vec<(Place, f64)> {
+        let mut out: Vec<(Place, f64)> = Vec::new();
         for (k, cells) in self.cells.iter().enumerate() {
             let (n0, n1) = (self.lines[k].n, self.lines[k + 1].n);
             let room = EDGE / (n1 - n0);
@@ -353,20 +374,17 @@ impl MeasuredChart {
                     let s = ((m / n - px) * dx + (rise / (n * n) - py) * dy) / (dx * dx + dy * dy);
                     let slack = EDGE / (dx * dx + dy * dy).sqrt();
                     if !(s >= -slack && s <= 1.0 + slack) { return; }
-                    let s = s.clamp(0.0, 1.0);
+                    let off = f64::max((-s).max(s - 1.0), (-w).max(w - 1.0)).max(0.0);
+                    let s = if held { s.clamp(0.0, 1.0) } else { s };
                     let p = Place {
                         n, beta: mix(b0, b1, s), phi: mix(px, qx, s), psi: mix(py, qy, s),
                         deta: mix(mix(a0.deta, a1.deta, w), mix(c0.deta, c1.deta, w), s),
                     };
-                    // Two cells share an edge: one answer, not two.
-                    if !out.iter().any(|o| (o.n - p.n).abs() < 1e-6 && (o.phi - p.phi).abs() < 1e-6 && (o.psi - p.psi).abs() < 1e-6) {
-                        out.push(p);
-                    }
+                    out.push((p, off));
                 };
                 zeros(g, -room, 1.0 + room).into_iter().for_each(&mut keep);
             }
         }
-        out.sort_by(|a, b| a.n.total_cmp(&b.n));
         out
     }
 
@@ -375,10 +393,60 @@ impl MeasuredChart {
         let all = self.places(m, rise);
         match all.as_slice() {
             [p] => Ok(*p),
+            // Over the fastest line by an engine's rounding: the point on it, no more than `TOP` away.
+            [] if self.trial(m, rise).n > self.speeds().1 && self.places(m * (1.0 - TOP), rise * (1.0 - 2.0 * TOP)).len() == 1 => Ok(self.trial(m, rise)),
             [] => Err(self.outside(format!("{} (flow {m:.3}, rise {rise:.3} of design)", self.edge(m, rise)))),
             _ => Err(Abort(format!("{}: {} speeds give flow {m:.3} and rise {rise:.3} of design (n {}): the test does not say which",
                 self.name, all.len(), all.iter().map(|p| format!("{:.3}", p.n)).collect::<Vec<_>>().join(", ")))),
         }
+    }
+
+    /// The chart where it answers; outside it, a stand-in for a SEARCH's passing points (module header). Past stall or past the
+    /// last reading: the line's end that gives this rise. Faster or slower than tested: the end line, its shape kept.
+    pub fn trial(&self, m: f64, rise: f64) -> Place {
+        // Smooth to rounding, edges and corners included: an engine's loops close to 1e-11, and its design point sits on a corner.
+        let inside = self.hits(m, rise, false).into_iter().filter(|h| h.1 <= 1e-12).map(|h| h.0).min_by(|a, b| a.n.total_cmp(&b.n));
+        if let Some(p) = inside { return p; }
+        let (stall, last) = (self.end(0.0, rise), self.end(1.0, rise));
+        if m <= stall.m() { return stall; }
+        if m >= last.m() { return last; }
+        // `φ = m/n`, `ψ = rise/n²`: as `n` moves, the point slides on `ψ = kφ²`; where that crosses the end line is its speed.
+        let k = rise / (m * m);
+        for (line, fast) in [(&self.lines[self.lines.len() - 1], true), (&self.lines[0], false)] {
+            for w in line.nodes.windows(2) {
+                let over = |b: f64| { let a = line.at(b); a.psi - k * a.phi * a.phi };
+                let (mut lo, mut hi) = (w[0].beta, w[1].beta);
+                let side = over(lo) > 0.0;
+                if side == (over(hi) > 0.0) { continue; }
+                for _ in 0..60 {
+                    let mid = 0.5 * (lo + hi);
+                    if (over(mid) > 0.0) == side { lo = mid } else { hi = mid }
+                }
+                let a = line.at(0.5 * (lo + hi));
+                let n = m / a.phi;
+                if (n > line.n) == fast { return Place { n, beta: a.beta, phi: a.phi, psi: a.psi, deta: a.deta }; }
+            }
+        }
+        if m - stall.m() < last.m() - m { stall } else { last }
+    }
+
+    /// Where a line's end (`β` 0 or 1) gives this rise, the end lines' shapes kept beyond the speeds tested.
+    fn end(&self, beta: f64, rise: f64) -> Place {
+        let (lo, hi) = self.speeds();
+        let (a, b) = (self.at(beta, lo).unwrap(), self.at(beta, hi).unwrap());
+        if rise <= a.rise() { return Place { n: (rise / a.psi).sqrt(), ..a }; }
+        if rise >= b.rise() { return Place { n: (rise / b.psi).sqrt(), ..b }; }
+        self.reach(beta, Place::rise, rise)
+    }
+
+    /// The speed at which a line's end reaches a value that grows with speed.
+    fn reach(&self, beta: f64, f: fn(&Place) -> f64, v: f64) -> Place {
+        let (mut a, mut b) = self.speeds();
+        for _ in 0..60 {
+            let n = 0.5 * (a + b);
+            if f(&self.at(beta, n).unwrap()) < v { a = n } else { b = n }
+        }
+        self.at(beta, a).unwrap()
     }
 
     /// Which edge a point outside the chart is beyond.
@@ -386,17 +454,8 @@ impl MeasuredChart {
         let (lo, hi) = self.speeds();
         let (end, stall) = (self.at(1.0, hi).unwrap(), self.at(0.0, hi).unwrap());
         let below = (self.at(0.0, lo).unwrap(), self.at(1.0, lo).unwrap());
-        // The speed at which an edge (β fixed) reaches a value that grows with speed.
-        let reach = |beta: f64, f: fn(&Place) -> f64, v: f64| {
-            let (mut a, mut b) = (lo, hi);
-            for _ in 0..60 {
-                let n = 0.5 * (a + b);
-                if f(&self.at(beta, n).unwrap()) < v { a = n } else { b = n }
-            }
-            self.at(beta, a).unwrap()
-        };
-        if m >= below.0.m() && m <= stall.m() && rise > reach(0.0, Place::m, m).rise() { return "past the stall line"; }
-        if rise >= below.1.rise() && rise <= end.rise() && m > reach(1.0, Place::rise, rise).m() { return "past the last reading, where the blades choke"; }
+        if m >= below.0.m() && m <= stall.m() && rise > self.reach(0.0, Place::m, m).rise() { return "past the stall line"; }
+        if rise >= below.1.rise() && rise <= end.rise() && m > self.reach(1.0, Place::rise, rise).m() { return "past the last reading, where the blades choke"; }
         if rise > end.rise() && m > stall.m() || rise > stall.rise() { return "faster than the fastest speed tested"; }
         "slower than the slowest speed tested"
     }

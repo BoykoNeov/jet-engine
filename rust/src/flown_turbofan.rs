@@ -378,6 +378,7 @@ impl FlownTurbofan {
             }
             Shafts::Two(TwoSpoolMapMatcher::Degenerate(_)) => unreachable!("a two-shaft flown engine is never degenerate"),
             Shafts::Two(TwoSpoolMapMatcher::Full(m)) => {
+                // RUNG 118: a point outside a measured chart's tests is no point, here as at the edge below.
                 let r = match m.try_match_point(flight, tt4) {
                     Err(e) if e.0.contains(NOT_SETTLED) => return Err(self.name_the_edge(flight, tt4, e)),
                     x => x?,
@@ -387,7 +388,7 @@ impl FlownTurbofan {
                 let tt_at = |l: &str| b.stations.iter().find(|(x, _)| *x == l).map(|(_, s)| s.tt).expect("station");
                 let n_fan = powp(dhs(&self.gas, tt_at("2"), b.pi_lpc) / self.dhs_design[0], 0.5);
                 let n_hp = powp(dhs(&self.gas, tt_at("25"), b.pi_hpc) / self.dhs_design[1], 0.5);
-                Ok(FlownPoint {
+                self.on_charts(FlownPoint {
                     tt4, m0: flight.m0, alpha: b.fan.map_or(0.0, |f| f.alpha), pi_f: b.pi_lpc, pi_hpc: b.pi_hpc,
                     core_thrust: b.fan.map_or(b.performance.specific_thrust, |f| f.core_thrust),
                     core_exit: NozzleExit { state: s9, m9: b.m9, t9: b.t9, v9: b.v9, p9: b.p9 },
@@ -435,8 +436,9 @@ impl FlownTurbofan {
     pub fn stall_of(&self, point: FlownPoint) -> FlownStall {
         let m = self.map_core().expect("two shafts");
         let (cf, ch) = (m.map_lp(), m.map_hp());
-        assert!(cf.phi_surge > 0.0 && ch.phi_surge > 0.0, "rung-111 stall margins need a stall line on both charts");
         let (tt2, tt25) = (point.station("2").tt, point.station("25").tt);
+        if cf.measured.is_some() || ch.measured.is_some() { return self.stall_measured(point); }
+        assert!(cf.phi_surge > 0.0 && ch.phi_surge > 0.0, "rung-111 stall margins need a stall line on both charts");
         let fan = if point.phi_fan <= cf.phi_surge {
             StallMargin::PastStallLine
         } else if m.base.fan.is_some() {
@@ -454,6 +456,61 @@ impl FlownTurbofan {
         FlownStall { point, fan, hp }
     }
 
+    /// RUNG 118: [`stall_of`](Self::stall_of) where a chart is measured: its stall line is read at the point's own speed (D7). A chart
+    /// that is not measured keeps its formula and its typed line.
+    fn stall_measured(&self, point: FlownPoint) -> FlownStall {
+        let m = self.map_core().expect("two shafts");
+        // The temperature ratio and the efficiency's distance from the design's, at stall at this speed.
+        let at = |map: ComponentMap, n: f64, phi: f64, tau_d: f64| -> Option<(f64, f64)> {
+            match map.measured {
+                Some(c) => {
+                    let p = c.stall(n).expect("a flown point's speed was tested");
+                    (phi > p.phi).then_some((1.0 + (tau_d - 1.0) * p.rise(), p.deta))
+                }
+                None => {
+                    assert!(map.phi_surge > 0.0, "rung-111 stall margins need a stall line on both charts");
+                    (phi > map.phi_surge).then(|| (1.0 + (tau_d - 1.0) * map.psi(map.phi_surge) * n * n,
+                                                   map.eta_c_at(0.0, map.phi_surge, n)))
+                }
+            }
+        };
+        let margin = |at_stall: Option<f64>, pi: f64| at_stall.map_or(StallMargin::PastStallLine, |s| StallMargin::Margin(s / pi - 1.0));
+        let (tt2, tt25) = (point.station("2").tt, point.station("25").tt);
+        let fan = if m.base.fan.is_some() {
+            at(m.map_lp(), point.n_fan_corr, point.phi_fan, m.tau_fan_d).map(|(t, d)| m.pi_fan_of(t, -d, point.alpha, tt2))
+        } else {
+            at(m.map_lp(), point.n_fan_corr, point.phi_fan, m.tau_lpc_d).map(|(t, d)| m.pi_c_of(t, m.base.eta_lpc + d, tt2))
+        };
+        let hp = at(m.map_hp(), point.n_hp_corr, point.phi_hp, m.tau_hpc_d).map(|(t, d)| m.pi_c_of(t, m.base.eta_hpc + d, tt25));
+        FlownStall { fan: margin(fan, point.pi_f), hp: margin(hp, point.pi_hpc), point }
+    }
+
+    /// RUNG 118 (D3): the finished point asked of each measured chart itself. What the solve read on the way may have been a
+    /// stand-in ([`crate::measured_chart::MeasuredChart::trial`]); outside the tests there is no answer, and the edge is named.
+    pub(crate) fn on_charts(&self, point: FlownPoint) -> Result<FlownPoint, Abort> {
+        let Some(m) = self.map_core() else { return Ok(point) };
+        let named = |who: &str, e: Abort| Abort(format!("{OFF_CHART} the {who} is {}", e.0));
+        let (tt2, tt25, tt3) = (point.station("2").tt, point.station("25").tt, point.station("3").tt);
+        if let Some(c) = m.map_lp().measured {
+            let (tau, tau_d, who) = match &m.base.fan {
+                None => (tt25 / tt2, m.tau_lpc_d, "low-pressure compressor"),
+                // All the air's mean rise (rung 111 D1): the bypass air's from the same pressure and the same drop as the root's.
+                Some(f) => {
+                    let (g, a) = (&self.gas, point.alpha);
+                    let (h2, s) = (g.h_c(tt2), dhs(g, tt2, point.pi_f));
+                    let w = g.h_c(tt25) - h2;
+                    let tip = f.bypass.eta_f - (m.base.eta_lpc - s / w);
+                    (g.t_from_h_c(h2 + (w + a * s / tip) / (1.0 + a)) / tt2, m.tau_fan_d, "fan")
+                }
+            };
+            c.find(point.n_fan_corr * point.phi_fan, (tau - 1.0) / (tau_d - 1.0)).map_err(|e| named(who, e))?;
+        }
+        if let Some(c) = m.map_hp().measured {
+            c.find(point.n_hp_corr * point.phi_hp, (tt3 / tt25 - 1.0) / (m.tau_hpc_d - 1.0)).map_err(|e| named("high-pressure compressor", e))?;
+        }
+        Ok(point)
+    }
+
     /// The anchor's D8 shaft speeds (`√(Δh_s/Δh_s,design)`, the fan on station 2, the HP compressor on station 25) at
     /// given face temperatures and pressure ratios — [`try_match`](Self::try_match)'s own arithmetic.
     pub fn d8_speeds(&self, tt2: f64, tt25: f64, pi_f: f64, pi_hpc: f64) -> (f64, f64) {
@@ -462,6 +519,8 @@ impl FlownTurbofan {
     }
 }
 
+/// RUNG 118: the lead of a refusal off a measured chart.
+pub const OFF_CHART: &str = "rung-118:";
 /// RUNG 110's words when the turbofan's joint loop runs out of passes — the edge rule's trigger.
 pub const NOT_SETTLED: &str = "did not settle";
 /// RUNG 111: how far below a throttle that will not settle the edge rule looks for the physical reason, K.

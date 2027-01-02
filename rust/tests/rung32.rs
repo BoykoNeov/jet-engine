@@ -345,7 +345,7 @@ fn the_three_squares_are_multiplies_not_pow_calls() {
     // really is the two-term expression this arm compares orderings of. A nonzero `vsv` would add
     // a third term and the comparison would be against a different function (slice M, § 5.9 P3).
     let cmap_l = ComponentMap { a: 0.25, b: 0.05, c: 0.08, sigma, a_t: 0.5, l, phi_surge: 0.0,
-                                vsv: 0.0, capacity: 0.0 };
+                                vsv: 0.0, capacity: 0.0, measured: None };
     for &step in &us {
         let phi = 1.0 + step;
         let u = phi - 1.0;

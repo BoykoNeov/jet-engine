@@ -48,7 +48,7 @@ fn no_run(s: &Settings, e: Abort) -> DoesNotRun {
 /// Capture the design's hardware (its convergent nozzle, the fly gas) and freeze it on the two charts.
 pub fn engine(s: &FlySettings) -> Result<Engine, DoesNotRun> {
     let mx = s.design.mixer().expect("a mixed exhaust");
-    let (fan_map, hp_map) = (s.fan_map.map().with_phi_surge(s.phi_surge_fan), s.map.map().with_phi_surge(s.phi_surge));
+    let (fan_map, hp_map) = s.charts();
     let d = s.capture();
     if s.cooling.is_some() {
         let (_, hw, shares) = hardware(s);

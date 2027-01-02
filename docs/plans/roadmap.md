@@ -488,7 +488,8 @@ compressor's map, scaled to this engine's size.
 
 - **Status: ANCHORED 2027-01-02 as rung 118** (`docs/plans/rung118-anchor-measured-charts.md`): a NASA two-stage fan for the fan's
   chart (tabulated) and the front three stages of NASA's compressor 74A for the HP chart (digitised), data in `rust/data/`, ten
-  predictions frozen. **The chart alone is BUILT** (`rust/src/measured_chart.rs`, its gates green; the anchor's § 5.1). Next: *Fly it* steady on it.
+  predictions frozen. **The chart alone is BUILT** (`rust/src/measured_chart.rs`, its gates green; the anchor's § 5.1).
+  ***Fly it* steady is BUILT** on both, every two-shaft engine, T1 to T8 scored (§ 5.2); the page does not offer it yet. Next: the slam.
 
 ### B5. A mission
 

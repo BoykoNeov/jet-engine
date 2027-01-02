@@ -7,7 +7,7 @@ knobs; the three invented shapes stay and stay the default. Shipped as KNOBS: a 
 
 **Staging, each green and pushed:** this anchor and the data → the chart alone, its gates → *Fly it* steady → the slam → the scores → the page (Windows build) → close-out.
 
-**Status:** the chart alone is built (`rust/src/measured_chart.rs`, § 5); no engine has been run on it. §§ 1 to 4 stand as frozen; § 5 corrects two things in them. **Disclosed:** § 2's overlay was worked out before § 4 was written, so § 4 is informed by it; § 4 says what that arithmetic cannot know.
+**Status:** the chart (§ 5.1) and *Fly it* steady (§ 5.2) are built, T1 to T8 scored; the slam (T9, T10), the page and the close-out are not. §§ 1 to 4 stand as frozen; § 5 corrects them where they were wrong. **Disclosed:** § 2's overlay was worked out before § 4 was written, so § 4 is informed by it; § 4 says what that arithmetic cannot know.
 
 ## 1. GIVENS
 
@@ -134,4 +134,45 @@ the vertical end moves by up to 3.5 points: there the data itself does not say. 
 900 K the fan is slower than any speed tested, not past stall. The other fan points stand within 0.006, and the HP points within 0.005 in `n` and `φ`. What it means for § 4, which stays as frozen: T4's second half and T6 speak of cruise at 1000 K and
 under, where the engine may now have no point to score.
 
-**Next:** *Fly it* steady on these charts.
+### 5.2 *Fly it* steady (2027-01-02)
+
+All the two-shaft steady engines: two nozzles, no bypass, one mixed exhaust (lit too), each with its cooling air charged or not. One reading, `ComponentMap::try_read`, in the three loops of `two_spool.rs` they share. Gates in
+`rust/tests/rung118_steady.rs` and `rust/tests/sandbox_measured.rs`.
+
+**How it is asked.** While the solve searches, a point off the chart gets a continuous stand-in (the line's end, or the end line's shape kept). The FINISHED point is asked of the chart itself and refused by the name of its edge (D3). A
+route not built for a measured chart stops rather than fall back on a formula: one shaft, the slam, and the afterburner with no mixed exhaust are refused in words.
+
+| gate | result |
+|---|---|
+| 1 | with the charts off the three loops ask the formulas in the same order. The Windows gate is the judge |
+| 2 | the design point within 1e-8 on § 4's four designs; the cooled engine within 1e-5, its own loops' closure |
+| 5 | rung 34's flow shape sampled as a test flies rung 111's engine (bypass 2; thrust, fuel, ratios, speeds, margins) within 5.0e-4, 9.1e-5, 3.1e-5 as the spacing halves |
+| 6 | each edge, and each route not built, in plain words |
+| 7 | 74A's plots paired by length or by flow: **no verdict below changes** |
+
+**The scores.** 38 of the 56 grid points run.
+
+| | verdict | measured charts | invented |
+|---|---|---|---|
+| T1 | **held** | full throttle: fan 1.7 % (3.0 % at fan ratio 2.4), HP 1.7 % (1.4 %) | 9 to 16 %, 26 to 33 % |
+| T2 | **held, sooner than thought** | HP margin standing 2.0 % at 1500 K, nothing left at 1400 K (−0.15 %), past the line at 1200 K | 32 % to 5 % at 900 K |
+| T3 | **held** | the fan's margin in cruise: 1.7, 3.0, 4.7, 6.2, 8.2 % from 1500 to 1100 K | 9.0 down to 7.0 % |
+| T4 | **held; its second half cannot be scored** | the fan's `φ` never passes 1.000; at 1000 K no point | `φ` 1.17 at 900 K |
+| T5 | **missed**, as expected | 0.5 % MORE fuel per thrust standing at 1300 K; at 1200 K no point | |
+| T6 | **cannot be scored** | at 1000 K and under the fan's blades choke: no point | |
+| T7 | **held, on two points each way** | the low-pressure compressor's margin 1.7 to 0.4 % by 1400 K, then past its line | |
+| T8 | **held** | the arrow is negative at all 34 bypass points, −0.04 to −0.8 %; at bypass 0 it is rung 111's residue (1e-7) | |
+
+**What the engines say that the overlay did not.** Bypass 6 runs in cruise only down to about 1075 K: then the HP compressor meets its stall line, and lower still the fan passes no more air. The engine with no bypass runs less than 200 K
+below full throttle. The one that flies almost everywhere is bypass 2 with a fan ratio of 2.4: the ratio the fan was tested at. **These two machines do not suit the page's engine**, which is a finding about matching, not a fault of the charts:
+74A has its vanes reset at every speed and no bleed, and still has nothing to spare.
+
+**Three things to know when reading a point.**
+
+1. **A margin can be a hair below zero on a compressor that is not past its stall line** (74A, −0.1 to −0.3 %). Its pressure peaks a little inside the line, not at the stall end, in NASA's own readings (90 %: 3.596, 3.596, 3.606): the
+   efficiency is still climbing out of stall there. Rung 41's margin compares with the stall end. Shown as it is.
+2. **The design point stands on a spike.** 74A's reference reading is a little above its neighbours, by about the reading error. So the engine steps 0.6 % in flow between full throttle and a few kelvin under it, and T8's arrow is largest there.
+   At the design point itself the reading is taken as the answer.
+3. **A gap can have running points on both sides.** Standing, bypass 2, 1000 K is past the stall line and 1100 and 900 K are not: the running line grazes it.
+
+**Next:** the slam on these charts (T9, T10).

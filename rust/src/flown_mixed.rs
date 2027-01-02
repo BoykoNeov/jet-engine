@@ -552,5 +552,6 @@ pub(crate) fn try_point(ft: &FlownTurbofan, pipe: &Pipe, x: Closed<Ahead>, fl: &
         mdot_core: a.mdot, v0: a.v0, core_thrust: thrust / a.mdot, core_exit: exit, n_fan, n_hp,
         n_fan_map: a.nu[1], n_hp_map: a.nu[0], n_fan_corr: a.n[1], phi_fan: a.phi[1], n_hp_corr: a.n[0], phi_hp: a.phi[0],
     };
+    let point = ft.on_charts(point)?;
     Ok(MixedPoint { point, s13: a.s13, detail: d, gas: Rc::new(gas), burnt, throat: behind.map_or(1.0, |b| b.a8 / b.fit.a8_dry) })
 }

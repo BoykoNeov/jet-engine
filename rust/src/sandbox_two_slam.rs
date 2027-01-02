@@ -59,9 +59,8 @@ pub fn plant_with(s: &FlySettings, fit: Option<TwoShaftFit>) -> Result<FuelTrans
     let c = split_rung109(&tf, &fl_d, d.mdot).map_err(|e| words(e, "The design does not split onto two shafts: "))?;
     let engine = c.engine(&tf.engine.gas, fl_d.p0);
     let engine = match fit { Some(f) => engine.with_afterburner(f), None => engine };
-    let core = crate::fan_transient::plant(engine, fl_d, d.mdot,
-                                           s.fan_map.map().with_phi_surge(s.phi_surge_fan),
-                                           s.map.map().with_phi_surge(s.phi_surge), RHO);
+    let (fan, hp) = s.charts();
+    let core = crate::fan_transient::plant(engine, fl_d, d.mdot, fan, hp, RHO);
     let b = &core.inner.inner.base;
     b.below_choke.set(true);
     b.standing.set(true);

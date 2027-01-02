@@ -2420,20 +2420,24 @@ impl TwoSpoolMapCore {
         // The secant runs on the ROOT's efficiency (rung 39's variable, and its [0.3, 1] clamp is an efficiency's); the
         // drop is `root_d − η`, and the tip takes the same drop.
         let (mut eta, mut eta_prev, mut r_prev) = (root_d, None, f64::NAN);
-        for _ in 0..Self::ETA_MAX {
+        let read = |eta: f64| -> Result<(FanChart, f64), Abort> {
             let d = root_d - eta;
             let (sp, m, tau) = at(d)?;
-            let n = cmap.try_solve_n(m, tau, self.tau_fan_d)?;
-            let tgt = cmap.eta_c_at(root_d, m / n, n);
+            let (n, tgt) = cmap.try_read(m, tau, self.tau_fan_d, root_d)?;
+            Ok((done(sp, m, n, d), tgt))
+        };
+        for pass in 0..eta_passes(&cmap) {
+            let (x, tgt) = read(eta)?;
             let r = tgt - eta;
-            if r.abs() <= Self::ETA_TOL {
-                return Ok(done(sp, m, n, d));
+            if r.abs() <= Self::ETA_TOL || at_reference(&cmap, pass, x.n_fan, r) {
+                return Ok(x);
             }
             let nxt = secant(eta, eta_prev, r, r_prev, tgt);
             eta_prev = Some(eta);
             r_prev = r;
             eta = nxt;
         }
+        if let Some((_, x)) = bracket_eta(&cmap, root_d, |e| read(e).map(|(x, t)| ((e, x), t)))? { return Ok(x); }
         Err(Abort(format!("rung-111: the fan's chart did not settle at Tt4={tt4:.0} K (its efficiency drop kept moving)")))
     }
 
@@ -2442,10 +2446,15 @@ impl TwoSpoolMapCore {
     /// it onto `π_f`, `1/η_avg = (1/η_root + α/η_f)/(1+α)`, both streams at the chart's drop there and `α` held at the
     /// operating point. At the operating `(n, φ)` it reproduces the shipped `π_f`.
     pub fn pi_fan_at(&self, n: f64, phi: f64, alpha: f64, tt2: f64) -> f64 {
-        let (gas, cmap, fan) = (self.gas(), self.map_lp(), self.base.fan.expect("pi_fan_at reads a fan"));
+        let cmap = self.map_lp();
         let tau = 1.0 + (self.tau_fan_d - 1.0) * cmap.psi(phi) * n * n;
         assert!(tau > 1.0, "the fan's chart does no work (tau<=1) at n={n:.4}, phi={phi:.4}");
-        let d = -cmap.eta_c_at(0.0, phi, n);
+        self.pi_fan_of(tau, -cmap.eta_c_at(0.0, phi, n), alpha, tt2)
+    }
+
+    /// [`pi_fan_at`](Self::pi_fan_at) from the speed line's temperature ratio and the chart's efficiency drop there.
+    pub(crate) fn pi_fan_of(&self, tau: f64, d: f64, alpha: f64, tt2: f64) -> f64 {
+        let (gas, fan) = (self.gas(), self.base.fan.expect("pi_fan_at reads a fan"));
         let eta = (1.0 + alpha) / (1.0 / (self.base.eta_lpc - d) + alpha / (fan.bypass.eta_f - d));
         let h2 = gas.h_c(tt2);
         gas.pr_c(gas.t_from_h_c(h2 + eta * (gas.h_c(tt2 * tau) - h2))) / gas.pr_c(tt2)
@@ -2495,6 +2504,43 @@ pub fn secant(eta: f64, eta_prev: Option<f64>, r: f64, r_prev: f64, target: f64)
     nxt.max(0.3).min(1.0)
 }
 
+/// RUNG 118: an efficiency loop's passes before [`bracket_eta`] takes over: the formulas keep rung 39's cap.
+fn eta_passes(cmap: &ComponentMap) -> usize { if cmap.measured.is_some() { 25 } else { TwoSpoolMapCore::ETA_MAX } }
+
+/// RUNG 118: is this the design point of a measured chart? It is a reading, so an answer by construction; but 74A's stands on a small
+/// spike of its line, which the loop only touches: an engine's own rounding (2e-6 on the cooled one) would lose it for the next
+/// answer, 0.6 % of flow away. First pass only, and only there.
+fn at_reference(cmap: &ComponentMap, pass: usize, n: f64, r: f64) -> bool {
+    cmap.measured.is_some() && pass == 0 && (n - 1.0).abs() <= 1e-5 && r.abs() <= 1e-5
+}
+
+/// RUNG 118: a measured chart's straight pieces have corners, and a secant can circle one for ever. The loop's own question (the
+/// chart's efficiency there less the one tried) is then bracketed, outward from the design's efficiency. `None`: the formulas, whose
+/// loop has already said all it can, or no change of sign within the chart's own spread. Where the sign changes over a step and not
+/// through zero (a stand-in past the last reading), the far side is handed back: the finished point is then refused by its edge.
+fn bracket_eta<T>(cmap: &ComponentMap, base: f64, at: impl Fn(f64) -> Result<(T, f64), Abort>) -> Result<Option<T>, Abort> {
+    if cmap.measured.is_none() { return Ok(None); }
+    const STEP: f64 = 0.01;
+    let open = |eta: f64| at(eta).map(|(x, t)| (x, t - eta));
+    let (mut up, mut down) = ((base, open(base)?.1), (base, open(base)?.1));
+    for k in 1..=20 {
+        for (from, to) in [(&mut up, (base + k as f64 * STEP).min(1.0)), (&mut down, base - k as f64 * STEP)] {
+            // A trial the gas or the chart's range cannot follow ends that side.
+            let Ok((_, r)) = open(to) else { continue };
+            if (r > 0.0) == (from.1 > 0.0) { *from = (to, r); continue; }
+            let (mut a, mut b) = (*from, (to, r));
+            for _ in 0..60 {
+                let mid = 0.5 * (a.0 + b.0);
+                let r = open(mid)?.1;
+                if (r > 0.0) == (a.1 > 0.0) { a = (mid, r) } else { b = (mid, r) }
+            }
+            let best = if a.1.abs() <= b.1.abs() { a } else { b };
+            return open(best.0).map(|x| Some(x.0));
+        }
+    }
+    Ok(None)
+}
+
 /// **THE CLOSED LEAF, AS A FREE FUNCTION — this signature IS rung 39's finding A.**
 ///
 /// Solve `(eta_HPC, pi_HPC)` self-consistently on the HP map. It reads NO LP quantity **except
@@ -2514,22 +2560,26 @@ pub fn hp_eta_loop_closed(
     let (h25, h3, pr25) = (wgas.h_c(tt25), wgas.h_c(tt3), wgas.pr_c(tt25));
     let tau_hpc = tt3 / tt25;
     let (mut eta, mut eta_prev, mut r_prev) = (eta_hpc_base, None, f64::NAN);
-    for pass in 0..TwoSpoolMapCore::ETA_MAX {
+    let at = |eta: f64| -> Result<(EtaLoop, f64), Abort> {
         let pi = wgas.pr_c(wgas.t_from_h_c(h25 + eta * (h3 - h25))) / pr25;
         // (†): pi_LPC-FREE by construction.
         let m = (a4 * pi_b * pi * mfp4 * powp(tt25 / tt4, 0.5) / (1.0 + f)) / mcorr_hp_d;
-        let n = cmap.try_solve_n(m, tau_hpc, tau_hpc_d)?;
-        let tgt = cmap.eta_c_at(eta_hpc_base, m / n, n);
+        let (n, tgt) = cmap.try_read(m, tau_hpc, tau_hpc_d, eta_hpc_base)?;
+        Ok((EtaLoop { eta, pi, m, n }, tgt))
+    };
+    for pass in 0..eta_passes(cmap) {
+        let (x, tgt) = at(eta)?;
         let r = tgt - eta;
-        if r.abs() <= TwoSpoolMapCore::ETA_TOL {
+        if r.abs() <= TwoSpoolMapCore::ETA_TOL || at_reference(cmap, pass, x.n, r) {
             counters::note_hp(pass as u64);
-            return Ok(EtaLoop { eta, pi, m, n });
+            return Ok(x);
         }
         let nxt = secant(eta, eta_prev, r, r_prev, tgt);
         eta_prev = Some(eta);
         r_prev = r;
         eta = nxt;
     }
+    if let Some((_, x)) = bracket_eta(cmap, eta_hpc_base, |e| at(e).map(|(x, t)| ((e, x), t)))? { return Ok(x); }
     Err(Abort(format!("rung-39 HP efficiency secant did not converge at Tt4={tt4}; moderate the HP map \
             coefficients or the throttle.")))
 }
@@ -2549,22 +2599,26 @@ pub fn lp_eta_loop_arrow(
     let (h2, h25, pr2) = (wgas.h_c(tt2), wgas.h_c(tt25), wgas.pr_c(tt2));
     let tau_lpc = tt25 / tt2;
     let (mut eta, mut eta_prev, mut r_prev) = (eta_lpc_base, None, f64::NAN);
-    for pass in 0..TwoSpoolMapCore::ETA_MAX {
+    let at = |eta: f64| -> Result<(EtaLoop, f64), Abort> {
         let pi = wgas.pr_c(wgas.t_from_h_c(h2 + eta * (h25 - h2))) / pr2;
         // (‡): carries pi_hpc — the ONE arrow.
         let m = (a4 * pi_b * pi_hpc * pi * mfp4 * powp(tt2 / tt4, 0.5) / (1.0 + f)) / mcorr_lp_d;
-        let n = cmap.try_solve_n(m, tau_lpc, tau_lpc_d)?;
-        let tgt = cmap.eta_c_at(eta_lpc_base, m / n, n);
+        let (n, tgt) = cmap.try_read(m, tau_lpc, tau_lpc_d, eta_lpc_base)?;
+        Ok((EtaLoop { eta, pi, m, n }, tgt))
+    };
+    for pass in 0..eta_passes(cmap) {
+        let (x, tgt) = at(eta)?;
         let r = tgt - eta;
-        if r.abs() <= TwoSpoolMapCore::ETA_TOL {
+        if r.abs() <= TwoSpoolMapCore::ETA_TOL || at_reference(cmap, pass, x.n, r) {
             counters::note_lp(pass as u64);
-            return Ok(EtaLoop { eta, pi, m, n });
+            return Ok(x);
         }
         let nxt = secant(eta, eta_prev, r, r_prev, tgt);
         eta_prev = Some(eta);
         r_prev = r;
         eta = nxt;
     }
+    if let Some((_, x)) = bracket_eta(cmap, eta_lpc_base, |e| at(e).map(|(x, t)| ((e, x), t)))? { return Ok(x); }
     Err(Abort(format!("rung-39 LP efficiency secant did not converge at Tt4={tt4}; moderate the LP map \
             coefficients or the throttle.")))
 }
@@ -2984,13 +3038,17 @@ impl TwoSpoolMapCore {
     pub fn pi_c_spool(
         &self, cmap: &ComponentMap, tau_d: f64, eta_base: f64, n: f64, phi: f64, tt_in: f64,
     ) -> f64 {
-        let gas = self.gas();
         let tau = 1.0 + (tau_d - 1.0) * cmap.psi(phi) * n * n;
         assert!(tau > 1.0,
                 "surge-margin map point does no work (tau<=1) at n={n:.4}, phi={phi:.4} — \
                  phi below the loading-law positive-work edge.");
+        self.pi_c_of(tau, cmap.eta_c_at(eta_base, phi, n), tt_in)
+    }
+
+    /// A compressor's pressure ratio from its temperature ratio and efficiency.
+    pub(crate) fn pi_c_of(&self, tau: f64, eta: f64, tt_in: f64) -> f64 {
+        let gas = self.gas();
         let tt_out = tt_in * tau;
-        let eta = cmap.eta_c_at(eta_base, phi, n);
         let (h_in, h_out) = (gas.h_c(tt_in), gas.h_c(tt_out));
         let tts = gas.t_from_h_c(h_in + eta * (h_out - h_in));
         gas.pr_c(tts) / gas.pr_c(tt_in)

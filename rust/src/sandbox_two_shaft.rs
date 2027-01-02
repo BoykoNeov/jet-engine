@@ -10,10 +10,12 @@
 //! both stall margins. A margin past its stall line is the word `past_stall_line`, never a number.
 
 use crate::engine::EngineResult;
-use crate::flown_turbofan::{split_rung109, FlownStall, FlownTurbofan, StallMargin, EDGE_TAG, NOT_SETTLED};
+use crate::flown_turbofan::{split_rung109, FlownStall, FlownTurbofan, StallMargin, EDGE_TAG, NOT_SETTLED, OFF_CHART};
 use crate::gas::{Abort, Gas};
 use crate::hp_vane::HpVane;
 use crate::jobj;
+use crate::map::ComponentMap;
+use crate::measured_chart::MeasuredChart;
 use crate::sandbox::{finite, or_null, outcome_json, ts_curves_on, ts_fan_points, ts_points_on, DoesNotRun, FanOutcome,
                      FlySettings, NozzleMode, Outcome, Settings};
 use crate::turbofan::{build_turbofan, FanStream, Turbofan, TurbofanResult};
@@ -83,9 +85,8 @@ pub fn build(s: &FlySettings) -> Result<TwoShaftFly, DoesNotRun> {
     let fl_d = d.flight();
     let design = tf.try_run(&fl_d, d.mdot).map_err(|e| words(e, "The design does not run: "))?;
     let c = split_rung109(&tf, &fl_d, d.mdot).map_err(|e| words(e, "The design does not split onto two shafts: "))?;
-    let ft = FlownTurbofan::with_charts(&tf.engine.gas, c, &fl_d, d.mdot,
-                                        s.fan_map.map().with_phi_surge(s.phi_surge_fan),
-                                        s.map.map().with_phi_surge(s.phi_surge));
+    let (fan, hp) = s.charts();
+    let ft = FlownTurbofan::with_charts(&tf.engine.gas, c, &fl_d, d.mdot, fan, hp);
     if s.hp_vane != HpVane::default() {
         ft.core().expect("two shafts").set_hp_vane(s.hp_vane);
     }
@@ -100,7 +101,9 @@ pub fn build(s: &FlySettings) -> Result<TwoShaftFly, DoesNotRun> {
 /// the physical refusal it found a little lower; its location is said in words too.
 pub fn words(e: Abort, lead: &str) -> DoesNotRun {
     let m = &e.0;
-    let plain = if m.starts_with("rung-97:") || m.starts_with("rung-104:") {
+    let plain = if m.starts_with(OFF_CHART) {
+        return DoesNotRun(format!("{lead}{} Model message: {m}", off_chart_words(m)));
+    } else if m.starts_with("rung-97:") || m.starts_with("rung-104:") {
         "The exhaust nozzle cannot pass the low-pressure turbine's flow against the outside air's pressure, however \
          little the turbine expands: the engine has no running point here. This is below idle; raise the throttle."
     } else if m.starts_with("rung-103:") {
@@ -127,6 +130,24 @@ pub fn words(e: Abort, lead: &str) -> DoesNotRun {
         String::new()
     };
     DoesNotRun(format!("{lead}{plain}{edge} Model message: {m}"))
+}
+
+/// RUNG 118: off a measured chart, in words: which compressor, beyond which edge of the test, and what would bring it back.
+fn off_chart_words(m: &str) -> String {
+    let who = ["fan", "low-pressure compressor", "high-pressure compressor"].into_iter().find(|w| m.contains(&format!("the {w} is"))).unwrap_or("compressor");
+    let why = if m.contains("past the stall line") {
+        "it would have to work past its stall line, where the air breaks away from the blades. Its chart has no point there: move the throttle, \
+         or change the fan or the bypass ratio on the Design view."
+    } else if m.contains("past the last reading") {
+        "it would have to pass more air than its blades let through at that speed. Raise the throttle, or fly slower."
+    } else if m.contains("faster than") {
+        "it would have to turn faster than the fastest speed tested. Lower the throttle."
+    } else if m.contains("slower than") {
+        "it would have to turn slower than the slowest speed tested, half the design speed. Raise the throttle."
+    } else {
+        "the readings give two different speeds for this flow and pressure and do not say which. Move the throttle a little."
+    };
+    format!("Outside NASA's test of the {who}: {why}")
 }
 
 /// One two-shaft fly run: the frozen engine and its point with both stall margins.
@@ -211,7 +232,7 @@ pub(crate) fn point_json_on(s: &FlySettings, ft: &FlownTurbofan, d: &TurbofanRes
             "n_fan" => p.n_fan_corr, "phi_fan" => p.phi_fan, "m_fan" => p.n_fan_corr * p.phi_fan,
             "n_hp" => p.n_hp_corr, "phi_hp" => p.phi_hp, "m_hp" => p.n_hp_corr * p.phi_hp,
             "stall_fan" => margin_json(st.fan), "stall_hp" => margin_json(st.hp),
-            "phi_surge_fan" => m.map_lp().phi_surge, "phi_surge_hp" => m.map_hp().phi_surge,
+            "phi_surge_fan" => phi_stall(m.map_lp(), p.n_fan_corr), "phi_surge_hp" => phi_stall(m.map_hp(), p.n_hp_corr),
             "fan_map" => s.fan_map.key(), "hp_map" => s.map.key(),
             "core_choked" => Json::Int(p.core_choked(s.p0) as i64), "fan_choked" => fan_choked,
             "mdot_core" => p.mdot_core, "mdot_total" => p.mdot_core * (1.0 + p.alpha),
@@ -261,6 +282,30 @@ pub(crate) fn running_json(s: &FlySettings, st: &FlownStall) -> Json {
     }
 }
 
+/// The flow coefficient at stall: the typed one, or on a measured chart the reading at the point's own speed (rung 118).
+fn phi_stall(map: ComponentMap, n: f64) -> f64 {
+    map.measured.map_or(map.phi_surge, |c| c.stall(n).expect("a flown point's speed was tested").phi)
+}
+
+/// RUNG 118: a measured chart for drawing, at the speeds [`map_lines`] draws and no faster than tested: each line from its stall end to
+/// its last reading, and the stall ends joined.
+fn measured_lines(m: &TwoSpoolMapCore, c: &MeasuredChart, fan: bool, alpha: f64) -> Json {
+    let at = |beta: f64, n: f64| {
+        let p = c.at(beta, n).expect("a speed tested");
+        let pi = if !fan {
+            m.pi_c_of(1.0 + (m.tau_hpc_d - 1.0) * p.rise(), m.base.eta_hpc + p.deta, m.tt25_d)
+        } else if m.base.fan.is_some() {
+            m.pi_fan_of(1.0 + (m.tau_fan_d - 1.0) * p.rise(), -p.deta, alpha, m.tt2_d)
+        } else {
+            m.pi_c_of(1.0 + (m.tau_lpc_d - 1.0) * p.rise(), m.base.eta_lpc + p.deta, m.tt2_d)
+        };
+        Json::List(vec![Json::Float(p.m()), Json::Float(pi)])
+    };
+    let speeds = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+    let lines = speeds.iter().map(|&n| jobj! { "n" => n, "points" => Json::List((0..=24).map(|i| at(i as f64 / 24.0, n)).collect()) }).collect();
+    jobj! { "speed_lines" => Json::List(lines), "stall_line" => Json::List((0..=20).map(|i| at(0.0, 0.5 + 0.025 * i as f64)).collect()) }
+}
+
 /// A chart's pressure ratio at `(n, φ)` for drawing, `None` where its speed line does no work (`ψ(φ) ≤ 0`).
 fn chart_pi(m: &TwoSpoolMapCore, fan: bool, n: f64, phi: f64, alpha: f64) -> Option<f64> {
     let cmap = if fan { m.map_lp() } else { m.map_hp() };
@@ -289,7 +334,9 @@ pub(crate) fn map_lines_of(ft: &FlownTurbofan) -> Json {
     let m = ft.map_core().expect("two shafts");
     let alpha_d = ft.components.alpha;
     let chart = |fan: bool| {
-        let phi_s = if fan { m.map_lp().phi_surge } else { m.map_hp().phi_surge };
+        let map = if fan { m.map_lp() } else { m.map_hp() };
+        if let Some(c) = map.measured { return measured_lines(m, c, fan, alpha_d); }
+        let phi_s = map.phi_surge;
         let (mut speed, mut stall) = (Vec::new(), Vec::new());
         for k in 0..=7 {
             let n = 0.5 + 0.1 * k as f64;

@@ -855,6 +855,7 @@ impl FlownTwoCooling {
             n_fan_corr: p.map[1].1, phi_fan: p.map[1].0 / p.map[1].1, n_hp_corr: p.map[0].1, phi_hp: p.map[0].0 / p.map[0].1,
             stations,
         };
+        let point = self.ft.on_charts(point)?;
         let dh_stage = p.t.dh;
         let gas = Some(Rc::new(own.unwrap_or_else(|| b.gas().clone())));
         Ok(TwoCooledPoint { point, rows, open, margin, stages, dh_stage, passes, gas, burnt,

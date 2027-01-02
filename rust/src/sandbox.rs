@@ -1245,17 +1245,20 @@ pub enum MapShape {
     Pressure,
     /// A tilted efficiency island (`ComponentMap::surge_tilted`).
     Tilted,
+    /// RUNG 118: NASA's readings, its two-stage fan's on the fan's knob and its compressor 74A's on the HP compressor's. Two shafts,
+    /// steady ([`FlySettings::charts`], [`measured_refusal`]). Not in [`ALL`](Self::ALL), the invented shapes.
+    Nasa,
 }
 
 impl MapShape {
     pub const ALL: [MapShape; 3] = [MapShape::Flow, MapShape::Pressure, MapShape::Tilted];
 
     pub fn key(self) -> &'static str {
-        match self { MapShape::Flow => "flow", MapShape::Pressure => "pressure", MapShape::Tilted => "tilted" }
+        match self { MapShape::Flow => "flow", MapShape::Pressure => "pressure", MapShape::Tilted => "tilted", MapShape::Nasa => "nasa" }
     }
 
     fn from_key(k: &str) -> Result<Self, String> {
-        MapShape::ALL.into_iter().find(|m| m.key() == k).ok_or_else(|| format!("unknown map shape {k:?}"))
+        MapShape::ALL.into_iter().chain([MapShape::Nasa]).find(|m| m.key() == k).ok_or_else(|| format!("unknown map shape {k:?}"))
     }
 
     pub fn map(self) -> ComponentMap {
@@ -1263,6 +1266,7 @@ impl MapShape {
             MapShape::Flow => ComponentMap::surge_flow(),
             MapShape::Pressure => ComponentMap::surge_pressure(),
             MapShape::Tilted => ComponentMap::surge_tilted(),
+            MapShape::Nasa => panic!("rung-118: which machine was measured depends on the knob: FlySettings::charts"),
         }
     }
 }
@@ -1335,6 +1339,17 @@ impl FlySettings {
                       p0: design.p0, m0: design.m0, map: MapShape::Flow, phi_surge: PHI_SURGE_DEFAULT,
                       ab: None, tt7: design.tt7, a8_ratio: 1.0, a8_match: false, hp_vane: HpVane::default(),
                       fan_map: MapShape::Flow, phi_surge_fan: PHI_SURGE_DEFAULT, cooling: None, cool_line_full: false }
+    }
+
+    /// The two compressors' charts on two shafts, the fan's first: each shape with its typed stall line, or NASA's readings with their
+    /// own (rung 118).
+    pub fn charts(&self) -> (ComponentMap, ComponentMap) {
+        use crate::measured_chart::MeasuredChart;
+        let one = |shape: MapShape, typed: f64, nasa: fn() -> &'static MeasuredChart| match shape {
+            MapShape::Nasa => ComponentMap::measured(nasa()),
+            formula => formula.map().with_phi_surge(typed),
+        };
+        (one(self.fan_map, self.phi_surge_fan, MeasuredChart::fan), one(self.map, self.phi_surge, MeasuredChart::core))
     }
 
     /// The afterburner flown: the design's hardware knobs, this flight's temperature.
@@ -1454,6 +1469,7 @@ impl FlySettings {
 /// the captured design), and the off-design solver's own limits are named in plain words.
 pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
     let no = |m: &str| Err(DoesNotRun(m.to_string()));
+    measured_refusal(s)?;
     // RUNG 111: a turbofan flies (two shafts, `sandbox_two_shaft`); that engine's own refusals are there.
     crate::sandbox_two_shaft::precheck(s)?;
     if s.design.compressor_polytropic || s.design.turbine_polytropic {
@@ -1508,6 +1524,22 @@ pub fn fly_precheck(s: &FlySettings) -> Result<(), DoesNotRun> {
             "The throttle ({:.0} K) is not above the temperature the air already has entering the compressor \
              ({:.0} K, heated by the flight speed), so the burner would have to cool it before it is even \
              compressed. Raise the throttle.", s.tt4, st0.tt)));
+    }
+    Ok(())
+}
+
+/// RUNG 118: where NASA's measured charts are not built in yet, in words.
+fn measured_refusal(s: &FlySettings) -> Result<(), DoesNotRun> {
+    let two = crate::sandbox_two_shaft::two_shafts(s);
+    if s.map != MapShape::Nasa && (s.fan_map != MapShape::Nasa || !two) { return Ok(()); }
+    let no = |m: &str| Err(DoesNotRun(m.to_string()));
+    if !two {
+        return no("NASA's measured charts are for the engine with two shafts: one was measured on a fan, the other on a core compressor. \
+                   Pick one of the invented chart shapes, or set the fan pressure ratio above 1 on the Design view.");
+    }
+    if s.ab.is_some() && s.design.mixer().is_none() {
+        return no("The afterburner of the two-shaft engine without a mixed exhaust is not built for NASA's measured charts yet. Pick one of \
+                   the invented chart shapes, or remove the afterburner.");
     }
     Ok(())
 }

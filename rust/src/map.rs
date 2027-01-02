@@ -109,6 +109,7 @@ use crate::components::ram_recovery;
 use crate::engine::{Engine, FlightCondition, Performance};
 use crate::gas::{powp, Abort, FlowState};
 use crate::matcher::{Branch, OffDesignMatcher, OffDesignResult, Rebuilt};
+use crate::measured_chart::MeasuredChart;
 
 thread_local! {
     /// How many times [`ComponentMap::psi`] has been called on this thread.
@@ -252,6 +253,11 @@ pub struct ComponentMap {
     /// P1, and it is what makes the rung's reduce an INVARIANCE OVER `C` rather than an identity
     /// at one value.
     pub capacity: f64,
+    /// **RUNG 118's MEASURED CHART**, in place of this struct's formulas for the compressor (`a b c sigma l phi_surge vsv`
+    /// are then not read; the turbine's `a_t` still is). `None`: the formulas, untouched. Only [`try_read`](Self::try_read)
+    /// reads it; a caller that asks for a formula here ([`psi`](Self::psi), [`eta_c_at`](Self::eta_c_at), …) is a route the
+    /// chart has not been built into, and stops.
+    pub measured: Option<&'static MeasuredChart>,
 }
 
 impl ComponentMap {
@@ -259,7 +265,7 @@ impl ComponentMap {
     /// to rung 31.
     pub const fn flat() -> Self {
         Self { a: 0.0, b: 0.0, c: 0.0, sigma: 0.0, a_t: 0.0, l: 0.0, phi_surge: 0.0,
-               vsv: 0.0, capacity: 0.0 }
+               vsv: 0.0, capacity: 0.0, measured: None }
     }
 
     /// Representative shape 1 of 3 — curvature concentrated in FLOW. Moderated so `eta_c` stays
@@ -267,20 +273,20 @@ impl ComponentMap {
     /// magnitude is disclaimed.
     pub const fn flow_dominated() -> Self {
         Self { a: 0.25, b: 0.05, c: 0.0, sigma: 0.3, a_t: 0.02, l: 0.0, phi_surge: 0.0,
-               vsv: 0.0, capacity: 0.0 }
+               vsv: 0.0, capacity: 0.0, measured: None }
     }
 
     /// Representative shape 2 of 3 — curvature concentrated in SPEED.
     pub const fn pressure_dominated() -> Self {
         Self { a: 0.05, b: 0.20, c: 0.0, sigma: 0.3, a_t: 0.02, l: 0.0, phi_surge: 0.0,
-               vsv: 0.0, capacity: 0.0 }
+               vsv: 0.0, capacity: 0.0, measured: None }
     }
 
     /// Representative shape 3 of 3 — a TILTED island (`c != 0`), which the other two do not
     /// exercise.
     pub const fn tilted() -> Self {
         Self { a: 0.12, b: 0.12, c: 0.08, sigma: 0.6, a_t: 0.02, l: 0.0, phi_surge: 0.0,
-               vsv: 0.0, capacity: 0.0 }
+               vsv: 0.0, capacity: 0.0, measured: None }
     }
 
     // RUNG 34 — the SURGE-REALISTIC shapes. The linear loading slope `l > 0` makes the speed
@@ -296,19 +302,46 @@ impl ComponentMap {
     /// Curvature concentrated in FLOW.
     pub const fn surge_flow() -> Self {
         Self { a: 0.20, b: 0.05, c: 0.0, sigma: 0.1, a_t: 0.02, l: 0.7, phi_surge: 0.0,
-               vsv: 0.0, capacity: 0.0 }
+               vsv: 0.0, capacity: 0.0, measured: None }
     }
 
     /// Curvature concentrated in PRESSURE.
     pub const fn surge_pressure() -> Self {
         Self { a: 0.08, b: 0.15, c: 0.0, sigma: 0.1, a_t: 0.02, l: 1.0, phi_surge: 0.0,
-               vsv: 0.0, capacity: 0.0 }
+               vsv: 0.0, capacity: 0.0, measured: None }
     }
 
     /// A TILTED island (`c != 0`), which the other two do not exercise.
     pub const fn surge_tilted() -> Self {
         Self { a: 0.14, b: 0.10, c: 0.06, sigma: 0.2, a_t: 0.02, l: 0.85, phi_surge: 0.0,
-               vsv: 0.0, capacity: 0.0 }
+               vsv: 0.0, capacity: 0.0, measured: None }
+    }
+
+    /// RUNG 118. A compressor chart made of readings, its turbine on rung 34's efficiency slope (D6).
+    pub const fn measured(chart: &'static MeasuredChart) -> Self {
+        Self { a_t: Self::surge_flow().a_t, measured: Some(chart), ..Self::flat() }
+    }
+
+    fn formula_only(&self, what: &str) {
+        assert!(self.measured.is_none(), "rung-118: {what} has no formula on a measured chart: this route is not built for one");
+    }
+
+    /// RUNG 118: THE CHART READ BACKWARDS, one call — the corrected speed at a flow and a temperature ratio, and the efficiency
+    /// there. On the formulas: [`try_solve_n`](Self::try_solve_n) then [`eta_c_at`](Self::eta_c_at), line for line. On a measured
+    /// chart: its [`trial`](MeasuredChart::trial) — the FINISHED point must be asked of [`MeasuredChart::find`]. The speed search's
+    /// range and its words at either end are the formulas' own: an outer search reads them to know which way to go.
+    pub fn try_read(&self, m: f64, tau: f64, tau_d: f64, eta_base: f64) -> Result<(f64, f64), Abort> {
+        let Some(chart) = self.measured else {
+            let n = self.try_solve_n(m, tau, tau_d)?;
+            return Ok((n, self.eta_c_at(eta_base, m / n, n)));
+        };
+        let rise = (tau - 1.0) / (tau_d - 1.0);
+        let end = |side: f64| Err(Abort(format!("speed-line bracket fails for (m={m}, tau_c={tau}): {side}, {side}")));
+        if !(rise > 0.0 && m > 0.0) { return end(1.0); }
+        let p = chart.trial(m, rise);
+        if p.n < 0.1 { return end(1.0); }
+        if p.n > 2.0 { return end(-1.0); }
+        Ok((p.n, eta_base + p.deta))
     }
 
     /// RUNG 36. A copy of this map carrying a surge line at stall flow coefficient `phi_surge`.
@@ -349,7 +382,7 @@ impl ComponentMap {
     /// `vsv != 0` ⇒ `false`, `capacity != 0` ⇒ still `true`.
     pub fn is_flat(&self) -> bool {
         self.a == 0.0 && self.b == 0.0 && self.c == 0.0 && self.sigma == 0.0
-            && self.a_t == 0.0 && self.l == 0.0 && self.vsv == 0.0
+            && self.a_t == 0.0 && self.l == 0.0 && self.vsv == 0.0 && self.measured.is_none()
     }
 
     // --- RUNG 53: the variable stator ------------------------------------------------------
@@ -564,6 +597,7 @@ impl ComponentMap {
     /// DIRECTLY, on a 40 000-point grid with a vacuity guard, at
     /// `rung32.rs::the_three_squares_are_multiplies_not_pow_calls`.
     pub fn psi(&self, phi: f64) -> f64 {
+        self.formula_only("the loading law");
         PSI_CALLS.with(|c| c.set(c.get() + 1));
         let u = phi - 1.0;
         let base = 1.0 - self.sigma * (u * u) - self.l * u;
@@ -604,6 +638,7 @@ impl ComponentMap {
     /// Here Python writes `(...) ** 0.5` on a non-literal exponent expression, so the faithful
     /// spelling is `powp(x, 0.5)`.
     pub fn phi_max(&self, psi_floor: f64) -> f64 {
+        self.formula_only("the largest flow");
         let a = self.vsv * (1.0 + self.l);
         PHI_MAX_ARMS.with(|c| {
             let mut v = c.get();
@@ -634,6 +669,7 @@ impl ComponentMap {
 
     /// Compressor efficiency read off the island at `(flow coefficient, corrected speed)`.
     pub fn eta_c_at(&self, base: f64, flowcoef: f64, n: f64) -> f64 {
+        self.formula_only("the efficiency island");
         let (u, v) = (flowcoef - 1.0, n - 1.0);
         base - self.a * (u * u) - self.b * (v * v) - self.c * u * v
     }
