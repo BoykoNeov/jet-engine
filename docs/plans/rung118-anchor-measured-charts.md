@@ -7,7 +7,7 @@ knobs; the three invented shapes stay and stay the default. Shipped as KNOBS: a 
 
 **Staging, each green and pushed:** this anchor and the data → the chart alone, its gates → *Fly it* steady → the slam → the scores → the page (Windows build) → close-out.
 
-**Status:** no rung-118 code exists and no engine has been run on these charts. **Disclosed:** § 2's overlay was worked out before § 4 was written, so § 4 is informed by it; § 4 says what that arithmetic cannot know.
+**Status:** the chart alone is built (`rust/src/measured_chart.rs`, § 5); no engine has been run on it. §§ 1 to 4 stand as frozen; § 5 corrects two things in them. **Disclosed:** § 2's overlay was worked out before § 4 was written, so § 4 is informed by it; § 4 says what that arithmetic cannot know.
 
 ## 1. GIVENS
 
@@ -102,4 +102,36 @@ sampling is refined: the table reader is tested on an answer known in advance. (
 
 ## 5. Build record
 
-Empty.
+### 5.1 The chart alone (2027-01-02)
+
+`rust/src/measured_chart.rs`, gates in `rust/tests/rung118_chart.rs`. Nothing calls it yet, so gate 1 holds by construction.
+
+| gate | result |
+|---|---|
+| 2, the chart's half | the reference reading comes back at `n` = `φ` = `ψ` = 1 on both, with room for rounding at the top edge |
+| 3, fan | **missed as written, for the table's own reason.** All 21 rows come back to rounding in temperature ratio and efficiency. Pressure ratio made from those two is off by up to 0.6 %: the report's three columns disagree by that much (§ 1) |
+| 3, 74A | 91 pressures back within 1.3e-5 (the temperature is made from the pressure, so this tests the reader, not the data) |
+| 4 | **fan: one speed everywhere. 74A: two speeds in one corner,** 0.01 % of the chart: the last 6 % of its lines between 95 and 100 % speed, where digitised points step back by about the reading error. The two are at most 0.004 apart; the chart refuses there and names both (D4) |
+| 5, the chart's half | rung 34's formula sampled as a test comes back; each halving of the spacing leaves about a quarter of the error |
+| 6 | each of the four edges refuses by its own name |
+| 7, the chart's half | it overturned D5: below |
+
+**D5 amended, before any engine ran.** Pairing 74A's two plots by length along the line gave readings up to 1.4 kg/s apart (80 % line: the pressure at 23.22 kg/s took the efficiency at 21.86) and efficiencies up to 3 points wrong. Both
+plots have the same flow axis, so the shipped pairing is by flow, in order along the line, with length deciding only on the vertical end. It also shrank the fold of gate 4 eightfold, which nothing in it aims at. By flow alone,
+the vertical end moves by up to 3.5 points: there the data itself does not say. The reference efficiency becomes 0.854 (was 0.850).
+
+**§ 2's first table, as built** (each `φ` now uses its reading's own speed, not its line's mean):
+
+| speed | fan: stall `φ`, largest, best efficiency | | speed | 74A: stall `φ`, largest, best efficiency |
+|---|---|---|---|---|
+| 100 % | 0.982, 1.008, +0.005 | | 100 % | 0.927, 1.035, +0.006 |
+| 90 % | 0.908, 1.006, +0.021 | | 90 % | 0.906, 1.076, +0.026 |
+| 80 % | 0.828, 0.993, +0.030 | | 80 % | 0.860, 1.026, +0.038 |
+| 70 % | 0.814, 0.998, +0.022 | | 70 % | 0.836, 0.970, +0.045 |
+| 50 % | 0.770, 0.967, +0.034 | | 50 % | 0.692, 0.941, +0.006 |
+
+**§ 2's overlay had an error.** In cruise at 1000 and 900 K it put the fan at `n` 0.784 and 0.741. Those two points are PAST the fan's last reading: the scratch search took the jump at the choked edge for an answer. Standing at
+900 K the fan is slower than any speed tested, not past stall. The other fan points stand within 0.006, and the HP points within 0.005 in `n` and `φ`. What it means for § 4, which stays as frozen: T4's second half and T6 speak of cruise at 1000 K and
+under, where the engine may now have no point to score.
+
+**Next:** *Fly it* steady on these charts.

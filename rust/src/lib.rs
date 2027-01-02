@@ -182,6 +182,7 @@ pub mod limited_bleed;
 pub mod map;
 pub mod march;
 pub mod matcher;
+pub mod measured_chart;
 pub mod metal_temperature;
 pub mod nox;
 pub mod panels;
