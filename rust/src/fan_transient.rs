@@ -86,14 +86,29 @@ pub fn try_fan_at(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: f6
     let map = c.map_lp();
     let m_fan = (1.0 + alpha) / (1.0 + fan.bypass.alpha) * m_core;
     let phi = m_fan / n;
+    let dtau = (c.tau_fan_d - 1.0) * map.psi(phi) * n * n;
+    fan_at_rise(c, gas, fan, (tt2, pt2), (m_fan, phi), dtau, || map.eta_c_at(0.0, phi, n), alpha)
+}
+
+/// RUNG 118: the same fan where the chart has been read already, `rise` its work and `deta` its efficiency, both against design.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fan_on(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, face: (f64, f64), flow: (f64, f64), rise: f64, deta: f64, alpha: f64)
+    -> Result<FanClose, Abort> {
+    fan_at_rise(c, gas, fan, face, flow, (c.tau_fan_d - 1.0) * rise, || deta, alpha)
+}
+
+/// The fan making the mean temperature rise `dtau·Tt2` at `(flow, φ)`, `alpha` of its air around the core.
+#[allow(clippy::too_many_arguments)]
+fn fan_at_rise(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, (tt2, pt2): (f64, f64), (m_fan, phi): (f64, f64), dtau: f64,
+               island: impl Fn() -> f64, alpha: f64) -> Result<FanClose, Abort> {
     let h2 = gas.h_c(tt2);
     // The blade speed sets the MASS-AVERAGED rise (rung 111 D1).
-    let dh = gas.h_c(tt2 * (1.0 + (c.tau_fan_d - 1.0) * map.psi(phi) * n * n)) - h2;
+    let dh = gas.h_c(tt2 * (1.0 + dtau)) - h2;
     if !(dh > 0.0) {
         return Err(Abort(format!("rung-114: the fan does no work at flow coefficient {phi:.3}.")));
     }
     // One island for both streams (D2).
-    let drop = -map.eta_c_at(0.0, phi, n);
+    let drop = -island();
     let (eta_root, eta_tip) = (c.base.eta_lpc - drop, fan.bypass.eta_f - drop);
     if !(eta_root > 0.0 && eta_tip > 0.0) {
         return Err(Abort(format!("rung-114: the fan is off its chart at flow coefficient {phi:.3}: no efficiency is left.")));
@@ -127,17 +142,23 @@ pub fn flux(fan: &FanHw, s13: &FlowState, p0: f64, gas: &Gas) -> f64 {
     pt * gas.pr_c(t) / pr / (r * t) * (2.0 * (h - gas.h_c(t))).sqrt()
 }
 
+/// What the fan nozzle passes of this fan's air, over the design core flow (both corrected).
+pub(crate) fn nozzle_passes(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, f: &FanClose, p0: f64) -> f64 {
+    let s13 = f.s13();
+    let blow = match c.base.steady_lp.get() {
+        // RUNG 117: into a mixer, the mixer's own law (rung 116's build record 4).
+        SteadyLp::Room { .. } => crate::mixer::bypass_flux(gas, &FlowState { pt: fan.bypass.pi_fn * s13.pt, ..s13 }, p0),
+        _ => flux(fan, &s13, p0, gas),
+    };
+    fan.a18 * blow * powp(f.tt2, 0.5) / f.pt2 / c.mcorr_lp_d
+}
+
 /// The bypass air asked for less what the fan nozzle passes, over the design core flow (both corrected).
 pub fn split_residual(c: &TwoSpoolMapCore, gas: &Gas, fan: &FanHw, tt2: f64, pt2: f64, p0: f64, n: f64, m_core: f64, alpha: f64)
     -> Result<f64, Abort> {
     // Past the end of the speed line the fan makes no pressure, so its nozzle passes nothing.
-    let blow = |s13: &FlowState| match c.base.steady_lp.get() {
-        // RUNG 117: into a mixer, the mixer's own law (rung 116's build record 4).
-        SteadyLp::Room { .. } => crate::mixer::bypass_flux(gas, &FlowState { pt: fan.bypass.pi_fn * s13.pt, ..*s13 }, p0),
-        _ => flux(fan, s13, p0, gas),
-    };
     let passed = match try_fan_at(c, gas, fan, tt2, pt2, n, m_core, alpha) {
-        Ok(f) => fan.a18 * blow(&f.s13()) * powp(tt2, 0.5) / pt2 / c.mcorr_lp_d,
+        Ok(f) => nozzle_passes(c, gas, fan, &f, p0),
         Err(_) => 0.0,
     };
     Ok(alpha * m_core - passed)

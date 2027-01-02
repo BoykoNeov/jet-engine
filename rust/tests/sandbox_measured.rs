@@ -2,7 +2,7 @@
 use turbojet::afterburner::AbMode;
 use turbojet::flown_cooling::Shares;
 use turbojet::sandbox::{call, FlySettings, GasModel, MapShape, Settings};
-use turbojet::sandbox_transient::SlamSettings;
+use turbojet::sandbox_transient::{SlamSettings, ThrottleMode};
 use turbojet::visuals::Json;
 
 fn nasa(d: Settings) -> FlySettings { FlySettings { fan_map: MapShape::Nasa, map: MapShape::Nasa, ..FlySettings::at_design(d) } }
@@ -97,14 +97,70 @@ fn refusals_in_words() {
     let fly = |s: FlySettings| ask("fly", "fly", s.to_json());
     says(fly(nasa(Settings { pi_f: 1.0, ..Settings::defaults() })), "for the engine with two shafts");
     says(fly(FlySettings { ab: Some(AbMode::Lit), a8_match: true, ..nasa(Settings::defaults()) }), "not built for NASA's measured charts yet");
-    for (fan_map, map) in [(MapShape::Nasa, MapShape::Flow), (MapShape::Flow, MapShape::Nasa)] {
-        let s = SlamSettings { fly: FlySettings { fan_map, map, ..nasa(fan()) }, ..SlamSettings::defaults() };
-        says(ask("slam", "slam", s.to_json()), "The throttle slam is not built");
-    }
     let sea = |d: Settings, tt4: f64| FlySettings { t0: 288.15, p0: 101_325.0, m0: 0.0, tt4, ..nasa(d) };
     let wide = Settings { alpha: 6.0, ..fan() };
     says(fly(sea(wide, 1200.0)), "Outside NASA's test of the high-pressure compressor: it would have to work past its stall line");
     says(fly(FlySettings { tt4: 950.0, ..nasa(wide) }), "Outside NASA's test of the fan: it would have to pass more air");
     says(fly(FlySettings { tt4: 1540.0, ..nasa(fan()) }), "faster than the fastest speed tested");
     says(fly(FlySettings { tt4: 1200.0, ..nasa(Settings::defaults()) }), "Outside NASA's test of the low-pressure compressor");
+}
+
+fn slam(fly: FlySettings, from: f64, to: f64, mode: ThrottleMode) -> Json {
+    ask("slam", "slam", SlamSettings { fly, from, to, ramp: 0.52, settle: 1.0, mode, weights: true }.to_json())
+}
+fn list(j: &Json, path: &[&str]) -> Vec<f64> {
+    let mut x = j;
+    for k in path { x = x.get(k).unwrap_or_else(|| panic!("no {k} in {}", j.dump_compact())) }
+    let Json::List(v) = x else { panic!("{path:?}") };
+    v.iter().map(|x| match x { Json::Float(v) => *v, o => panic!("{o:?}") }).collect()
+}
+/// One slam that runs through: every point right of its stall line, which is read at the point's own speed; its start is *Fly it*'s point.
+fn runs(name: &str, fly: FlySettings) {
+    for mode in ThrottleMode::ALL {
+        let t = std::time::Instant::now();
+        let j = slam(fly, 1420.0, 1470.0, mode);
+        assert!(j.get("reason").is_none(), "{name}: {}", j.dump_compact());
+        assert_eq!(num(&j, &["stopped"]), 0.0, "{name}: {}", j.get("stop").unwrap().dump_compact());
+        let f = ask("fly", "fly", FlySettings { tt4: 1420.0, ..fly }.to_json());
+        for (a, b) in [("phi_lp", "phi_fan"), ("phi_hp", "phi_hp"), ("nu_lp", "nu_fan"), ("nu_hp", "nu_hp")] {
+            let (x, y) = (list(&j, &["two", a])[0], num(&f, &["two", b]));
+            assert!((x / y - 1.0).abs() < 1e-6, "{name}: the slam starts at {a} {x}, Fly it stands at {y}");
+        }
+        for (phi, stall, on) in [("phi_lp", "phi_stall_fan", fly.fan_map), ("phi_hp", "phi_stall_hp", fly.map)] {
+            if on != MapShape::Nasa { assert!(j.get("two").unwrap().get(stall).is_none()); continue }
+            let (p, s) = (list(&j, &["two", phi]), list(&j, &["two", stall]));
+            assert!(p.iter().zip(&s).all(|(p, s)| p > s) && s.iter().any(|x| (x - s[0]).abs() > 1e-4), "{name} {phi}");
+        }
+        println!("{name} {mode:?}: {} points in {:.1?}", list(&j, &["s"]).len(), t.elapsed());
+    }
+}
+#[test] fn slams_two_nozzles() { runs("two nozzles", nasa(fan())); runs("reacting", FlySettings { gas: GasModel::Reacting, ..nasa(fan()) }) }
+#[test] fn slams_one_chart_of_each() {
+    runs("an invented HP chart", FlySettings { map: MapShape::Tilted, ..nasa(fan()) });
+    runs("an invented fan chart", FlySettings { fan_map: MapShape::Pressure, ..nasa(fan()) });
+}
+#[test] fn slams_cooled() { for c in [Shares::ReSet, Shares::Fixed] { runs("cooled", FlySettings { cooling: Some(c), ..nasa(fan()) }) } }
+#[test] fn slams_no_bypass() { runs("no bypass", nasa(Settings::defaults())) }
+#[test] fn slams_mixed() { runs("mixed", nasa(mixed())) }
+#[test] fn slams_mixed_cooled() { runs("mixed, cooled", FlySettings { cooling: Some(Shares::ReSet), ..nasa(mixed()) }) }
+
+/// A slam that reaches an edge ends there and says so: the kind, the words, and which compressor, cooled or not. From full throttle and to
+/// it, the end is *Fly it*'s design point.
+#[test]
+fn slams_that_stop_say_why() {
+    let wide = Settings { alpha: 6.0, ..fan() };
+    for fly in [nasa(fan()), nasa(wide), FlySettings { cooling: Some(Shares::ReSet), ..nasa(fan()) }] {
+        for mode in ThrottleMode::ALL {
+            let j = slam(fly, 1150.0, 1500.0, mode);
+            let stop = j.get("stop").unwrap_or_else(|| panic!("{}", j.dump_compact())).dump_compact();
+            println!("{stop}");
+            assert!(stop.contains(r#""kind":"stall""#) && stop.contains("high-pressure compressor") && stop.contains("past the stall line"));
+            assert!(!stop.contains("rung-118"), "the tag stays inside");
+            assert_eq!(num(&j, &["end", "two", "nu_lp"]), num(&ask("fly", "fly", FlySettings { tt4: 1500.0, ..fly }.to_json()), &["two", "nu_fan"]));
+        }
+    }
+    let j = slam(nasa(fan()), 1500.0, 1350.0, ThrottleMode::Fuel);
+    assert_eq!(num(&j, &["stopped"]), 0.0, "{}", j.get("stop").unwrap().dump_compact());
+    let j = slam(nasa(wide), 950.0, 1400.0, ThrottleMode::Fuel).dump_compact();
+    assert!(j.contains("At the starting throttle") && j.contains("Outside NASA's test of the fan"), "{j}");
 }

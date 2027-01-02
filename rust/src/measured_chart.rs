@@ -1,7 +1,7 @@
 //! RUNG 118, the chart alone — A COMPRESSOR CHART MADE OF READINGS, in place of rung 32's formula.
 //!
 //! Anchor: `docs/plans/rung118-anchor-measured-charts.md`. An engine reads it through
-//! `ComponentMap::try_read` (the two-shaft steady engines; the slam is the next step).
+//! `ComponentMap::try_read` (the two-shaft steady engines) and, in a slam, through `crate::chart_forward`, which reads it along its lines.
 //!
 //! # The equations
 //!
@@ -42,6 +42,9 @@ use crate::gas::Abort;
 const EDGE: f64 = 1e-7;
 /// Room beyond the fastest line, where every engine's design point sits: the cooled engine's own loops close it only to 2e-6.
 const TOP: f64 = 1e-5;
+/// Room beyond the fastest line for a slam's instants, the line's shape kept: how far apart the speeds of one line's own readings are (the
+/// fan's "100 %" line was read at 100.1 to 100.4 %).
+const OVER: f64 = 0.003;
 /// Steps per cell in [`zeros`].
 const CUTS: usize = 8;
 
@@ -428,6 +431,29 @@ impl MeasuredChart {
             }
         }
         if m - stall.m() < last.m() - m { stall } else { last }
+    }
+
+    /// The chart read FORWARD, at a speed and a place on the line, carried on past its edges without a step for a search's passing points
+    /// (`chart_forward`): `β` down to −1 (no flow, the stall end's rise), up to 2 (the last reading's flow, next to no rise); beyond the
+    /// speeds tested the end line's shape.
+    pub fn forward(&self, beta: f64, n: f64) -> Place {
+        let (lo, hi) = self.speeds();
+        let p = self.at(beta.clamp(0.0, 1.0), n.clamp(lo, hi)).unwrap();
+        let (phi, psi) = if beta < 0.0 { (p.phi * (1.0 + beta), p.psi) } else if beta > 1.0 { (p.phi, p.psi * f64::max(2.0 - beta, 1e-3)) } else { (p.phi, p.psi) };
+        Place { n, beta, phi, psi, deta: p.deta }
+    }
+
+    /// Whether a point read by [`Self::forward`] stands on the chart, or which edge it is beyond. Left of stall it has less flow than the
+    /// stall end; past the last reading, less rise than that reading. A point of the chart has neither. Up to [`OVER`] above the fastest line
+    /// counts as on it.
+    pub fn within(&self, n: f64, phi: f64, rise: f64) -> Result<(), Abort> {
+        let (top, held) = (self.speeds().1, f64::min(n, self.speeds().1));
+        let held = if n <= top * (1.0 + OVER) { held } else { n };
+        let (stall, last) = (self.at(0.0, held)?, self.at(1.0, held)?);
+        let at = format!("(speed {n:.3}, flow {:.3}, rise {rise:.3} of design)", phi * n);
+        if phi < stall.phi * (1.0 - EDGE) { return Err(self.outside(format!("past the stall line {at}"))); }
+        if rise / (n * n) < last.psi * (1.0 - EDGE) { return Err(self.outside(format!("past the last reading, where the blades choke {at}"))); }
+        Ok(())
     }
 
     /// Where a line's end (`β` 0 or 1) gives this rise, the end lines' shapes kept beyond the speeds tested.

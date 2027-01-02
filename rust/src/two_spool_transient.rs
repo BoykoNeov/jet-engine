@@ -2202,19 +2202,26 @@ fn r40_try_close(
     let (h2, pr2) = (gas.h_c(tt2), gas.pr_c(tt2));
     let fan_p0 = c.base.try_fan_p0(tt2, pt2)?;
 
-    let ev = |m_lp: f64| -> Result<CloseState, Abort> {
+    // `on`: RUNG 118, both charts read already ([`crate::chart_forward`]); else each is read here, at this flow.
+    let ev = |m_lp: f64, on: Option<&crate::chart_forward::Stands>| -> Result<CloseState, Abort> {
         // RUNG 114: with a fan, the split of the air is solved first; the LP compressor is its root.
-        let fan = match &c.base.fan {
-            Some(fh) => Some(crate::fan_transient::try_fan_face(c, gas, fh, tt2, pt2, fan_p0, n_lp, m_lp)?),
-            None => None,
+        let fan = match (&c.base.fan, on) {
+            (Some(_), Some(x)) => x.fan,
+            (Some(fh), None) => Some(crate::fan_transient::try_fan_face(c, gas, fh, tt2, pt2, fan_p0, n_lp, m_lp)?),
+            (None, _) => None,
         };
-        let phi_lp = fan.map_or(m_lp / n_lp, |x| x.phi);
-        let tau_lpc = match &fan {
-            Some(x) => x.tt25 / tt2,
-            None => 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp,
+        let phi_lp = fan.map_or(on.map_or(m_lp / n_lp, |x| x.lp.phi), |x| x.phi);
+        let tau_lpc = match (&fan, on) {
+            (Some(x), _) => x.tt25 / tt2,
+            (None, Some(x)) => 1.0 + (c.tau_lpc_d - 1.0) * x.lp.rise,
+            (None, None) => 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp,
         };
         let tt25 = fan.map_or(tt2 * tau_lpc, |x| x.tt25);
-        let eta_lpc = fan.map_or_else(|| c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp), |x| x.eta_root);
+        let eta_lpc = match (&fan, on) {
+            (Some(x), _) => x.eta_root,
+            (None, Some(x)) => c.base.eta_lpc + x.lp.deta,
+            (None, None) => c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp),
+        };
         let h25 = gas.h_c(tt25);
         // The FALLIBLE inversion (rung 111 step 4, as rung 43's fuel closure has it): a trial far off the line can leave
         // the gas tables, and the panicking twin then killed the whole request (met flying the two-shaft afterburner at
@@ -2231,10 +2238,16 @@ fn r40_try_close(
 
         let m_hp = (mdot_air_face * powp(tt25, 0.5) / pt25) / c.mcorr_hp_d;
         let n_hp = nu_hp * powp(c.tt25_d / tt25, 0.5);
-        let phi_hp = m_hp / n_hp;
-        let tau_hpc = 1.0 + (c.tau_hpc_d - 1.0) * c.map_hp().psi(phi_hp) * n_hp * n_hp;
+        let phi_hp = on.map_or(m_hp / n_hp, |x| x.hp.phi);
+        let tau_hpc = match on {
+            Some(x) => 1.0 + (c.tau_hpc_d - 1.0) * x.hp.rise,
+            None => 1.0 + (c.tau_hpc_d - 1.0) * c.map_hp().psi(phi_hp) * n_hp * n_hp,
+        };
         let tt3 = tt25 * tau_hpc;
-        let eta_hpc = c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp);
+        let eta_hpc = match on {
+            Some(x) => c.base.eta_hpc + x.hp.deta,
+            None => c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp),
+        };
         let h3 = gas.h_c(tt3);
         let pi_hpc = gas.pr_c(gas.try_t_from_h_c(h25 + eta_hpc * (h3 - h25))?) / gas.pr_c(tt25);
         let pt4 = c.base.pi_b * pi_hpc * pt25;
@@ -2253,6 +2266,18 @@ fn r40_try_close(
         })
     };
 
+    // RUNG 118: a measured chart is read along its lines, not over the flow.
+    if crate::chart_forward::measured(c) {
+        let (m, on) = crate::chart_forward::close(c, gas, (tt2, pt2), fan_p0, n_lp, nu_hp,
+            |m, x| ev(m, Some(x)).map(|s| m - s.m_imp).map_err(crate::chart_forward::rich_side),
+            || {
+                CLOSE_BRACKET_FAILS.with(|x| x.set(x.get() + 1));
+                Abort(format!("rung-40 two-shaft closure does not bracket at nu=({nu_lp:.4},{nu_hp:.4}), \
+                               Tt4={tt4:.0} — off the modeled speed-line region."))
+            })?;
+        return ev(m, Some(&on)).and_then(crate::fan_transient::blowing);
+    }
+
     // THE OFF-MAP GUARD (found by rung 57). The high wall below is the LP map's OWN limit, and
     // nothing bounds where that puts the HP FACE: at phi_L = 2.11 it lands at phi_H > 4, where
     // psi_H < -3, tau_hpc < 0 and Tt3 goes NEGATIVE. Python's `gas.pr_c()` then raises a float to a
@@ -2265,7 +2290,7 @@ fn r40_try_close(
     // passes. Narrowing it to finiteness here would be a different function on an input class
     // neither language rejects.
     let g = |m: f64| -> Result<f64, Abort> {
-        let r = m - ev(m)?.m_imp;
+        let r = m - ev(m, None)?.m_imp;
         if r.is_nan() {
             CLOSE_NONREAL.with(|x| x.set(x.get() + 1));
             return Err(Abort(format!(
@@ -2294,7 +2319,7 @@ fn r40_try_close(
     let ghi = match g(hi) {
         Ok(v) => v,
         Err(e) => match hp_wall_rescue(&c.map_hp(), None, hi, Some(&e), phi_hp_at, g) {
-            Some(root) => return ev(root?).and_then(crate::fan_transient::blowing),
+            Some(root) => return ev(root?, None).and_then(crate::fan_transient::blowing),
             None => return Err(e),
         },
     };
@@ -2320,7 +2345,7 @@ fn r40_try_close(
     }
     let Some(lo) = lo.filter(|_| glo < 0.0 && 0.0 < ghi) else {
         if let Some(root) = lo.and_then(|lo| hp_wall_rescue(&c.map_hp(), Some((lo, glo)), hi, None, phi_hp_at, g)) {
-            return ev(root?).and_then(crate::fan_transient::blowing);
+            return ev(root?, None).and_then(crate::fan_transient::blowing);
         }
         CLOSE_BRACKET_FAILS.with(|x| x.set(x.get() + 1));
         return Err(Abort(format!(
@@ -2329,7 +2354,7 @@ fn r40_try_close(
     };
     let root =
         try_illinois(g, lo, hi, glo, ghi, TwoSpoolTransientCore::CLOSE_TOL, ILLINOIS_MAXIT)?;
-    ev(root).and_then(crate::fan_transient::blowing)
+    ev(root, None).and_then(crate::fan_transient::blowing)
 }
 
 /// The turbine / power / thrust tail of the instant, shared with rung 43's FUEL control.

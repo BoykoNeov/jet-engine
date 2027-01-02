@@ -113,11 +113,8 @@ fn two_shafts(s: &SlamSettings) -> Result<Cooled, DoesNotRun> {
     let (a, b) = (end_at("starting", s.from)?, end_at("final", s.to)?);
     let steady = |p: &TwoCooledPoint| {
         let (x, far) = (&p.point, p.point.station("4").far);
-        two::TwoAt { tt4: x.tt4, nu_lp: x.n_fan_map, nu_hp: x.n_hp_map, pi_lpc: x.pi_f, pi_hpc: x.pi_hpc, phi_lp: x.phi_fan,
-                     phi_hp: x.phi_hp, m_lp: x.n_fan_corr * x.phi_fan, m_hp: x.n_hp_corr * x.phi_hp, thrust: x.thrust,
-                     mdot_air: x.mdot_core, alpha: x.alpha, fuel: (1.0 - p.total_share()) * far * x.mdot_core, far,
-                     choked: x.core_exit.p9 > fl.p0 + 1e-6,
-                     met: p.mixed.as_ref().map(|m| two::Met { pressure_ratio: m.pressure_ratio(), m6: m.detail.m_core, m16: m.detail.m_bypass }) }
+        let met = p.mixed.as_ref().map(|m| two::Met { pressure_ratio: m.pressure_ratio(), m6: m.detail.m_core, m16: m.detail.m_bypass });
+        two::TwoAt::of_point(x, fl.p0, (1.0 - p.total_share()) * far * x.mdot_core, met)
     };
     let (start, end) = (steady(&a), steady(&b));
     two::fuel_reach(s.mode, start, end)?;

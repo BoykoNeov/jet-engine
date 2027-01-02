@@ -7,7 +7,7 @@ knobs; the three invented shapes stay and stay the default. Shipped as KNOBS: a 
 
 **Staging, each green and pushed:** this anchor and the data → the chart alone, its gates → *Fly it* steady → the slam → the scores → the page (Windows build) → close-out.
 
-**Status:** the chart (§ 5.1) and *Fly it* steady (§ 5.2) are built, T1 to T8 scored; the slam (T9, T10), the page and the close-out are not. §§ 1 to 4 stand as frozen; § 5 corrects them where they were wrong. **Disclosed:** § 2's overlay was worked out before § 4 was written, so § 4 is informed by it; § 4 says what that arithmetic cannot know.
+**Status:** the chart (§ 5.1), *Fly it* steady (§ 5.2) and the slam (§ 5.3) are built, T1 to T10 scored; the page and the close-out are not. §§ 1 to 4 stand as frozen; § 5 corrects them where they were wrong. **Disclosed:** § 2's overlay was worked out before § 4 was written, so § 4 is informed by it; § 4 says what that arithmetic cannot know.
 
 ## 1. GIVENS
 
@@ -175,4 +175,42 @@ below full throttle. The one that flies almost everywhere is bypass 2 with a fan
    At the design point itself the reading is taken as the answer.
 3. **A gap can have running points on both sides.** Standing, bypass 2, 1000 K is past the stall line and 1100 and 900 K are not: the running line grazes it.
 
-**Next:** the slam on these charts (T9, T10).
+### 5.3 The throttle slam (2027-01-02)
+
+Every two-shaft engine *Fly it* flies on these charts, slammed: two nozzles, no bypass, one mixed exhaust, cooled or not, temperature commanded or fuel metered. `rust/src/chart_forward.rs`; gates in `rust/tests/rung118_slam.rs`,
+requests and words in `rust/tests/sandbox_measured.rs`. No new march: only the search inside one instant differs.
+
+**The chart is read forward.** In a slam the speeds are known and the flow is not. Rung 40 tries core flows; on a measured line that is no unknown at all near choke, where one flow fits many pressures. So the unknown is the place along the line, `β`:
+
+```text
+HP      try β_H                                     outer search, on rung 40's own balance: the vane passes the air that came in
+LP      the β_L whose delivery the HP face takes in φ_H(β_L) = φ(β_H, n_H)
+fan     its chart gives all the air; its nozzle passes its part against the pressure it makes; the core gets the rest
+```
+
+**A run ends at the chart's edge** and names it: a stall line, the choked end, the fastest or the slowest speed. Trials may stand outside, by a stand-in with no step at the edge; a recorded point may not.
+
+**D3 is loosened by 0.3 % at the top line alone.** Every design point sits on the fastest line (D2), so a throttle cut from full, which lifts the corrected HP speed by up to 0.12 % first, had no second point. Up to 0.3 % above the top line the line's
+shape is kept: the spread of the speeds inside NASA's own "100 %" line (100.1 to 100.4 %). Beyond it the run stops. *Fly it* steady is not loosened.
+
+| gate | result |
+|---|---|
+| 2 | the steady end, found forward, is *Fly it*'s point found backward: 6e-11 (two nozzles, none), 2.5e-10 (mixed), nine throttles |
+| by hand | 24 unbalanced instants written out again with nothing but halvings: 6e-15; a scan of the whole HP line finds one root at each |
+| 5 | rung 34's flow shape sampled as a test slams rung 114's engine (1100 → 1500 K, both throttle modes) within 5.6e-4, 1.3e-4, 3.4e-5 as the spacing halves |
+| half the step | 2e-5, 4e-5 (fuel) |
+| 7 | 74A's plots paired the two other ways: T9 and T10 keep their verdicts |
+
+| | verdict | what ran |
+|---|---|---|
+| T9 | **held** | the HP compressor crosses its stall line 0.06 `τ` into the slam (fan ratio 1.6) or at 0.40 `τ` (2.4); metering fuel, at 0.02 and 0.14 `τ`. On the invented charts all four runs finish |
+| T10 | **held, on part of the move** | from 1100 K (fan ratio 2.34) both engines stall the HP compressor: mixed at 0.12 `τ`, two nozzles at 0.36 `τ`. Over the 0.10 `τ` both run: fan −0.004 against −0.014, HP −0.051 against −0.016. On 1350 → 1450 K, which both finish: fan −0.0146 against −0.0151, HP −0.0163 against −0.0103 |
+
+T10's fan half is thin where both finish: 3 % apart, against a factor of two on the invented charts (rung 117).
+
+**What it takes to get through.** At bypass 2, fan ratio 1.6, in half a `τ`: to 1480 K from 1200 K stalls, from 1300 K does not. A real engine of this kind would need a limiter or bleed, which these runs do not have.
+
+**Two things to know when reading a run.** (1) Metering fuel up to full throttle can end the run late (near 2.8 `τ`) with the HP compressor 0.3 % faster than NASA tested: the design point is a spike (§ 5.2, 2) and the engine
+approaches it from beside. (2) The steady end at full throttle is the design point itself, as on *Fly it*; no search settles on the spike.
+
+**Next:** the page's knob, then the close-out.

@@ -915,6 +915,8 @@ pub struct TwoCooledInstant {
     pub passes: usize,
     /// RUNG 117: what happened where the two streams met; `None` with two nozzles.
     pub pipe: Option<PipeAt>,
+    /// RUNG 118: the edge of a measured chart a compressor is beyond: no answer, and the slam ends before it.
+    pub off: Option<Abort>,
 }
 
 impl TwoCooledInstant {
@@ -1045,6 +1047,7 @@ impl FlownTwoCooling {
                     alpha: c.fan.map_or(0.0, |x| x.alpha),
                     rate: [i.phi_hp_dot, i.phi_lp_dot / plant.rho()], pi: [c.pi_hpc, c.pi_lpc], n: [c.n_hp, c.n_lp],
                     phi: [c.phi_hp, c.phi_lp], choked: i.branch == Branch::Choked, rows, open, margin, passes, pipe: None,
+                    off: crate::chart_forward::off_chart(core, c.gas(core), c),
                 }, streams));
             }
             // The closure and the turbines each say what the vane passes.
@@ -1062,6 +1065,7 @@ impl FlownTwoCooling {
             let done = |p_l: f64, sp_thrust: f64, choked: bool| TwoCooledInstant {
                 nu, tt4, mdot, f: c.f, fuel: far * mdot, tt3: c.tt3, sp_thrust, alpha: c.fan.map_or(0.0, |x| x.alpha), rate: turned(p_l),
                 pi: [c.pi_hpc, c.pi_lpc], n: [c.n_hp, c.n_lp], phi: [c.phi_hp, c.phi_lp], choked, rows, open, margin, passes, pipe: None,
+                off: crate::chart_forward::off_chart(core, gas, &c),
             };
             if mixed {
                 // RUNG 117: no jet yet; the pipe reads the two streams.
@@ -1109,6 +1113,7 @@ impl FlownTwoCooling {
                     open = next;
                     i = eval(nu, s, &open)?;
                 }
+                if let Some(why) = i.off { return Err(SlamStop { s, nu, why }) }
                 let k1 = i.rate;
                 points.push((s, i));
                 if k == steps { return Ok(()) }

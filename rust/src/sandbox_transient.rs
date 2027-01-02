@@ -155,9 +155,6 @@ pub fn slam_precheck(s: &SlamSettings) -> Result<(), DoesNotRun> {
         return no("The throttle slam flies the engine without an afterburner. Set the afterburner to \"not fitted\" \
                    to slam the throttle; an afterburner lit during a slam is on the Controls view.");
     }
-    if s.fly.map == crate::sandbox::MapShape::Nasa || s.fly.fan_map == crate::sandbox::MapShape::Nasa {
-        return no("The throttle slam is not built for NASA's measured charts yet. Pick one of the invented chart shapes for both compressors.");
-    }
     let named = [("from", s.from), ("to", s.to), ("ramp", s.ramp), ("settle", s.settle)];
     if let Some((k, _)) = named.iter().find(|(_, v)| !v.is_finite()) {
         return Err(DoesNotRun(format!("Setting {k} is not a number.")));

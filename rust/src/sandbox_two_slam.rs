@@ -113,6 +113,13 @@ impl TwoAt {
                 met: c.fan.as_ref().and_then(|x| x.pipe.as_ref()).map(Met::of) }
     }
 
+    /// A steady point of *Fly it*'s, one exhaust or two; `fuel` in kg/s, `far` the burner's mixture.
+    pub(crate) fn of_point(x: &FlownPoint, p0: f64, fuel: f64, met: Option<Met>) -> Self {
+        TwoAt { tt4: x.tt4, nu_lp: x.n_fan_map, nu_hp: x.n_hp_map, pi_lpc: x.pi_f, pi_hpc: x.pi_hpc, phi_lp: x.phi_fan,
+                phi_hp: x.phi_hp, m_lp: x.n_fan_corr * x.phi_fan, m_hp: x.n_hp_corr * x.phi_hp, thrust: x.thrust,
+                mdot_air: x.mdot_core, alpha: x.alpha, fuel, far: x.station("4").far, choked: x.core_exit.p9 > p0 + 1e-6, met }
+    }
+
     fn to_json(self) -> Json {
         let mut j = jobj! { "Tt4" => self.tt4, "thrust" => self.thrust, "fuel" => self.fuel, "far" => self.far,
                 "mdot_air" => self.mdot_air, "choked" => Json::Int(self.choked as i64),
@@ -167,6 +174,10 @@ pub enum StopKind {
     Cooling,
     /// RUNG 117: the two streams can no longer meet in the mixer.
     Mixer,
+    /// RUNG 118: on a measured chart, a compressor reached its stall line.
+    Stall,
+    /// RUNG 118: a compressor left the part of its chart NASA tested, by another edge.
+    OffChart,
     /// Any other check of the model.
     Other,
 }
@@ -175,7 +186,8 @@ impl StopKind {
     pub fn key(self) -> &'static str {
         match self {
             StopKind::Lean => "lean", StopKind::Rich => "rich", StopKind::LowSpeed => "low_speed",
-            StopKind::FlameOut => "flame_out", StopKind::Cooling => "cooling", StopKind::Mixer => "mixer", StopKind::Other => "other",
+            StopKind::FlameOut => "flame_out", StopKind::Cooling => "cooling", StopKind::Mixer => "mixer", StopKind::Stall => "stall",
+            StopKind::OffChart => "off_chart", StopKind::Other => "other",
         }
     }
 
@@ -206,6 +218,13 @@ impl StopKind {
                 "The fan's air and the core's gas could no longer meet in the mixer: at these shaft speeds there is no pressure at \
                  which both get in and the one nozzle passes them. Make the move slower or smaller, or give the design a fan \
                  pressure ratio nearer the one that brings both streams in at the same pressure.",
+            StopKind::Stall =>
+                "One of the compressors reached its stall line, as NASA measured it: the air breaks away from the blades there, and a real \
+                 engine would surge. The chart has no readings beyond that line, so the run ends here. Make the move slower or smaller, or \
+                 start from a throttle with more stall margin.",
+            StopKind::OffChart =>
+                "One of the compressors left the part of its chart that NASA tested, so there are no readings to go on with and the run ends \
+                 here. Make the move slower or smaller, or pick an invented chart shape for that compressor.",
             StopKind::Other => "The model stopped on one of its internal checks at this point of the run.",
         }
     }
@@ -254,6 +273,12 @@ fn holds(core: &FuelTransientCore, fl: &FlightCondition, i: &Instant2, tt4: f64)
     }
 }
 
+/// RUNG 118: the edge of a measured chart an instant is beyond, if any.
+fn off(core: &FuelTransientCore, i: &Instant2) -> Option<Abort> {
+    let c = &core.inner.inner;
+    crate::chart_forward::off_chart(c, i.close.gas(c), &i.close)
+}
+
 /// *Fly it*'s own point, two nozzles or one.
 fn flown(s: &FlySettings) -> Result<crate::flown_turbofan::FlownStall, DoesNotRun> {
     if !crate::sandbox_mixed_fly::mixed(s) { return crate::sandbox_two_shaft::fly(s).map(|x| x.1) }
@@ -262,17 +287,43 @@ fn flown(s: &FlySettings) -> Result<crate::flown_turbofan::FlownStall, DoesNotRu
 }
 
 /// One steady end: rung 40's equilibrium — *Fly it*'s point — or its refusal in words that name the end.
-fn steady_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64) -> Result<Instant2, DoesNotRun> {
+///
+/// RUNG 118: an engine designed on a measured chart stands on a corner of it, a reading a little above its neighbours, and the Newton does
+/// not settle on a corner. *Fly it* takes the reading there as the answer, and so does this end.
+fn steady_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64) -> Result<TwoAt, DoesNotRun> {
+    let f = s.at(tt4);
+    let (a, b) = (f.flight(), f.design.flight());
+    let designed = tt4 == f.design.tt4 && (a.t0, a.p0, a.m0) == (b.t0, b.p0, b.m0);
+    if designed && crate::chart_forward::measured(&core.inner.inner) {
+        return on_the_corner(&f).map_err(|DoesNotRun(m)| DoesNotRun(format!("At the {which} throttle ({tt4:.0} K): {m}")));
+    }
+    newton_end(core, s, which, tt4).map(|i| TwoAt::of(&i))
+}
+
+/// *Fly it*'s point as an end of a slam.
+fn on_the_corner(s: &FlySettings) -> Result<TwoAt, DoesNotRun> {
+    let p0 = s.flight().p0;
+    let at = |x: &FlownPoint, met| TwoAt::of_point(x, p0, x.station("4").far * x.mdot_core, met);
+    if !crate::sandbox_mixed_fly::mixed(s) { return crate::sandbox_two_shaft::fly(s).map(|x| at(&x.1.point, None)) }
+    let f = crate::sandbox_mixed_fly::engine(s)?.fly(s)?;
+    let m = &f.point;
+    Ok(at(&m.point, Some(Met { pressure_ratio: m.pressure_ratio(), m6: m.detail.m_core, m16: m.detail.m_bypass })))
+}
+
+fn newton_end(core: &FuelTransientCore, s: &SlamSettings, which: &str, tt4: f64) -> Result<Instant2, DoesNotRun> {
     let fl = s.fly.flight();
     let solve = |start| core.inner.try_equilibrium(&fl, tt4, start).map(|(i, _, _)| i);
     let first = solve(None);
     let runaway = matches!(&first, Ok(i) if !holds(core, &fl, i, tt4));
     let refused = match first {
-        Ok(i) if !runaway => return Ok(i),
+        // RUNG 118: a steady end off a measured chart is no end: *Fly it* refuses it by the same edge.
+        Ok(i) if !runaway => return match off(core, &i) { Some(e) => Err(words(e, &format!("At the {which} throttle ({tt4:.0} K): "))), None => Ok(i) },
         Ok(_) => None,
         Err(e) => Some(e),
     };
-    if let Some(i) = HIGH_STARTS.iter().filter_map(|&x| solve(Some((x, x))).ok()).find(|i| holds(core, &fl, i, tt4)) {
+    // RUNG 118: no speed above design is on a measured chart.
+    let high = if crate::chart_forward::measured(&core.inner.inner) { &[][..] } else { &HIGH_STARTS[..] };
+    if let Some(i) = high.iter().filter_map(|&x| solve(Some((x, x))).ok()).find(|i| holds(core, &fl, i, tt4)) {
         return Ok(i);
     }
     let lead = format!("At the {which} throttle ({tt4:.0} K): ");
@@ -298,7 +349,7 @@ impl TwoSlamSolver {
     pub fn new(s: &SlamSettings) -> Result<Self, DoesNotRun> {
         let mut core = plant(&s.fly)?;
         core.inner.rho = slam_rho(s)?;
-        let eq = |which: &str, tt4: f64| steady_end(&core, s, which, tt4).map(|i| TwoAt::of(&i));
+        let eq = |which: &str, tt4: f64| steady_end(&core, s, which, tt4);
         let (start, end) = (eq("starting", s.from)?, eq("final", s.to)?);
         // The Controls view's lean wall (plan § 40): rung 43's 0.004 is a search bound, and a steady end can burn
         // leaner; the wall drops to half the leaner end's mixture there, so the march's first closure reaches its start.
@@ -341,8 +392,11 @@ impl TwoSlamSolver {
                     .iter().map(|p| (p.s, p.nu_lp, p.nu_hp)).collect()
             }
         };
+        // RUNG 118: rung 40's march steps on over a measured chart's edge; the run ends at the last point on it.
         states.into_iter()
-            .map(|(s, a, b)| (s, TwoAt::of(&self.der(a, b, s).expect("a recorded point re-reads").2)))
+            .map(|(s, a, b)| (s, self.der(a, b, s).expect("a recorded point re-reads").2))
+            .take_while(|(_, i)| off(&self.core, i).is_none())
+            .map(|(s, i)| (s, TwoAt::of(&i)))
             .collect()
     }
 
@@ -367,11 +421,15 @@ impl TwoSlamSolver {
         if points.len() >= self.settings.expected_points() {
             return None;
         }
+        let fails = |a: f64, b: f64, s: f64| match self.der(a, b, s) {
+            Ok((_, _, i)) => off(&self.core, &i).map(|Abort(message)| Failure { message, nu_lp: a, nu_hp: b, s }),
+            Err(f) => Some(f),
+        };
         let failure = match points.last() {
-            None => self.der(self.start.nu_lp, self.start.nu_hp, 0.0).err(),
+            None => fails(self.start.nu_lp, self.start.nu_hp, 0.0),
             Some((s, p)) => match self.replay_step(p.nu_lp, p.nu_hp, *s) {
                 Err(f) => Some(f),
-                Ok((a, b)) => self.der(a, b, s + DS).err(),
+                Ok((a, b)) => fails(a, b, s + DS),
             },
         }.unwrap_or_else(|| Failure { message: "the march stopped, but replaying its last step does not fail".into(),
                                       nu_lp: f64::NAN, nu_hp: f64::NAN, s: f64::NAN });
@@ -392,6 +450,9 @@ pub fn classify(sv: &TwoSlamSolver, f: &Failure, last: Option<&TwoAt>) -> StopKi
 pub(crate) fn classify_mixture(mode: ThrottleMode, m: &str, x: f64, lean_wall: Option<f64>) -> StopKind {
     if m.starts_with(crate::mixed_slam::STOPS) || m == crate::mixed_slam::WINDMILLS {
         return StopKind::Mixer;
+    }
+    if m.starts_with(crate::flown_turbofan::OFF_CHART) {
+        return if m.contains("past the stall line") { StopKind::Stall } else { StopKind::OffChart };
     }
     if m.starts_with("rung-112: ") {
         return StopKind::Cooling;
@@ -461,6 +522,11 @@ pub fn check_fan_requests() -> Vec<String> {
     out
 }
 
+/// A stop's message for the page: off a measured chart, without the tag the code sorts it by.
+fn untagged(m: &str) -> String {
+    m.strip_prefix(crate::flown_turbofan::OFF_CHART).map_or_else(|| m.to_string(), |r| r.trim_start().replacen("the ", "The ", 1))
+}
+
 fn num_or_null(x: f64) -> Json { if x.is_finite() { Json::Float(x) } else { Json::Null } }
 
 /// The page's view of a two-shaft slam, FULL precision, as COLUMNS.
@@ -476,7 +542,7 @@ pub fn slam_json(o: &TwoSlamOutcome) -> Json {
         "stopped" => Json::Int(o.stop.is_some() as i64),
         "stop" => match &o.stop {
             None => Json::Null,
-            Some(st) => jobj! { "kind" => st.kind.key(), "words" => st.kind.words(), "message" => st.failure.message.clone(),
+            Some(st) => jobj! { "kind" => st.kind.key(), "words" => st.kind.words(), "message" => untagged(&st.failure.message),
                                 "s" => num_or_null(st.failure.s), "nu_lp" => num_or_null(st.failure.nu_lp),
                                 "nu_hp" => num_or_null(st.failure.nu_hp) },
         },
@@ -492,6 +558,14 @@ pub fn slam_json(o: &TwoSlamOutcome) -> Json {
             "m_lp" => col(&|x| x.m_lp), "m_hp" => col(&|x| x.m_hp),
         },
     };
+    // RUNG 118: on a measured chart the stall line is read at each instant's own speed (`n = m/φ`), in place of the typed number.
+    let (fan, hp) = fly.charts();
+    let charts: [(&str, _, fn(&TwoAt) -> f64); 2] = [("phi_stall_fan", fan, |x| x.m_lp / x.phi_lp), ("phi_stall_hp", hp, |x| x.m_hp / x.phi_hp)];
+    for (key, map, n) in charts {
+        let (Some(c), Json::Obj(kv)) = (map.measured, &mut j) else { continue };
+        let Some((_, Json::Obj(two))) = kv.iter_mut().find(|(k, _)| k == "two") else { continue };
+        two.push((key.into(), col(&|x| c.forward(0.0, n(x)).phi)));
+    }
     if let (Json::Obj(kv), true) = (&mut j, fly.design.alpha > 0.0) { kv.push(("alpha".into(), col(&|x| x.alpha))) }
     if let (Json::Obj(kv), Some(_)) = (&mut j, o.start.met) {
         let met = |f: fn(Met) -> f64| col(&move |x: &TwoAt| f(x.met.expect("every instant of a mixed exhaust meets")));

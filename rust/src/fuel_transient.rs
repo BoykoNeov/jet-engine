@@ -4041,19 +4041,26 @@ fn r43_try_close_fuel(
     let (h2, pr2) = (gas.h_c(tt2), gas.pr_c(tt2));
     let fan_p0 = c.base.try_fan_p0(tt2, pt2)?;
 
-    let ev = |m_lp: f64| -> Result<FuelCloseState, Abort> {
+    // `on`: RUNG 118, both charts read already ([`crate::chart_forward`]); else each is read here, at this flow.
+    let ev = |m_lp: f64, on: Option<&crate::chart_forward::Stands>| -> Result<FuelCloseState, Abort> {
         // RUNG 114: with a fan, the split of the air is solved first; the LP compressor is its root.
-        let fan = match &c.base.fan {
-            Some(fh) => Some(crate::fan_transient::try_fan_face(c, gas, fh, tt2, pt2, fan_p0, n_lp, m_lp)?),
-            None => None,
+        let fan = match (&c.base.fan, on) {
+            (Some(_), Some(x)) => x.fan,
+            (Some(fh), None) => Some(crate::fan_transient::try_fan_face(c, gas, fh, tt2, pt2, fan_p0, n_lp, m_lp)?),
+            (None, _) => None,
         };
-        let phi_lp = fan.map_or(m_lp / n_lp, |x| x.phi);
-        let tau_lpc = match &fan {
-            Some(x) => x.tt25 / tt2,
-            None => 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp,
+        let phi_lp = fan.map_or(on.map_or(m_lp / n_lp, |x| x.lp.phi), |x| x.phi);
+        let tau_lpc = match (&fan, on) {
+            (Some(x), _) => x.tt25 / tt2,
+            (None, Some(x)) => 1.0 + (c.tau_lpc_d - 1.0) * x.lp.rise,
+            (None, None) => 1.0 + (c.tau_lpc_d - 1.0) * c.map_lp().psi(phi_lp) * n_lp * n_lp,
         };
         let tt25 = fan.map_or(tt2 * tau_lpc, |x| x.tt25);
-        let eta_lpc = fan.map_or_else(|| c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp), |x| x.eta_root);
+        let eta_lpc = match (&fan, on) {
+            (Some(x), _) => x.eta_root,
+            (None, Some(x)) => c.base.eta_lpc + x.lp.deta,
+            (None, None) => c.map_lp().eta_c_at(c.base.eta_lpc, phi_lp, n_lp),
+        };
         let h25 = gas.h_c(tt25);
         // The LPC ideal-temperature inversion. FALLIBLE for the same reason as the HPC one
         // below, and measured DEAD on every grid so far — the two are one `try` scope in
@@ -4069,10 +4076,16 @@ fn r43_try_close_fuel(
         // Same physical air flow, referred to the HP face.
         let m_hp = (mdot_air_face * powp(tt25, 0.5) / pt25) / c.mcorr_hp_d;
         let n_hp = nu_hp * powp(c.tt25_d / tt25, 0.5);
-        let phi_hp = m_hp / n_hp;
-        let tau_hpc = 1.0 + (c.tau_hpc_d - 1.0) * c.map_hp().psi(phi_hp) * n_hp * n_hp;
+        let phi_hp = on.map_or(m_hp / n_hp, |x| x.hp.phi);
+        let tau_hpc = match on {
+            Some(x) => 1.0 + (c.tau_hpc_d - 1.0) * x.hp.rise,
+            None => 1.0 + (c.tau_hpc_d - 1.0) * c.map_hp().psi(phi_hp) * n_hp * n_hp,
+        };
         let tt3 = tt25 * tau_hpc;
-        let eta_hpc = c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp);
+        let eta_hpc = match on {
+            Some(x) => c.base.eta_hpc + x.hp.deta,
+            None => c.map_hp().eta_c_at(c.base.eta_hpc, phi_hp, n_hp),
+        };
         let h3 = gas.h_c(tt3);
         // **THE MEASURED FALLIBLE SITE.** On the equilibrium gas this lands outside the
         // 150-4000 K table 8 times per closure, at m_lp in 1.739...2.019, where psi_H < 0
@@ -4104,13 +4117,32 @@ fn r43_try_close_fuel(
         })
     };
 
+    // RUNG 118: a measured chart is read along its lines, not over the flow; the two walls below on the mixture are sides of that search.
+    if crate::chart_forward::measured(c) {
+        let lean = c.base.lean_wall.get().unwrap_or(FuelTransientCore::F_FLOOR);
+        let none = || {
+            bump(&CLOSE_BRACKET_FAILS);
+            Abort(format!("rung-43 fuel closure does not bracket at nu=({nu_lp:.4},{nu_hp:.4}), \
+                           mdot_fuel={mdot_fuel:.5} - off the modeled speed-line region."))
+        };
+        let (m, on) = crate::chart_forward::close(c, gas, (tt2, pt2), fan_p0, n_lp, nu_hp, |m, x| {
+            bump(&CLOSE_G_EVALS);
+            let f = mdot_fuel / (m * c.mcorr_lp_d * pt2 / powp(tt2, 0.5));
+            if !(f < FuelTransientCore::F_CAP) { return Err((-1.0, none())) }
+            if !(f > lean) { return Err((1.0, none())) }
+            ev(m, Some(x)).map(|s| m - s.base.m_imp).map_err(|e| (0.0, e))
+        }, none)?;
+        let c = ev(m, Some(&on))?;
+        return Ok(FuelCloseState { base: crate::fan_transient::blowing(c.base)?, ..c });
+    }
+
     // THE OFF-MAP GUARD. Rung 40's closure carries the same one and states the case in full:
     // **Rust returns NaN where Python returns a COMPLEX**, so the port's test is Python's
     // `r == r` inverted. NOT `is_finite()` — Python's guard is `isinstance(r, float) and
     // r == r`, which an INFINITY passes.
     let g = |m: f64| -> Result<f64, Abort> {
         bump(&CLOSE_G_EVALS);
-        let r = m - ev(m)?.base.m_imp;
+        let r = m - ev(m, None)?.base.m_imp;
         if r.is_nan() {
             return Err(Abort(format!(
                 "off-map compressor trial at m_lp={m:.4}: the loading law has gone \
@@ -4188,7 +4220,7 @@ fn r43_try_close_fuel(
              mdot_fuel={mdot_fuel:.5} - off the modeled speed-line region.")));
     };
     let root = try_illinois(g, lo, hi, glo, ghi, FuelTransientCore::CLOSE_TOL, ILLINOIS_MAXIT)?;
-    let c = ev(root)?;
+    let c = ev(root, None)?;
     Ok(FuelCloseState { base: crate::fan_transient::blowing(c.base)?, ..c })
 }
 

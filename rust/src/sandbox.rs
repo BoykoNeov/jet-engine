@@ -1246,7 +1246,7 @@ pub enum MapShape {
     /// A tilted efficiency island (`ComponentMap::surge_tilted`).
     Tilted,
     /// RUNG 118: NASA's readings, its two-stage fan's on the fan's knob and its compressor 74A's on the HP compressor's. Two shafts,
-    /// steady ([`FlySettings::charts`], [`measured_refusal`]). Not in [`ALL`](Self::ALL), the invented shapes.
+    /// steady and slammed ([`FlySettings::charts`], [`measured_refusal`]). Not in [`ALL`](Self::ALL), the invented shapes.
     Nasa,
 }
 
